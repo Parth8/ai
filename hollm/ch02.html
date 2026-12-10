@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 2: Tokens and Embeddings · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">2</span>Part I · Chapter 2</div>
+    <h1>Tokens and Embeddings</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 1</a><span class="pill">⏱ 38 min read</span><span class="pill">7,792 words</span><span class="pill">17 figures</span><a class="pill" href="#summary">Jump to summary ↓</a><a class="pill explainer" href="../explainers/x01.html">▶ Explainer 1: Tokens &amp; embeddings</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="tokens_and_embeddings">
+<h1 class="chapter-title">Tokens and Embeddings</h1>
+<p>Tokens and embeddings are two of the central concepts of using large language models (LLMs). As we’ve seen in the first chapter, they’re not only important to understanding the history of Language AI, but we cannot have a clear sense of how LLMs work, how they’re built, and where they will go in the future without a good sense of tokens and embeddings, as we can see in <a data-type="xref" href="#language_models_deal_with_text_in_small">Figure 2-1</a>.</p>
+<figure><div class="figure" id="language_models_deal_with_text_in_small"><img alt="Figure 2-1. Language models deal with text in small chunks called tokens. For the language model to compute language, it needs to turn tokens into numeric representations called embeddings." decoding="async" loading="lazy" src="img/holl_0201.webp"/>
+<h6><span class="label">Figure 2-1. </span>Language models deal with text in small chunks called tokens. For the language model to compute language, it needs to turn tokens into numeric representations called embeddings.</h6>
+</div></figure>
+<p>In this chapter, we look more closely at what tokens are and the tokenization methods used to power LLMs. We will then dive into the famous word2vec embedding method that preceded modern-day LLMs and see how it’s extending the concept of token embeddings to build commercial recommendation systems that power a lot of the apps you use. Finally, we go from token embeddings into <em>sentence</em> or <em>text</em> embeddings, where a whole sentence or document can have one vector that represents it—enabling applications like semantic search and topic modeling that we see in Part II of this book.</p>
+<section data-type="sect1"><div class="sect1" id="llm_tokenization">
+<h2 id="llm-tokenization">LLM Tokenization</h2>
+<p>The way the majority of people interact with language models, at the time of this writing, is through a web playground that presents a chat interface between the user and a language model. You may notice that a model does not produce its output response all at once; it actually generates one token at a time.</p>
+<p>But tokens aren’t only the output of a model, they’re also the way in which the model sees its inputs. A text prompt sent to the model is first broken down into tokens, as we’ll now see.</p>
+<section data-type="sect2"><div class="sect2" id="how_tokenizers_prepare_the_inputs_to_th">
+<h3 id="how-tokenizers-prepare-the-inputs-to-the-language-model">How Tokenizers Prepare the Inputs to the Language Model</h3>
+<p>Viewed from the outside, generative LLMs take an input prompt and generate a response, as we can see in <a data-type="xref" href="#high_level_view_of_a_language_model_and">Figure 2-2</a>.</p>
+<figure><div class="figure" id="high_level_view_of_a_language_model_and"><img alt="Figure 2-2. High-level view of a language model and its input prompt." decoding="async" loading="lazy" src="img/holl_0202.webp"/>
+<h6><span class="label">Figure 2-2. </span>High-level view of a language model and its input prompt.</h6>
+</div></figure>
+<p>Before the prompt is presented to the language model, however, it first has to go through a tokenizer that breaks it into pieces. You can find an example showing the tokenizer of GPT-4 on the <a href="https://oreil.ly/ovUWO" rel="noopener" target="_blank">OpenAI Platform</a>. If we feed it the input text, it shows the output in <a data-type="xref" href="#a_tokenizer_breaks_text_down_into_words">Figure 2-3</a>, where each token is shown in a different color.</p>
+<figure><div class="figure" id="a_tokenizer_breaks_text_down_into_words"><img alt="Figure 2-3. A tokenizer breaks down text into words or parts of words before the model processes the text. It does so according to a specific method and training procedure (from https://oreil.ly/ovUWO" decoding="async" loading="lazy" src="img/holl_0203.webp"/>
+<h6><span class="label">Figure 2-3. </span>A tokenizer breaks down text into words or parts of words before the model processes the text. It does so according to a specific method and training procedure (from <a href="https://oreil.ly/ovUWO" rel="noopener" target="_blank"><em class="hyperlink">https://oreil.ly/ovUWO</em></a>).</h6>
+</div></figure>
+<p>Let’s look at a code example and interact with these tokens ourselves. Here we’ll be downloading an LLM and seeing how to tokenize the input before generating text with the LLM.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="downloading_and_running_an_llm">
+<h3 id="downloading-and-running-an-llm">Downloading and Running an LLM</h3>
+<p>Let’s start by loading our model and its tokenizer as we’ve done in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">transformers</code> <code class="kn">import</code> <code class="n">AutoModelForCausalLM</code><code class="p">,</code> <code class="n">AutoTokenizer</code>
+
+<code class="c1"># Load model and tokenizer</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">AutoModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code>
+    <code class="s2">"microsoft/Phi-3-mini-4k-instruct"</code><code class="p">,</code>
+    <code class="n">device_map</code><code class="o">=</code><code class="s2">"cuda"</code><code class="p">,</code>
+    <code class="n">torch_dtype</code><code class="o">=</code><code class="s2">"auto"</code><code class="p">,</code>
+    <code class="n">trust_remote_code</code><code class="o">=</code><code class="kc">True</code><code class="p">,</code>
+<code class="p">)</code>
+<code class="n">tokenizer</code> <code class="o">=</code> <code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"microsoft/Phi-3-mini-4k-instruct"</code><code class="p">)</code></pre></div>
+<p>We can then proceed to the actual generation. We first declare our prompt, then tokenize it, then pass those tokens to the model, which generates its output. In this case, we’re asking the model to only generate 20 new tokens:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">prompt</code> <code class="o">=</code> <code class="s2">"Write an email apologizing to Sarah for the tragic gardening mishap. Explain how it happened.&lt;|assistant|&gt;"</code>
+
+<code class="c1"># Tokenize the input prompt</code>
+<code class="n">input_ids</code> <code class="o">=</code> <code class="n">tokenizer</code><code class="p">(</code><code class="n">prompt</code><code class="p">,</code> <code class="n">return_tensors</code><code class="o">=</code><code class="s2">"pt"</code><code class="p">)</code><code class="o">.</code><code class="n">input_ids</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="s2">"cuda"</code><code class="p">)</code>
+
+<code class="c1"># Generate the text</code>
+<code class="n">generation_output</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code>
+  <code class="n">input_ids</code><code class="o">=</code><code class="n">input_ids</code><code class="p">,</code>
+  <code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">20</code>
+<code class="p">)</code>
+
+<code class="c1"># Print the output</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="n">generation_output</code><code class="p">[</code><code class="mi">0</code><code class="p">]))</code></pre></div>
+<p>Output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&lt;s&gt; Write an email apologizing to Sarah for the tragic gardening mishap. Explain how it happened.&lt;|assistant|&gt; <strong>Subject: My Sincere Apologies for the Gardening Mishap</strong>
+
+<strong>Dear</strong></pre></div>
+<p>The text in bold is the 20 tokens generated by the model.</p>
+<p>Looking at the code, we can see that the model does not in fact receive the text prompt. Instead, the tokenizers processed the input prompt, and returned the information the model needed in the variable <code>input_ids</code>, which the model used as its input.</p>
+<p>Let’s print <code>input_ids</code> to see what it holds inside:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">tensor([[ 1, 14350, 385, 4876, 27746, 5281, 304, 19235, 363, 278, 25305, 293, 16423, 292, 286, 728, 481, 29889, 12027, 7420, 920, 372, 9559, 29889, 32001]], device='cuda:0')</pre></div>
+<p>This reveals the inputs that LLMs respond to, a series of integers as shown in <a data-type="xref" href="#a_tokenizer_processes_the_input_prompt">Figure 2-4</a>. Each one is the unique ID for a specific token (character, word, or part of a word). These IDs reference a table inside the tokenizer containing all the tokens it knows.</p>
+<figure><div class="figure" id="a_tokenizer_processes_the_input_prompt"><img alt="Figure 2-4. A tokenizer processes the input prompt and prepares the actual input into the language model: a list of token IDs. The specific token IDs in the figure are just demonstrative." decoding="async" loading="lazy" src="img/holl_0204.webp"/>
+<h6><span class="label">Figure 2-4. </span>A tokenizer processes the input prompt and prepares the actual input into the language model: a list of token IDs. The specific token IDs in the figure are just demonstrative.</h6>
+</div></figure>
+<p>If we want to inspect those IDs, we can use the tokenizer’s decode method to translate the IDs back into text that we can read:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="k">for</code> <code class="nb">id</code> <code class="ow">in</code> <code class="n">input_ids</code><code class="p">[</code><code class="mi">0</code><code class="p">]:</code>
+   <code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="nb">id</code><code class="p">))</code></pre></div>
+<p>This prints (each token is on a separate line):</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&lt;s&gt;
+
+Write
+
+an
+
+email
+
+apolog
+
+izing
+
+to
+
+Sarah
+
+for
+
+the
+
+trag
+
+ic
+
+garden
+
+ing
+
+m
+
+ish
+
+ap
+
+.
+
+Exp
+
+lain
+
+how
+
+it
+
+happened
+
+.
+
+&lt;|assistant|&gt;</pre></div>
+<p>This is how the tokenizer broke down our input prompt. Notice the following:</p>
+<ul>
+<li>
+<p>The first token is ID 1 (<code>&lt;s&gt;</code>), a special token indicating the beginning of the text.</p>
+</li>
+<li>
+<p>Some tokens are complete words (e.g., <em>Write</em>, <em>an</em>, <em>email</em>).</p>
+</li>
+<li>
+<p>Some tokens are parts of words (e.g., <em>apolog</em>, <em>izing</em>, <em>trag</em>, <em>ic</em>).</p>
+</li>
+<li>
+<p>Punctuation characters are their own token.</p>
+</li>
+</ul>
+<p>Notice how the space character does not have its own token. Instead, partial tokens (like “izing” and “ic”) have a special hidden character at their beginning that indicates that they’re connected with the token that precedes them in the text. Tokens without that special character are assumed to have a space before them.</p>
+<p>On the output side, we can also inspect the tokens generated by the model by printing the <code>generation_output</code> variable. This shows the input tokens as well as the output tokens (we’ll highlight the new tokens in bold):</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+tensor([[ 1, 14350, 385, 4876, 27746, 5281, 304, 19235, 363, 278,
+
+25305, 293, 16423, 292, 286, 728, 481, 29889, 12027, 7420,
+
+920, 372, 9559, 29889, 32001, <strong>3323</strong>, <strong>622</strong>, <strong>29901</strong>, <strong>1619</strong>, <strong>317,</strong>
+
+<strong>3742</strong>, <strong>406</strong>, <strong>6225</strong>, <strong>11763</strong>, <strong>363</strong>, <strong>278</strong>, <strong>19906</strong>, <strong>292</strong>, <strong>341</strong>, <strong>728,</strong>
+
+<strong>481</strong>, <strong>13</strong>, <strong>13</strong>, <strong>29928</strong>, <strong>799</strong>]], device='cuda:0')</pre></div>
+<p>This shows us the model generated the token 3323, <code>'Sub'</code>, followed by token 622, <code>'ject'</code>. Together they formed the word <code>'Subject'</code>. They were then followed by token 29901, which is the colon <code>':'</code>...and so on. Just like on the input side, we need the tokenizer on the output side to translate the token ID into the actual text. We do that using the tokenizer’s decode method. We can pass it an individual token ID or a list of them:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="mi">3323</code><code class="p">))</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="mi">622</code><code class="p">))</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">([</code><code class="mi">3323</code><code class="p">,</code> <code class="mi">622</code><code class="p">]))</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="mi">29901</code><code class="p">))</code></pre></div>
+<p>This outputs:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Sub
+
+ject
+
+Subject
+
+:</pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="how_does_the_tokenizer_break_down_textq">
+<h3 id="how-does-the-tokenizer-break-down-text">How Does the Tokenizer Break Down Text?</h3>
+<p>There are three major factors that dictate how a tokenizer breaks down an input prompt.</p>
+<p>First, at model design time, the creator of the model chooses a tokenization method. Popular methods include byte pair encoding (BPE) (widely used by GPT models) and WordPiece (used by BERT). These methods are similar in that they aim to optimize an efficient set of tokens to represent a text dataset, but they arrive at it in different ways.</p>
+<p>Second, after choosing the method, we need to make a number of tokenizer design choices like vocabulary size and what special tokens to use. More on this in <a data-type="xref" href="#comparing_trained_llm_tokenizers">“Comparing Trained LLM Tokenizers”</a>.</p>
+<p>Third, the tokenizer needs to be trained on a specific dataset to establish the best vocabulary it can use to represent that dataset. Even if we set the same methods and parameters, a tokenizer trained on an English text dataset will be different from another trained on a code dataset or a multilingual text dataset.</p>
+<p>In addition to being used to process the input text into a language model, tokenizers are used on the output of the language model to turn the resulting token ID into the output word or token associated with it, as <a data-type="xref" href="#tokenizers_are_also_used_to_process_the">Figure 2-5</a> shows.</p>
+<figure><div class="figure" id="tokenizers_are_also_used_to_process_the"><img alt="Figure 2-5. Tokenizers are also used to process the output of the model by converting the output token ID into the word or token associated with that ID." decoding="async" loading="lazy" src="img/holl_0205.webp"/>
+<h6><span class="label">Figure 2-5. </span>Tokenizers are also used to process the output of the model by converting the output token ID into the word or token associated with that ID.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="word_versus_subword_versus_character_ve">
+<h3 id="word-versus-subword-versus-character-versus-byte-tokens">Word Versus Subword Versus Character Versus Byte Tokens</h3>
+<p>The tokenization scheme we just discussed is called <em>subword tokenization</em>. It’s the most commonly used tokenization scheme but not the only one. The four notable ways to tokenize are shown in <a data-type="xref" href="#there_are_multiple_methods_of_tokenizat">Figure 2-6</a>. Let’s go over them:</p>
+<dl>
+<dt>Word tokens</dt>
+<dd>
+<p>This approach was common with earlier methods like word2vec but is being used less and less in NLP. Its usefulness, however, led it to be used outside of NLP for use cases such as recommendation systems, as we’ll see later in the chapter.</p>
+<p>One challenge with word tokenization is that the tokenizer may be unable to deal with new words that enter the dataset after the tokenizer was trained. This also results in a vocabulary that has a lot of tokens with minimal differences between them (e.g., apology, apologize, apologetic, apologist). This latter challenge is resolved by subword tokenization as it has a token for <em>apolog,</em> and then suffix tokens (e.g., <em>-y</em>, <em>-ize</em>, <em>-etic</em>, -<em>ist</em>) that are common with many other tokens, resulting in a more expressive vocabulary.</p>
+</dd>
+<dt>Subword tokens</dt>
+<dd><p>This method contains full and partial words. In addition to the vocabulary expressivity mentioned earlier, another benefit of the approach is its ability to represent new words by breaking down the new token into smaller characters, which tend to be a part of the vocabulary.</p>
+<figure><div class="figure" id="there_are_multiple_methods_of_tokenizat"><img alt="Figure 2-6. There are multiple methods of tokenization that break down the text to different sizes of components (words, subwords, characters, and bytes)." decoding="async" loading="lazy" src="img/holl_0206.webp"/>
+<h6><span class="label">Figure 2-6. </span>There are multiple methods of tokenization that break down the text to different sizes of components (words, subwords, characters, and bytes).</h6>
+</div></figure></dd>
+<dt>Character tokens</dt>
+<dd><p>This is another method that can deal successfully with new words because it has the raw letters to fall back on. While that makes the representation easier to tokenize, it makes the modeling more difficult. Where a model with subword tokenization can represent “play” as one token, a model using character-level tokens needs to model the information to spell out “p-l-a-y” in addition to modeling the rest of the sequence.</p></dd>
+<dd><p>Subword tokens present an advantage over character tokens in the ability to fit more text within the limited context length of a Transformer model. So with a model with a context length of 1,024, you may be able to fit about three times as much text using subword tokenization than using character tokens (subword tokens often average three characters per token).</p></dd>
+<dt>Byte tokens</dt>
+<dd>One additional tokenization method breaks down tokens into the individual bytes that are used to represent unicode characters. Papers like <a href="https://oreil.ly/eP-wq" rel="noopener" target="_blank">“CANINE: Pre-training an efficient tokenization-free encoder for language representation”</a> outline methods like this, which are also called “tokenization-free encoding.” Other works like <a href="https://oreil.ly/a-pqF" rel="noopener" target="_blank">“ByT5: Towards a token-free future with pre-trained byte-to-byte models”</a> show that this can be a competitive method, especially in multilingual scenarios.</dd>
+</dl>
+<p>One distinction to highlight here: some subword tokenizers also include bytes as tokens in their vocabulary as the final building block to fall back to when they encounter characters they can’t otherwise represent. The GPT-2 and RoBERTa tokenizers do this, for example. This doesn’t make them tokenization-free byte-level tokenizers, because they don’t use these bytes to represent everything, only a subset, as we’ll see in the next section.</p>
+<p>If you want to go deeper into tokenizers, they are discussed in more detail in <a class="orm:hideurl" href="https://oreil.ly/y0iu6" rel="noopener" target="_blank"><em>Designing Large Language Model Applications</em></a>.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="comparing_trained_llm_tokenizers">
+<h3 id="comparing-trained-llm-tokenizers">Comparing Trained LLM Tokenizers</h3>
+<p>We’ve pointed out earlier three major factors that dictate the tokens that appear within a tokenizer: the tokenization method, the parameters and special tokens we use to initialize the tokenizer, and the dataset the tokenizer is trained on. Let’s compare and contrast a number of actual, trained tokenizers to see how these choices change their behavior. This comparison will show us that newer tokenizers have changed their behavior to improve model performance, and we’ll also see how specialized models (like code generation models, for example) often need specialized tokenizers.</p>
+<p>We’ll use a number of tokenizers to encode the following text:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">text</code> <code class="o">=</code> <code class="s2">"""</code>
+
+<code class="s2">English and CAPITALIZATION</code>
+
+<code class="s2">🎵鸟</code>
+<code class="s2">show_tokens False None elif == &gt;= else: two tabs:" " Three tabs: "   "</code>
+
+<code class="s2">12.0*50=600</code>
+
+<code class="s2">"""</code></pre></div>
+<p>This will allow us to see how each tokenizer deals with a number of different kinds of tokens:</p>
+<ul>
+<li>
+<p>Capitalization.</p>
+</li>
+<li>
+<p>Languages other than English.</p>
+</li>
+<li>
+<p>Emojis.</p>
+</li>
+<li>
+<p>Programming code with keywords and whitespaces often used for indentation (in languages like Python for example).</p>
+</li>
+<li>
+<p>Numbers and digits.</p>
+</li>
+<li>
+<p>Special tokens. These are unique tokens that have a role other than representing text. They include tokens that indicate the beginning of the text, or the end of the text (which is the way the model signals to the system that it has completed this generation), or other functions as we’ll see.</p>
+</li>
+</ul>
+<p>Let’s go from older to newer tokenizers to see how they tokenize this text and what that might say about the language model. We’ll tokenize the text, and then print each token with a color background color using this function:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">colors_list</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="s1">'102;194;165'</code><code class="p">,</code> <code class="s1">'252;141;98'</code><code class="p">,</code> <code class="s1">'141;160;203'</code><code class="p">,</code> 
+    <code class="s1">'231;138;195'</code><code class="p">,</code> <code class="s1">'166;216;84'</code><code class="p">,</code> <code class="s1">'255;217;47'</code>
+<code class="p">]</code>
+
+<code class="k">def</code> <code class="nf">show_tokens</code><code class="p">(</code><code class="n">sentence</code><code class="p">,</code> <code class="n">tokenizer_name</code><code class="p">):</code>
+    <code class="n">tokenizer</code> <code class="o">=</code> <code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">tokenizer_name</code><code class="p">)</code>
+    <code class="n">token_ids</code> <code class="o">=</code> <code class="n">tokenizer</code><code class="p">(</code><code class="n">sentence</code><code class="p">)</code><code class="o">.</code><code class="n">input_ids</code>
+    <code class="k">for</code> <code class="n">idx</code><code class="p">,</code> <code class="n">t</code> <code class="ow">in</code> <code class="nb">enumerate</code><code class="p">(</code><code class="n">token_ids</code><code class="p">):</code>
+        <code class="nb">print</code><code class="p">(</code>
+            <code class="sa">f</code><code class="s1">'</code><code class="se">\x1b</code><code class="s1">[0;30;48;2;</code><code class="si">{</code><code class="n">colors_list</code><code class="p">[</code><code class="n">idx</code> <code class="o">%</code> <code class="nb">len</code><code class="p">(</code><code class="n">colors_list</code><code class="p">)]</code><code class="si">}</code><code class="s1">m'</code> <code class="o">+</code> 
+            <code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="n">t</code><code class="p">)</code> <code class="o">+</code> 
+            <code class="s1">'</code><code class="se">\x1b</code><code class="s1">[0m'</code><code class="p">,</code> 
+            <code class="n">end</code><code class="o">=</code><code class="s1">' '</code>
+        <code class="p">)</code></pre></div>
+<section data-type="sect3"><div class="sect3" id="bert_base_model_left_parenthesisuncased">
+<h4 id="bert-base-model-uncased-2018">BERT base model (uncased) (2018)</h4>
+<p><a href="https://oreil.ly/gQK_N" rel="noopener" target="_blank">Link to the model on the HuggingFace model hub</a></p>
+<p>Tokenization method: WordPiece, introduced in <a href="https://oreil.ly/4nE6b" rel="noopener" target="_blank">“Japanese and Korean voice search”</a>:</p>
+<p>Vocabulary size: 30,522</p>
+<p>Special tokens:</p>
+<dl>
+<dt><code>unk_token [UNK]</code></dt>
+<dd>An unknown token that the tokenizer has no specific encoding for.</dd>
+<dt><code>sep_token [SEP]</code></dt>
+<dd>A separator that enables certain tasks that require giving the model two texts (in these cases, the model is called a cross-encoder). One example is reranking, as we’ll see in <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>.</dd>
+<dt><code>pad_token [PAD]</code></dt>
+<dd>A padding token used to pad unused positions in the model’s input (as the model expects a certain length of input, its context-size).</dd>
+<dt><code>cls_token [CLS]</code></dt>
+<dd>A special classification token for classification tasks, as we’ll see in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>.</dd>
+<dt><code>mask_token [MASK]</code></dt>
+<dd>A masking token used to hide tokens during the training process.</dd>
+</dl>
+<p>Tokenized text:</p>
+<p><code class="greenHL">[CLS]</code> <code class="orangeHL">english</code> <code class="purpleHL">and</code> <code class="pinkHL">capital</code> <code class="celeryHL">##ization</code> <code class="yellowHL">[UNK]</code> <code class="greenHL">[UNK]</code> <code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">token</code> <code class="celeryHL">##s</code> <code class="yellowHL">false</code> <code class="greenHL">none</code> <code class="orangeHL">eli</code> <code class="purpleHL">##f</code> <code class="pinkHL">=</code> <code class="celeryHL">=</code> <code class="yellowHL">&gt;</code> <code class="greenHL">=</code> <code class="orangeHL">else</code> <code class="purpleHL">:</code> <code class="pinkHL">two</code> <code class="celeryHL">tab</code> <code class="yellowHL">##s</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL">"</code> <code class="pinkHL">three</code> <code class="celeryHL">tab</code> <code class="yellowHL">##s</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL">"</code> <code class="pinkHL">12</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">50</code> <code class="purpleHL">=</code> <code class="pinkHL">600</code> <code class="celeryHL">[SEP]</code></p>
+<p>BERT was released in two major flavors: cased (where the capitalization is kept) and uncased (where all capital letters are first turned into small cap letters). With the uncased (and more popular) version of the BERT tokenizer, we notice the following:</p>
+<ul>
+<li>
+<p>The newline breaks are gone, which makes the model blind to information encoded in newlines (e.g., a chat log when each turn is in a new line).</p>
+</li>
+<li>
+<p>All the text is in lowercase.</p>
+</li>
+<li>
+<p>The word “capitalization” is encoded as two subtokens: <code class="pinkHL">capital</code> <code class="celeryHL">##ization</code>. The <code class="greyHL">##</code> characters are used to indicate this token is a partial token connected to the token that precedes it. This is also a method to indicate where the spaces are, as it is assumed tokens without <code class="greyHL">##</code> in front have a space before them.</p>
+</li>
+<li>
+<p>The emoji and Chinese characters are gone and replaced with the <code class="greyHL">[UNK]</code> special token indicating an “unknown token.”</p>
+</li>
+</ul>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="bert_base_model_left_parenthesiscasedri">
+<h4 id="bert-base-model-cased-2018">BERT base model (cased) (2018)</h4>
+<p><a href="https://oreil.ly/nvFOZ" rel="noopener" target="_blank">Link to the model on the HuggingFace model hub</a></p>
+<p>Tokenization method: WordPiece</p>
+<p>Vocabulary size: 28,996</p>
+<p>Special tokens: Same as the uncased version</p>
+<p>Tokenized text:</p>
+<p><code class="greenHL">[CLS]</code> <code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CA</code> <code class="celeryHL">##PI</code> <code class="yellowHL">##TA</code> <code class="greenHL">##L</code> <code class="orangeHL">##I</code> <code class="purpleHL">##Z</code> <code class="pinkHL">##AT</code> <code class="celeryHL">##ION</code> <code class="yellowHL">[UNK]</code> <code class="greenHL">[UNK]</code> <code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">token</code> <code class="celeryHL">##s</code> <code class="yellowHL">F</code> <code class="greenHL">##als</code> <code class="orangeHL">##e</code> <code class="purpleHL">None</code> <code class="pinkHL">el</code> <code class="celeryHL">##if</code> <code class="yellowHL">=</code> <code class="greenHL">=</code> <code class="orangeHL">&gt;</code> <code class="purpleHL">=</code> <code class="pinkHL">else</code> <code class="celeryHL">:</code> <code class="yellowHL">two</code> <code class="greenHL">ta</code> <code class="orangeHL">##bs</code> <code class="purpleHL">:</code> <code class="pinkHL">"</code> <code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">ta</code> <code class="orangeHL">##bs</code> <code class="purpleHL">:</code> <code class="pinkHL">"</code> <code class="celeryHL">"</code> <code class="yellowHL">12</code> <code class="greenHL">.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code> <code class="greenHL">[SEP]</code></p>
+<p>The cased version of the BERT tokenizer differs mainly in including uppercase tokens.</p>
+<ul>
+<li>
+<p>Notice how “CAPITALIZATION” is now represented as eight tokens: <code class="pinkHL">CA</code> <code class="celeryHL">##PI</code> <code class="yellowHL">##TA</code> <code class="greenHL">##L</code> <code class="orangeHL">##I</code> <code class="purpleHL">##Z</code> <code class="pinkHL">##AT</code> <code class="celeryHL">##ION</code>.</p>
+</li>
+<li>
+<p>Both BERT tokenizers wrap the input within a starting <code class="greenHL">[CLS]</code> token and a closing <code class="greenHL">[SEP]</code> token. <code>[CLS]</code> and <code>[SEP]</code> are utility tokens used to wrap the input text and they serve their own purposes. <code>[CLS]</code> stands for classification as it’s a token used at times for sentence classification. <code>[SEP]</code> stands for separator, as it’s used to separate sentences in some applications that require passing two sentences to a model (For example, in <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>, we will use a <code>[SEP]</code> token to separate the text of the query and a candidate result.)</p>
+</li>
+</ul>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="gpt_two_left_parenthesistwozerooneniner">
+<h4 id="gpt-2-2019">GPT-2 (2019)</h4>
+<p><a href="https://oreil.ly/hhJ-I" rel="noopener" target="_blank">Link to the model on the HuggingFace model hub</a></p>
+<p>Tokenization method: Byte pair encoding (BPE), introduced in <a href="https://oreil.ly/qCxr4" rel="noopener" target="_blank">“Neural machine translation of rare words with subword units”</a>.</p>
+<p>Vocabulary size: 50,257</p>
+<p>Special tokens: <code>&lt;|endoftext|&gt;</code></p>
+<p><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAP</code> <code class="celeryHL">ITAL</code> <code class="yellowHL">IZ</code> <code class="greenHL">ATION</code></p>
+<p><code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code> <code class="greenHL">�</code> <code class="orangeHL">�</code></p>
+<p><code class="pinkHL">show</code> <code class="celeryHL">_</code> <code class="yellowHL">t</code> <code class="greenHL">ok</code> <code class="orangeHL">ens</code> <code class="purpleHL">False</code> <code class="pinkHL">None</code> <code class="celeryHL">el</code> <code class="yellowHL">if</code> <code class="greenHL">==</code> <code class="orangeHL">&gt;=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">tabs</code> <code class="greenHL">:"</code> <code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">tabs</code> <code class="orangeHL">:</code> <code class="purpleHL">"</code> <code class="pinkHL">"</code></p>
+<p><code class="yellowHL">12</code> <code class="greenHL">.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code></p>
+<p>With the GPT-2 tokenizer, we notice the following:</p>
+<ul>
+<li>
+<p>The newline breaks are represented in the tokenizer.</p>
+</li>
+<li>
+<p>Capitalization is preserved, and the word “CAPITALIZATION” is represented in four tokens.</p>
+</li>
+<li>
+<p>The 🎵鸟 characters are now represented by multiple tokens each. While we see these tokens printed as the <code class="greyHL">�</code> character, they actually stand for different tokens. For example, the 🎵 emoji is broken down into the tokens with token IDs 8582, 236, and 113. The tokenizer is successful in reconstructing the original character from these tokens. We can see that by printing <code>tokenizer.decode([8582, 236, 113])</code>, which prints out 🎵.</p>
+</li>
+<li>
+<p>The two tabs are represented as two tokens (token number 197 in that vocabulary) and the four spaces are represented as three tokens (number 220) with the final space being a part of the token for the closing quote character.</p>
+</li>
+<li>
+<p>The two tabs are represented as two tokens (token number 197 in that vocabulary) and the four spaces are represented as three tokens (number 220) with the final space being a part of the token for the closing quote character.</p>
+</li>
+</ul>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>What is the significance of whitespace characters? These are important for models to understand or generate code. A model that uses a single token to represent four consecutive whitespace characters is more tuned to a Python code dataset. While a model can live with representing it as four different tokens, it does make the modeling more difficult as the model needs to keep track of the indentation level, which often leads to worse performance. This is an example of where tokenization choices can help the model improve on a certain task.</p>
+</div>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="flan_tfive_left_parenthesistwozerotwotw">
+<h4 id="flan-t5-2022">Flan-T5 (2022)</h4>
+<p>Tokenization method: <a href="https://oreil.ly/cmWPA" rel="noopener" target="_blank">Flan-T5</a> uses a tokenizer implementation called SentencePiece, introduced in <a href="https://oreil.ly/2aNI5" rel="noopener" target="_blank">“SentencePiece: A simple and language independent subword tokenizer and detokenizer for neural text processing”</a>, which supports BPE and the <em>unigram language model</em> (described in <a href="https://oreil.ly/B4WiL" rel="noopener" target="_blank">“Subword regularization: Improving neural network translation models with multiple subword candidates”</a>).</p>
+<p>Vocabulary size: 32,100</p>
+<p>Special tokens:</p>
+<ul>
+<li>
+<p><code>unk_token &lt;unk&gt;</code></p>
+</li>
+<li>
+<p><code>pad_token &lt;pad&gt;</code></p>
+</li>
+</ul>
+<p>Tokenized text:</p>
+<p><code class="greenHL">English</code> <code class="orangeHL">and</code> <code class="purpleHL">CA</code> <code class="pinkHL">PI</code> <code class="celeryHL">TAL</code> <code class="yellowHL">IZ</code> <code class="greenHL">ATION</code> <code class="purpleHL">&lt;unk&gt;</code> <code class="celeryHL">&lt;unk&gt;</code> <code class="yellowHL">show</code> <code class="greenHL">_</code> <code class="orangeHL">to</code> <code class="purpleHL">ken</code> <code class="pinkHL">s</code> <code class="celeryHL">Fal</code> <code class="yellowHL">s</code> <code class="greenHL">e</code> <code class="orangeHL">None</code> <code class="pinkHL">e</code> <code class="celeryHL">l</code> <code class="yellowHL">if</code> <code class="greenHL">=</code> <code class="orangeHL">=</code> <code class="purpleHL">&gt;</code> <code class="pinkHL">=</code> <code class="celeryHL">else</code> <code class="yellowHL">:</code> <code class="greenHL">two</code> <code class="orangeHL">tab</code> <code class="purpleHL">s</code> <code class="pinkHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL">"</code> <code class="greenHL">Three</code> <code class="orangeHL">tab</code> <code class="purpleHL">s</code> <code class="pinkHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL">"</code> <code class="greenHL">12.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code> <code class="orangeHL">&lt;/s&gt;</code></p>
+<p>The Flan-T5 family of models use  the SentencePiece method. We notice the <span>following:</span></p>
+<ul>
+<li>
+<p>No newline or whitespace tokens; this would make it challenging for the model to work with code.</p>
+</li>
+<li>
+<p>The emoji and Chinese characters are both replaced by the <code>&lt;unk&gt;</code> token, making the model completely blind to them.</p>
+</li>
+</ul>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="gpt_four_left_parenthesistwozerotwothre">
+<h4 id="gpt-4-2023">GPT-4 (2023)</h4>
+<p>Tokenization method: BPE</p>
+<p>Vocabulary size: A little over 100,000</p>
+<p>Special tokens:</p>
+<ul>
+<li>
+<p><code>&lt;|endoftext|&gt;</code></p>
+</li>
+<li>
+<p>Fill in the middle tokens. These three tokens enable the LLM to generate a completion given not only the text before it but also considering the text after it. This method is explained in more detail in the paper <a href="https://oreil.ly/7S7ZZ" rel="noopener" target="_blank">“Efficient training of language models to fill in the middle”</a>; its exact details are beyond the scope of this book. These special tokens are:</p>
+<ul>
+<li>
+<p><code>&lt;|fim_prefix|&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;|fim_middle|&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;|fim_suffix|&gt;</code></p>
+</li>
+</ul>
+</li>
+</ul>
+<p>Tokenized text:</p>
+<p><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAPITAL</code> <code class="celeryHL">IZATION</code></p>
+<p><code class="greenHL">�</code> <code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code></p>
+<p><code class="orangeHL">show</code> <code class="purpleHL">_tokens</code> <code class="pinkHL">False</code> <code class="celeryHL">None</code> <code class="yellowHL">elif</code> <code class="greenHL">==</code> <code class="orangeHL">&gt;=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">tabs</code> <code class="greenHL">:"</code> <code class="orangeHL"> </code><code class="purpleHL">"</code> <code class="pinkHL">Three</code> <code class="celeryHL">tabs</code> <code class="yellowHL">:</code> <code class="greenHL">"</code> <code class="orangeHL"> </code><code class="purpleHL">"</code></p>
+<p><code class="pinkHL">12</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">50</code> <code class="purpleHL">=</code> <code class="pinkHL">600</code></p>
+<p>The GPT-4 tokenizer behaves similarly to its ancestor, the GPT-2 tokenizer. Some differences are:</p>
+<ul>
+<li>
+<p>The GPT-4 tokenizer represents the four spaces as a single token. In fact, it has a specific token for every sequence of whitespaces up to a list of 83 whitespaces.</p>
+</li>
+<li>
+<p>The Python keyword <code class="yellowHL">elif</code> has its own token in GPT-4. Both this and the previous point stem from the model’s focus on code in addition to natural language.</p>
+</li>
+<li>
+<p>The GPT-4 tokenizer uses fewer tokens to represent most words. Examples here include “CAPITALIZATION” (two tokens versus four) and “tokens” (one token versus three).</p>
+</li>
+<li>
+<p>Refer back to what we said about the GPT-2 tokenizer with regards to the Ł tokens.</p>
+</li>
+</ul>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="starcodertwo_left_parenthesistwozerotwo">
+<h4 id="starcoder2-2024">StarCoder2 (2024)</h4>
+<p><a href="https://oreil.ly/hBZ9V" rel="noopener" target="_blank">StarCoder2</a> is a 15-billion parameter model focused on generating code described in the paper <a href="https://oreil.ly/k4b-T" rel="noopener" target="_blank">“StarCoder 2 and the stack v2: The next generation”</a>, which continues the work from the original StarCoder described in <a href="https://oreil.ly/RJmCn" rel="noopener" target="_blank">“StarCoder: May the source be with you!”</a>.</p>
+<p>Tokenization method: Byte pair encoding (BPE)</p>
+<p>Vocabulary size: 49,152</p>
+<p>Example special tokens:</p>
+<ul>
+<li>
+<p><code>&lt;|endoftext|&gt;</code></p>
+</li>
+<li>
+<p>Fill in the middle tokens:</p>
+<ul>
+<li>
+<p><code>&lt;fim_prefix&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;fim_middle&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;fim_suffix&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;fim_pad&gt;</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p>When representing code, managing the context is important. One file might make a function call to a function that is defined in a different file. So the model needs some way of being able to identify code that is in different files in the same code repository, while making a distinction between code in different repos. That’s why StarCoder2 uses special tokens for the name of the repository and the filename:</p>
+<ul>
+<li>
+<p><code>&lt;filename&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;reponame&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;gh_stars&gt;</code></p>
+</li>
+</ul>
+</li>
+</ul>
+<p>Tokenized text:</p>
+<p><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAPITAL</code> <code class="celeryHL">IZATION</code></p>
+<p><code class="greenHL">�</code> <code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code></p>
+<p><code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">tokens</code> <code class="celeryHL">False</code> <code class="yellowHL">None</code> <code class="greenHL">elif</code> <code class="orangeHL">==</code> <code class="purpleHL">&gt;=</code> <code class="pinkHL">else</code> <code class="celeryHL">:</code> <code class="yellowHL">two</code> <code class="greenHL">tabs</code> <code class="orangeHL">:"</code> <code class="purpleHL"> </code><code class="pinkHL">"</code> <code class="celeryHL">Three</code> <code class="yellowHL">tabs</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL"> </code><code class="pinkHL">"</code></p>
+<p><code class="yellowHL">1</code> <code class="greenHL">2</code> <code class="orangeHL">.</code> <code class="purpleHL">0</code> <code class="pinkHL">*</code> <code class="celeryHL">5</code> <code class="yellowHL">0</code> <code class="greenHL">=</code> <code class="orangeHL">6</code> <code class="purpleHL">0</code> <code class="pinkHL">0</code></p>
+<p>This is an encoder that focuses on code generation:</p>
+<ul>
+<li>
+<p>Similar to GPT-4, it encodes the list of whitespaces as a single token.</p>
+</li>
+<li>
+<p>A major difference here to everything we’ve seen so far is that each digit is assigned its own token (so 600 becomes <code class="orangeHL">6</code> <code class="purpleHL">0</code> <code class="pinkHL">0</code>). The hypothesis here is that this would lead to better representation of numbers and mathematics. In GPT-2, for example, the number 870 is represented as a single token. But 871 is represented as two tokens (<code class="greyHL">8</code> and <code class="greyHL">71</code>). You can intuitively see how that might be confusing to the model and how it represents numbers.</p>
+</li>
+</ul>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="galactica">
+<h4 id="galactica">Galactica</h4>
+<p>The <a href="https://oreil.ly/I6IXt" rel="noopener" target="_blank">Galactica model</a> described in <a href="https://oreil.ly/gWRzV" rel="noopener" target="_blank">“Galactica: A large language model for science”</a> is focused on scientific knowledge and is trained on many scientific papers, reference materials, and knowledge bases. It pays extra attention to tokenization that makes it more sensitive to the nuances of the dataset it’s representing. For example, it includes special tokens for citations, reasoning, mathematics, amino acid sequences, and DNA sequences.</p>
+<p>Tokenization method: Byte pair encoding (BPE)</p>
+<p>Vocabulary size: 50,000</p>
+<p>Special tokens:</p>
+<ul>
+<li>
+<p><code>&lt;s&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;pad&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;/s&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;unk&gt;</code></p>
+</li>
+<li>
+<p>References: Citations are wrapped within the two special tokens:</p>
+<ul>
+<li>
+<p><code>[START_REF]</code></p>
+</li>
+<li>
+<p><code>[END_REF]</code></p>
+</li>
+<li>
+<p>One example of usage from the paper is: <code>Recurrent neural networks, long short-term memory [START_REF]Long Short-Term Memory, Hochreiter[END_REF]</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p>Step-by-step reasoning:</p>
+<ul>
+<li>
+<p><code>&lt;work&gt;</code> is an interesting token that the model uses for chain-of-thought reasoning.</p>
+</li>
+</ul>
+</li>
+</ul>
+<p>Tokenized text:</p>
+<p><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAP</code> <code class="celeryHL">ITAL</code> <code class="yellowHL">IZATION</code></p>
+<p><code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code> <code class="greenHL">�</code> <code class="orangeHL">�</code></p>
+<p><code class="pinkHL">show</code> <code class="celeryHL">_</code> <code class="yellowHL">tokens</code> <code class="greenHL">False</code> <code class="orangeHL">None</code> <code class="purpleHL">elif</code> <code class="celeryHL">==</code> <code class="greenHL">&gt;</code> <code class="orangeHL">=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">t</code> <code class="greenHL">abs</code> <code class="orangeHL">:</code> <code class="purpleHL">"</code> <code class="pinkHL"> </code><code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">t</code> <code class="orangeHL">abs</code> <code class="purpleHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL"> </code><code class="greenHL">"</code></p>
+<p><code class="purpleHL">1</code> <code class="pinkHL">2</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">5</code> <code class="purpleHL">0</code> <code class="pinkHL">=</code> <code class="celeryHL">6</code> <code class="yellowHL">0</code> <code class="greenHL">0</code></p>
+<p>The Galactica tokenizer behaves similar to StarCoder2 in that it has code in mind. It also encodes whitespaces in the same way: assigning a single token to sequences of whitespace of different lengths. It differs in that it also does that for tabs, though. So from all the tokenizers we’ve seen so far, it’s the only one that assigns a single token to the string made up of two tabs (<code>'\t\t'</code>).</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="phi_three_left_parenthesisand_llama_two">
+<h4 id="phi-3-and-llama-2">Phi-3 (and Llama 2)</h4>
+<p>The <a href="https://oreil.ly/GI-xn" rel="noopener" target="_blank">Phi-3 model</a> we look at in this book reuses the tokenizer of <a href="https://oreil.ly/fezbc" rel="noopener" target="_blank">Llama 2</a> yet adds a number of special tokens.</p>
+<p>Tokenization method: Byte pair encoding (BPE)</p>
+<p>Vocabulary size: 32,000</p>
+<p>Special tokens:</p>
+<ul>
+<li>
+<p><code>&lt;|endoftext|&gt;</code></p>
+</li>
+<li>
+<p>Chat tokens: As chat LLMs rose to popularity in 2023, the conversational nature of LLMs started to be a leading use case. Tokenizers have been adapted to this direction by the addition of tokens that indicate the turns in a conversation and the roles of each speaker. These special tokens include:</p>
+<ul>
+<li>
+<p><code>&lt;|user|&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;|assistant|&gt;</code></p>
+</li>
+<li>
+<p><code>&lt;|system|&gt;</code></p>
+</li>
+</ul>
+</li>
+</ul>
+<p>We can now recap our tour by looking at all these examples side by side:</p>
+<div class="table-wrap"><table class="border">
+<tbody>
+<tr>
+<td>BERT base model (uncased)<br/><br/></td>
+<td><code class="greenHL">[CLS]</code> <code class="orangeHL">english</code> <code class="purpleHL">and</code> <code class="pinkHL">capital</code> <code class="celeryHL">##ization</code> <code class="yellowHL">[UNK]</code> <code class="greenHL">[UNK]</code> <code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">token</code> <code class="celeryHL">##s</code> <code class="yellowHL">false</code> <code class="greenHL">none</code> <code class="orangeHL">eli</code> <code class="purpleHL">##f</code> <code class="pinkHL">=</code> <code class="celeryHL">=</code> <code class="yellowHL">&gt;</code> <code class="greenHL">=</code> <code class="orangeHL">else</code> <code class="purpleHL">:</code> <code class="pinkHL">two</code> <code class="celeryHL">tab</code> <code class="yellowHL">##s</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL">"</code> <code class="pinkHL">three</code> <code class="celeryHL">tab</code> <code class="yellowHL">##s</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL">"</code> <code class="pinkHL">12</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">50</code> <code class="purpleHL">=</code> <code class="pinkHL">600</code> <code class="celeryHL">[SEP]</code><br/><br/></td>
+</tr>
+<tr>
+<td>BERT base model (cased)<br/><br/></td>
+<td><code class="greenHL">[CLS]</code> <code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CA</code> <code class="celeryHL">##PI</code> <code class="yellowHL">##TA</code> <code class="greenHL">##L</code> <code class="orangeHL">##I</code> <code class="purpleHL">##Z</code> <code class="pinkHL">##AT</code> <code class="celeryHL">##ION</code> <code class="yellowHL">[UNK]</code> <code class="greenHL">[UNK]</code> <code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">token</code> <code class="celeryHL">##s</code> <code class="yellowHL">F</code> <code class="greenHL">##als</code> <code class="orangeHL">##e</code> <code class="purpleHL">None</code> <code class="pinkHL">el</code> <code class="celeryHL">##if</code> <code class="yellowHL">=</code> <code class="greenHL">=</code> <code class="orangeHL">&gt;</code> <code class="purpleHL">=</code> <code class="pinkHL">else</code> <code class="celeryHL">:</code> <code class="yellowHL">two</code> <code class="greenHL">ta</code> <code class="orangeHL">##bs</code> <code class="purpleHL">:</code> <code class="pinkHL">"</code> <code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">ta</code> <code class="orangeHL">##bs</code> <code class="purpleHL">:</code> <code class="pinkHL">"</code> <code class="celeryHL">"</code> <code class="yellowHL">12</code> <code class="greenHL">.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code> <code class="greenHL">[SEP]</code><br/><br/></td>
+</tr>
+<tr>
+<td>GPT-2<br/><br/></td>
+<td><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAP</code> <code class="celeryHL">ITAL</code> <code class="yellowHL">IZ</code> <code class="greenHL">ATION</code><br/>
+<code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code> <code class="greenHL">�</code> <code class="orangeHL">�</code><br/>
+<code class="pinkHL">show</code> <code class="celeryHL">_</code> <code class="yellowHL">t</code> <code class="greenHL">ok</code> <code class="orangeHL">ens</code> <code class="purpleHL">False</code> <code class="pinkHL">None</code> <code class="celeryHL">el</code> <code class="yellowHL">if</code> <code class="greenHL">==</code> <code class="orangeHL">&gt;=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">tabs</code> <code class="greenHL">:"</code> <code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">tabs</code> <code class="orangeHL">:</code> <code class="purpleHL">"</code> <code class="pinkHL">"</code><br/>
+<code class="yellowHL">12</code> <code class="greenHL">.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code><br/><br/></td>
+</tr>
+<tr>
+<td>FLAN-T5<br/><br/></td>
+<td><code class="greenHL">English</code> <code class="orangeHL">and</code> <code class="purpleHL">CA</code> <code class="pinkHL">PI</code> <code class="celeryHL">TAL</code> <code class="yellowHL">IZ</code> <code class="greenHL">ATION</code> <code class="purpleHL">&lt;unk&gt;</code> <code class="celeryHL">&lt;unk&gt;</code> <code class="yellowHL">show</code> <code class="greenHL">_</code> <code class="orangeHL">to</code> <code class="purpleHL">ken</code> <code class="pinkHL">s</code> <code class="celeryHL">Fal</code> <code class="yellowHL">s</code> <code class="greenHL">e</code> <code class="orangeHL">None</code> <code class="pinkHL">e</code> <code class="celeryHL">l</code> <code class="yellowHL">if</code> <code class="greenHL">=</code> <code class="orangeHL">=</code> <code class="purpleHL">&gt;</code> <code class="pinkHL">=</code> <code class="celeryHL">else</code> <code class="yellowHL">:</code> <code class="greenHL">two</code> <code class="orangeHL">tab</code> <code class="purpleHL">s</code> <code class="pinkHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL">"</code> <code class="greenHL">Three</code> <code class="orangeHL">tab</code> <code class="purpleHL">s</code> <code class="pinkHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL">"</code> <code class="greenHL">12.</code> <code class="orangeHL">0</code> <code class="purpleHL">*</code> <code class="pinkHL">50</code> <code class="celeryHL">=</code> <code class="yellowHL">600</code> <code class="orangeHL">&lt;/s&gt;</code><br/><br/></td>
+</tr>
+<tr>
+<td>GPT-4<br/><br/></td>
+<td><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAPITAL</code> <code class="celeryHL">IZATION</code><br/>
+<code class="greenHL">�</code> <code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code><br/>
+<code class="orangeHL">show</code> <code class="purpleHL">_tokens</code> <code class="pinkHL">False</code> <code class="celeryHL">None</code> <code class="yellowHL">elif</code> <code class="greenHL">==</code> <code class="orangeHL">&gt;=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">tabs</code> <code class="greenHL">:"</code> <code class="orangeHL"> </code><code class="purpleHL">"</code> <code class="pinkHL">Three</code> <code class="celeryHL">tabs</code> <code class="yellowHL">:</code> <code class="greenHL">"</code> <code class="orangeHL"> </code><code class="purpleHL">"</code><br/>
+<code class="pinkHL">12</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">50</code> <code class="purpleHL">=</code> <code class="pinkHL">600</code><br/><br/></td>
+</tr>
+<tr>
+<td>StarCoder<br/><br/></td>
+<td><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAPITAL</code> <code class="celeryHL">IZATION</code><br/>
+<code class="greenHL">�</code> <code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code><br/>
+<code class="orangeHL">show</code> <code class="purpleHL">_</code> <code class="pinkHL">tokens</code> <code class="celeryHL">False</code> <code class="yellowHL">None</code> <code class="greenHL">elif</code> <code class="orangeHL">==</code> <code class="purpleHL">&gt;=</code> <code class="pinkHL">else</code> <code class="celeryHL">:</code> <code class="yellowHL">two</code> <code class="greenHL">tabs</code> <code class="orangeHL">:"</code> <code class="purpleHL"> </code><code class="pinkHL">"</code> <code class="celeryHL">Three</code> <code class="yellowHL">tabs</code> <code class="greenHL">:</code> <code class="orangeHL">"</code> <code class="purpleHL"> </code><code class="pinkHL">"</code><br/>
+<code class="yellowHL">1</code> <code class="greenHL">2</code> <code class="orangeHL">.</code> <code class="purpleHL">0</code> <code class="pinkHL">*</code> <code class="celeryHL">5</code> <code class="yellowHL">0</code> <code class="greenHL">=</code> <code class="orangeHL">6</code> <code class="purpleHL">0</code> <code class="pinkHL">0</code><br/><br/></td>
+</tr>
+<tr>
+<td>Galactica<br/><br/></td>
+<td><code class="orangeHL">English</code> <code class="purpleHL">and</code> <code class="pinkHL">CAP</code> <code class="celeryHL">ITAL</code> <code class="yellowHL">IZATION</code><br/>
+<code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="celeryHL">�</code> <code class="yellowHL">�</code> <code class="greenHL">�</code> <code class="orangeHL">�</code><br/>
+<code class="pinkHL">show</code> <code class="celeryHL">_</code> <code class="yellowHL">tokens</code> <code class="greenHL">False</code> <code class="orangeHL">None</code> <code class="purpleHL">elif</code> <code class="celeryHL">==</code> <code class="greenHL">&gt;</code> <code class="orangeHL">=</code> <code class="purpleHL">else</code> <code class="pinkHL">:</code> <code class="celeryHL">two</code> <code class="yellowHL">t</code> <code class="greenHL">abs</code> <code class="orangeHL">:</code> <code class="purpleHL">"</code> <code class="pinkHL"> </code><code class="celeryHL">"</code> <code class="yellowHL">Three</code> <code class="greenHL">t</code> <code class="orangeHL">abs</code> <code class="purpleHL">:</code> <code class="celeryHL">"</code> <code class="yellowHL"> </code><code class="greenHL">"</code><br/>
+<code class="purpleHL">1</code> <code class="pinkHL">2</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">5</code> <code class="purpleHL">0</code> <code class="pinkHL">=</code> <code class="celeryHL">6</code> <code class="yellowHL">0</code> <code class="greenHL">0</code><br/><br/></td>
+</tr>
+<tr>
+<td>Phi-3 and Llama 2<br/><br/></td>
+<td><code class="greenHL">&lt;s&gt;</code><br/>
+<code class="pinkHL">English</code> <code class="celeryHL">and</code> <code class="yellowHL">C</code> <code class="greenHL">AP</code> <code class="orangeHL">IT</code> <code class="purpleHL">AL</code> <code class="pinkHL">IZ</code> <code class="celeryHL">ATION</code><br/>
+<code class="greenHL">�</code> <code class="orangeHL">�</code> <code class="purpleHL">�</code> <code class="pinkHL">�</code> <code class="yellowHL">�</code> <code class="greenHL">�</code> <code class="orangeHL">�</code><br/>
+<code class="pinkHL">show</code> <code class="celeryHL">_</code> <code class="yellowHL">to</code> <code class="greenHL">kens</code> <code class="orangeHL">False</code> <code class="purpleHL">None</code> <code class="pinkHL">elif</code> <code class="celeryHL">==</code> <code class="yellowHL">&gt;=</code> <code class="greenHL">else</code> <code class="orangeHL">:</code> <code class="purpleHL">two</code> <code class="pinkHL">tabs</code> <code class="celeryHL">:"</code> <code class="yellowHL"> </code><code class="greenHL">"</code> <code class="orangeHL">Three</code> <code class="purpleHL">tabs</code> <code class="pinkHL">:</code> <code class="celeryHL">"</code> <code class="celeryHL"> </code><code class="greenHL">"</code><br/>
+<code class="purpleHL">1</code> <code class="pinkHL">2</code> <code class="celeryHL">.</code> <code class="yellowHL">0</code> <code class="greenHL">*</code> <code class="orangeHL">5</code> <code class="purpleHL">0</code> <code class="pinkHL">=</code> <code class="celeryHL">6</code> <code class="yellowHL">0</code> <code class="greenHL">0</code><br/><br/></td>
+</tr>
+</tbody>
+</table></div>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="tokenizer_properties">
+<h3 id="tokenizer-properties">Tokenizer Properties</h3>
+<p>The preceding guided tour of trained tokenizers showed a number of ways in which actual tokenizers differ from each other. But what determines their tokenization behavior? There are three major groups of design choices that determine how the tokenizer will break down text: the tokenization method, the initialization parameters, and the domain of the data the tokenizer targets.</p>
+<section data-type="sect3"><div class="sect3" id="tokenization_methods">
+<h4 id="tokenization-methods">Tokenization methods</h4>
+<p>As we’ve seen, there are a number of tokenization methods with byte pair encoding (BPE) being the more popular one. Each of these methods outlines an algorithm for how to choose an appropriate set of tokens to represent a dataset. You can find a great overview of all these methods on the Hugging Face <a href="https://oreil.ly/-vbn0" rel="noopener" target="_blank">page that summarizes tokenizers</a>.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="tokenizer_parameters">
+<h4 id="tokenizer-parameters">Tokenizer parameters</h4>
+<p>After choosing a tokenization method, an LLM designer needs to make some decisions about the parameters of the tokenizer. These include:</p>
+<dl>
+<dt>Vocabulary size</dt>
+<dd>How many tokens to keep in the tokenizer’s vocabulary? (30K and 50K are often used as vocabulary size values, but more and more we’re seeing larger sizes like 100K.)</dd>
+<dt>Special tokens</dt>
+<dd>
+<p>What special tokens do we want the model to keep track of? We can add as many of these as we want, especially if we want to build an LLM for special use cases. Common choices include:</p>
+<ul>
+<li>
+<p>Beginning of text token (e.g., <code>&lt;s&gt;</code>)</p>
+</li>
+<li>
+<p>End of text token</p>
+</li>
+<li>
+<p>Padding token</p>
+</li>
+<li>
+<p>Unknown token</p>
+</li>
+<li>
+<p>CLS token</p>
+</li>
+<li>
+<p>Masking token</p>
+</li>
+</ul>
+</dd>
+<dd>Aside from these, the LLM designer can add tokens that help better model the domain of the problem they’re trying to focus on, as we’ve seen with Galactica’s <code>&lt;work&gt;</code> and <code>[START_REF]</code> tokens.</dd>
+<dt>Capitalization</dt>
+<dd>In languages such as English, how do we want to deal with capitalization? Should we convert everything to lowercase? (Name capitalization often carries useful information, but do we want to waste token vocabulary space on all-caps versions of words?)</dd>
+</dl>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="the_domain_of_the_data">
+<h4 id="the-domain-of-the-data">The domain of the data</h4>
+<p>Even if we select the same method and parameters, tokenizer behavior will be different based on the dataset it was trained on (before we even start model training). The tokenization methods mentioned previously work by optimizing the vocabulary to represent a specific dataset. From our guided tour we’ve seen how that has an impact on datasets like code and multilingual text.</p>
+<p>For code, for example, we’ve seen that a text-focused tokenizer may tokenize the indentation spaces like this (we’ll highlight some tokens in color):</p>
+<p><code>def add_numbers(a, b):</code></p>
+<p><code class="greenHL">.</code><code class="pinkHL">.</code><code class="celeryHL">.</code><code class="yellowHL">.</code><code class="greenHL">"</code><code class="orangeHL">"</code><code class="purpleHL">"</code><code>Add the two numbers `a` and `b`."""</code></p>
+<p><code class="pinkHL">.</code><code class="celeryHL">.</code><code class="yellowHL">.</code><code class="greenHL">.</code><code>return a + b</code></p>
+<p>This may be suboptimal for a code-focused model. Code-focused models are often improved by making different tokenization choices:</p>
+<p><code class="greenHL">def</code> <code class="orangeHL">add</code><code class="purpleHL">_</code><code class="pinkHL">numbers</code><code>(a, b):</code></p>
+<p><code class="celeryHL">....</code><code class="yellowHL">"""</code><code>Add the two numbers `a` and `b`.</code><code class="yellowHL">"""</code></p>
+<p><code class="pinkHL">....</code><code class="celeryHL">return</code> <code>a + b</code></p>
+<p>These tokenization choices make the model’s job easier and thus its performance has a higher probability of improving.</p>
+<p>You can find a more detailed tutorial on training tokenizers in the <a href="https://oreil.ly/4Gfbi" rel="noopener" target="_blank">Tokenizers section of the Hugging Face course</a> and in <a class="orm:hideurl" href="https://oreil.ly/opgXu" rel="noopener" target="_blank"><em>Natural Language Processing with Transformers, Revised Edition</em></a>.</p>
+</div></section>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="token_embeddings">
+<h2 id="token-embeddings">Token Embeddings</h2>
+<p>Now that we understand tokenization, we have solved one part of the problem of representing language to a language model. In this sense, language is a sequence of tokens. And if we train a good-enough model on a large-enough set of tokens, it starts to capture the complex patterns that appear in its training dataset:</p>
+<ul>
+<li>
+<p>If the training data contains a lot of English text, that pattern reveals itself as a model capable of representing and generating the English language.</p>
+</li>
+<li>
+<p>If the training data contains factual information (Wikipedia, for example), the model would have the ability to generate some factual information (see the following note).</p>
+</li>
+</ul>
+<p>The next piece of the puzzle is finding the best numerical representation for these tokens that the model can use to calculate and properly model the patterns in the text. These patterns reveal themselves to us as a model’s coherence in a specific language, or capability to code, or any of the growing list of capabilities we expect from language models.</p>
+<p>As we’ve seen in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, that is what embeddings are. They are the numeric representation space utilized to capture the meanings and patterns in language.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Oops: Achieving a good threshold of language coherence and better-than-average factual generation, however, starts to present a new problem. Some users start to trust the model’s fact generation ability (e.g., at the beginning of 2023 some language models were being dubbed <a href="https://oreil.ly/U8QvX" rel="noopener" target="_blank">“Google killers”</a>). It didn’t take long for advanced users to recognize that generation models alone aren’t reliable search engines. This led to the rise of retrieval-augmented generation (RAG), which combines search and LLMs. We cover RAG in more detail in <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>.</p>
+</div>
+<section data-type="sect2"><div class="sect2" id="a_language_model_holds_embeddings_for_t">
+<h3 id="a-language-model-holds-embeddings-for-the-vocabulary-of-its-">A Language Model Holds Embeddings for the Vocabulary of Its Tokenizer</h3>
+<p>After a tokenizer is initialized and trained, it is then used in the training process of its associated language model. This is why a pretrained language model is linked with its tokenizer and can’t use a different tokenizer without training.</p>
+<p>The language model holds an embedding vector for each token in the tokenizer’s vocabulary, as we can see in <a data-type="xref" href="#a_language_model_holds_an_embedding_vec">Figure 2-7</a>. When we download a pretrained language model, a portion of the model is this embeddings matrix holding all of these vectors.</p>
+<p>Before the beginning of the training process, these vectors are randomly initialized like the rest of the model’s weights, but the training process assigns them the values that enable the useful behavior they’re trained to perform.</p>
+<figure><div class="figure" id="a_language_model_holds_an_embedding_vec"><img alt="Figure 2-7. A language model holds an embedding vector associated with each token in its tokenizer." decoding="async" loading="lazy" src="img/holl_0207.webp"/>
+<h6><span class="label">Figure 2-7. </span>A language model holds an embedding vector associated with each token in its tokenizer.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="creating_contextualized_word_embeddings">
+<h3 id="creating-contextualized-word-embeddings-with-language-models">Creating Contextualized Word Embeddings with Language Models</h3>
+<p>Now that we’ve covered token embeddings as the input to a language model, let’s look at how language models can <em>create</em> better token embeddings. This is one of the primary ways to use language models for text representation. This empowers applications like named-entity recognition or extractive text summarization (which summarizes a long text by highlighting the most important parts of it, instead of generating new text as a summary).</p>
+<p>Instead of representing each token or word with a static vector, language models create contextualized word embeddings (shown in <a data-type="xref" href="#language_models_produce_contextualized">Figure 2-8</a>) that represent a word with a different token based on its context. These vectors can then be used by other systems for a variety of tasks. In addition to the text applications we mentioned in the previous paragraph, these contextualized vectors, for example, are what powers AI image generation systems like DALL·E, Midjourney, and Stable Diffusion, for example.</p>
+<figure><div class="figure" id="language_models_produce_contextualized"><img alt="Figure 2-8. Language models produce contextualized token embeddings that improve on raw, static token embeddings." decoding="async" loading="lazy" src="img/holl_0208.webp"/>
+<h6><span class="label">Figure 2-8. </span>Language models produce contextualized token embeddings that improve on raw, static token embeddings.</h6>
+</div></figure>
+<p>Let’s look at how we can generate contextualized word embeddings; the majority of this code should be familiar to you by now:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">transformers</code> <code class="kn">import</code> <code class="n">AutoModel</code><code class="p">,</code> <code class="n">AutoTokenizer</code>
+
+<code class="c1"># Load a tokenizer</code>
+<code class="n">tokenizer</code> <code class="o">=</code> <code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"microsoft/deberta-base"</code><code class="p">)</code>
+
+<code class="c1"># Load a language model</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">AutoModel</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"microsoft/deberta-v3-xsmall"</code><code class="p">)</code>
+
+<code class="c1"># Tokenize the sentence</code>
+<code class="n">tokens</code> <code class="o">=</code> <code class="n">tokenizer</code><code class="p">(</code><code class="s1">'Hello world'</code><code class="p">,</code> <code class="n">return_tensors</code><code class="o">=</code><code class="s1">'pt'</code><code class="p">)</code>
+
+<code class="c1"># Process the tokens</code>
+<code class="n">output</code> <code class="o">=</code> <code class="n">model</code><code class="p">(</code><code class="o">**</code><code class="n">tokens</code><code class="p">)[</code><code class="mi">0</code><code class="p">]</code></pre></div>
+<p>The model we’re using here is called DeBERTa v3, which at the time of writing is one of the best-performing language models for token embeddings while being small and highly efficient. It is described in the paper <a href="https://oreil.ly/3Piya" rel="noopener" target="_blank">“DeBERTaV3: Improving DeBERTa using ELECTRA-style pre-training gradient-disentangled embedding sharing”</a>.</p>
+<p>This code downloads a pretrained tokenizer and model, then uses them to process the string “Hello world”. The output of the model is then saved in the output variable. Let’s inspect that variable by first printing its dimensions (we expect it to be a multidimensional array):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">output</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<p>This prints out:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+torch.Size([1, 4, 384])</pre></div>
+<p>Skipping the first dimension, we can read this as four tokens, each one embedded in a vector of 384 values. The first dimension is the batch dimension used in cases (like training) when we want to send multiple input sentences to the model at the same time (they’re processed at the same time, which speeds up the process).</p>
+<p>But what are these four vectors? Did the tokenizer break the two words into four tokens, or is something else happening here? We can use what we’ve learned about tokenizers to inspect them:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="k">for</code> <code class="n">token</code> <code class="ow">in</code> <code class="n">tokens</code><code class="p">[</code><code class="s1">'input_ids'</code><code class="p">][</code><code class="mi">0</code><code class="p">]:</code>
+    <code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="n">token</code><code class="p">))</code></pre></div>
+<p>This prints out:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[CLS]
+Hello
+world
+[SEP]</pre></div>
+<p>This particular tokenizer and model operate by adding the <code>[CLS]</code> and <code>[SEP]</code> tokens to the beginning and end of a string.</p>
+<p>Our language model has now processed the text input. The result of its output is the following:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+tensor([[
+[-3.3060, -0.0507, -0.1098, ..., -0.1704, -0.1618, 0.6932],
+[ 0.8918, 0.0740, -0.1583, ..., 0.1869, 1.4760, 0.0751],
+[ 0.0871, 0.6364, -0.3050, ..., 0.4729, -0.1829, 1.0157],
+[-3.1624, -0.1436, -0.0941, ..., -0.0290, -0.1265, 0.7954]
+]], grad_fn=&lt;NativeLayerNormBackward0&gt;)</pre></div>
+<p>This is the raw output of a language model. The applications of large language models build on top of outputs like this.</p>
+<p>We recap the input tokenization and resulting outputs of a language model in <a data-type="xref" href="#a_language_model_operates_on_rawcomma_s">Figure 2-9</a>. Technically, the switch from token IDs into raw embeddings is the first step that occurs inside a language model.</p>
+<figure><div class="figure" id="a_language_model_operates_on_rawcomma_s"><img alt="Figure 2-9. A language model operates on raw, static embeddings as its input and produces contextual text embeddings." decoding="async" loading="lazy" src="img/holl_0209.webp"/>
+<h6><span class="label">Figure 2-9. </span>A language model operates on raw, static embeddings as its input and produces contextual text embeddings.</h6>
+</div></figure>
+<p>A visual like this is essential for the next chapter when we start to look at how Transformer-based LLMs work.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="text_embeddings_left_parenthesisfor_sen">
+<h2 id="text-embeddings-for-sentences-and-whole-documents">Text Embeddings (for Sentences and Whole Documents)</h2>
+<p>While token embeddings are key to how LLMs operate, a number of LLM applications require operating on entire sentences, paragraphs, or even text documents. This has led to special language models that produce text embeddings—a single vector that represents a piece of text longer than just one token.</p>
+<p>We can think of text embedding models as taking a piece of text and ultimately producing a single vector that represents that text and captures its meaning in some useful form. <a data-type="xref" href="#in_step_onecomma_we_use_the_embedding">Figure 2-10</a> shows that process.</p>
+<figure><div class="figure" id="in_step_onecomma_we_use_the_embedding"><img alt="Figure 2-10. In step 1, we use the embedding model to extract the features and convert the input text to embeddings." decoding="async" loading="lazy" src="img/holl_0210.webp"/>
+<h6><span class="label">Figure 2-10. </span>In step 1, we use the embedding model to extract the features and convert the input text to embeddings.</h6>
+</div></figure>
+<p>There are multiple ways of producing a <em>text</em> embedding vector. One of the most common ways is to average the values of all the <em>token</em> embeddings produced by the model. Yet high-quality text embedding models tend to be trained specifically for text embedding tasks.</p>
+<p>We can produce text embeddings with <a href="https://oreil.ly/Tlt3e" rel="noopener" target="_blank"><code>sentence-transformers</code></a>, a popular package for leveraging pretrained embedding models.<sup><a data-type="noteref" href="ch02.html#ch01fn18" id="ch01fn18-marker">1</a></sup> The package, like <code>transformers</code> in the previous chapter, can be used to load publicly available models. To illustrate creating embeddings, we use the <a href="https://oreil.ly/EwDyX" rel="noopener" target="_blank">all-mpnet-base-v2 model</a>. Note that in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, we will further explore how you can choose an embedding model for your task.</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">sentence_transformers</code> <code class="kn">import</code> <code class="n">SentenceTransformer</code>
+
+<code class="c1"># Load model</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">SentenceTransformer</code><code class="p">(</code><code class="s2">"sentence-transformers/all-mpnet-base-v2"</code><code class="p">)</code>
+
+<code class="c1"># Convert text to text embeddings</code>
+<code class="n">vector</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="s2">"Best movie ever!"</code><code class="p">)</code></pre></div>
+<p>The number of values, or the dimensions, of the embedding vector depends on the underlying embedding model. Let’s explore that for our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">vector</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+(768,)</pre></div>
+<p>This sentence is now encoded in this one vector with a dimension of 768 numerical values. In Part II of this book, once we start looking at applications, we’ll start to see the immense usefulness of these text embeddings vectors in powering everything from categorization to semantic search to RAG.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="word_embeddings_beyond_llms">
+<h2 id="word-embeddings-beyond-llms">Word Embeddings Beyond LLMs</h2>
+<p>Embeddings are useful even outside of text and language generation. Embeddings, or assigning meaningful vector representations to objects, turns out to be useful in many domains, including recommender engines and robotics. In this section, we’ll look at how to use pretrained word2vec embeddings and touch on how the method creates word embeddings. Seeing how word2vec is trained will prime you to learn about contrastive training in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>. Then in the following section, we’ll see how those embeddings can be used for recommendation systems.</p>
+<section data-type="sect2"><div class="sect2" id="using_pre_trained_word_embeddings">
+<h3 id="using-pretrained-word-embeddings">Using pretrained Word Embeddings</h3>
+<p>Let’s look at how we can download pretrained word embeddings (like word2vec or GloVe) using the <a href="https://oreil.ly/M8wi8" rel="noopener" target="_blank">Gensim library</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">gensim.downloader</code> <code class="k">as</code> <code class="nn">api</code>
+
+<code class="c1"># Download embeddings (66MB, glove, trained on wikipedia, vector size: 50)</code>
+<code class="c1"># Other options include "word2vec-google-news-300"</code>
+<code class="c1"># More options at https://github.com/RaRe-Technologies/gensim-data</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">api</code><code class="o">.</code><code class="n">load</code><code class="p">(</code><code class="s2">"glove-wiki-gigaword-50"</code><code class="p">)</code></pre></div>
+<p>Here, we’ve downloaded the embeddings of a large number of words trained on Wikipedia. We can then explore the embedding space by seeing the nearest neighbors of a specific word, “king” for example:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">model</code><code class="o">.</code><code class="n">most_similar</code><code class="p">([</code><code class="n">model</code><code class="p">[</code><code class="s1">'king'</code><code class="p">]],</code> <code class="n">topn</code><code class="o">=</code><code class="mi">11</code><code class="p">)</code></pre></div>
+<p>This outputs:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[('king', 1.0000001192092896),
+('prince', 0.8236179351806641),
+('queen', 0.7839043140411377),
+('ii', 0.7746230363845825),
+('emperor', 0.7736247777938843),
+('son', 0.766719400882721),
+('uncle', 0.7627150416374207),
+('kingdom', 0.7542161345481873),
+('throne', 0.7539914846420288),
+('brother', 0.7492411136627197),
+('ruler', 0.7434253692626953)]</pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="the_wordtwovec_algorithm_and_contrastiv">
+<h3 id="the-word2vec-algorithm-and-contrastive-training">The Word2vec Algorithm and Contrastive Training</h3>
+<p>The word2vec algorithm described in the paper <a href="https://oreil.ly/nLDeS" rel="noopener" target="_blank">“Efficient estimation of word representations in vector space”</a> is described in detail in <a href="https://oreil.ly/ybd-K" rel="noopener" target="_blank">The Illustrated Word2vec</a>. The central ideas are condensed here as we build on them when discussing one method for creating embeddings for recommendation engines in the following section.</p>
+<p>Just like LLMs, word2vec is trained on examples generated from text. Let’s say, for example, we have the text “Thou shalt not make a machine in the likeness of a human mind” from the <em>Dune</em> novels by Frank Herbert. The algorithm uses a sliding window to generate training examples. We can, for example, have a window size two, meaning that we consider two neighbors on each side of a central word.</p>
+<p>The embeddings are generated from a classification task. This task is used to train a neural network to predict if words commonly appear in the same context or not (<em>context</em> here means in many sentences in the training dataset we’re modeling). We can think of this as a neural network that takes two words and outputs 1 if they tend to appear in the same context, and 0 if they do not.</p>
+<p>In the first position for the sliding window, we can generate four training examples, as we can see in <a data-type="xref" href="#a_sliding_window_is_used_to_generate_tr">Figure 2-11</a>.</p>
+<figure><div class="figure" id="a_sliding_window_is_used_to_generate_tr"><img alt="Figure 2-11. A sliding window is used to generate training examples for the word2vec algorithm to later predict if two words are neighbors or not." decoding="async" loading="lazy" src="img/holl_0211.webp"/>
+<h6><span class="label">Figure 2-11. </span>A sliding window is used to generate training examples for the word2vec algorithm to later predict if two words are neighbors or not.</h6>
+</div></figure>
+<p>In each of the produced training examples, the word in the center is used as one input, and each of its neighbors is a distinct second input in each training example. We expect the final trained model to be able to classify this neighbor relationship and output 1 if the two input words it receives are indeed neighbors. These training examples are visualized in <a data-type="xref" href="#each_generated_training_example_shows_a">Figure 2-12</a>.</p>
+<figure><div class="figure" id="each_generated_training_example_shows_a"><img alt="Figure 2-12. Each generated training example shows a pair of neighboring words." decoding="async" loading="lazy" src="img/holl_0212.webp"/>
+<h6><span class="label">Figure 2-12. </span>Each generated training example shows a pair of neighboring words.</h6>
+</div></figure>
+<p>If, however, we have a dataset of only a target value of 1, then a model can cheat and ace it by outputting 1 all the time. To get around this, we need to enrich our training dataset with examples of words that are not typically neighbors. These are called negative examples and are shown in <a data-type="xref" href="#we_need_to_present_our_models_with_nega">Figure 2-13</a>.</p>
+<figure><div class="figure" id="we_need_to_present_our_models_with_nega"><img alt="Figure 2-13. We need to present our models with negative examples: words that are not usually neighbors. A better model is able to better distinguish between the positive and negative examples." decoding="async" loading="lazy" src="img/holl_0213.webp"/>
+<h6><span class="label">Figure 2-13. </span>We need to present our models with negative examples: words that are not usually neighbors. A better model is able to better distinguish between the positive and negative examples.</h6>
+</div></figure>
+<p>It turns out that we don’t have to be too scientific in how we choose the negative examples. A lot of useful models result from the simple ability to detect positive examples from randomly generated examples (inspired by an important idea called <em>noise-contrastive estimation</em> and described in <a href="https://oreil.ly/BkBVt" rel="noopener" target="_blank">“Noise-contrastive estimation: A new estimation principle for unnormalized statistical models”</a>). So in this case, we get random words and add them to the dataset and indicate that they are not neighbors (and thus the model should output 0 when it sees them).</p>
+<p>With this, we’ve seen two of the main concepts of word2vec (<a data-type="xref" href="#skip_gram_and_negative_sampling_are_two">Figure 2-14</a>): skip-gram, the method of selecting neighboring words, and negative sampling, adding negative examples by random sampling from the dataset.</p>
+<figure><div class="figure" id="skip_gram_and_negative_sampling_are_two"><img alt="Figure 2-14. Skip-gram and negative sampling are two of the main ideas behind the word2vec algorithm and are useful in many other problems that can be formulated as token sequence problems." decoding="async" loading="lazy" src="img/holl_0214.webp"/>
+<h6><span class="label">Figure 2-14. </span>Skip-gram and negative sampling are two of the main ideas behind the word2vec algorithm and are useful in many other problems that can be formulated as token sequence problems.</h6>
+</div></figure>
+<p>We can generate millions and even billions of training examples like this from running text. Before proceeding to train a neural network on this dataset, we need to make a couple of tokenization decisions, which, just like we’ve seen with LLM tokenizers, include how to deal with capitalization and punctuation and how many tokens we want in our vocabulary.</p>
+<p>We then create an embedding vector for each token, and randomly initialize them, as can be seen in <a data-type="xref" href="#a_vocabulary_of_words_and_their_startin">Figure 2-15</a>. In practice, this is a matrix of dimensions <code>vocab_size x embedding_dimensions</code>.</p>
+<figure><div class="figure" id="a_vocabulary_of_words_and_their_startin"><img alt="Figure 2-15. A vocabulary of words and their starting, random, uninitialized embedding vectors." decoding="async" loading="lazy" src="img/holl_0215.webp"/>
+<h6><span class="label">Figure 2-15. </span>A vocabulary of words and their starting, random, uninitialized embedding vectors.</h6>
+</div></figure>
+<p>A model is then trained on each example to take in two embedding vectors and predict if they’re related or not. We can see what this looks like in <a data-type="xref" href="#a_neural_network_is_trained_to_predict">Figure 2-16</a>.</p>
+<figure><div class="figure" id="a_neural_network_is_trained_to_predict"><img alt="Figure 2-16. A neural network is trained to predict if two words are neighbors. It updates the embeddings in the training process to produce the final, trained embeddings." decoding="async" loading="lazy" src="img/holl_0216.webp"/>
+<h6><span class="label">Figure 2-16. </span>A neural network is trained to predict if two words are neighbors. It updates the embeddings in the training process to produce the final, trained embeddings.</h6>
+</div></figure>
+<p>Based on whether its prediction was correct or not, the typical machine learning training step updates the embeddings so that the next time the model is presented with those two vectors, it has a better chance of being more correct. And by the end of the training process, we have better embeddings for all the tokens in our vocabulary.</p>
+<p>This idea of a model that takes two vectors and predicts if they have a certain relation is one of the most powerful ideas in machine learning, and time after time has proven to work very well with language models. This is why we’re dedicating <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a> to this concept and how it optimizes language models for specific tasks (like sentence embeddings and retrieval).</p>
+<p>The same idea is also central to bridging modalities like text and images, which is key to AI image generation models, as we’ll see in <a data-type="xref" href="ch09.html#multimodal_large_language_models">Chapter 9</a> on multimodal models. In that formulation, a model is presented with an image and a caption, and it should predict whether that caption describes the image or not.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="embeddings_for_recommendation_systems">
+<h2 id="embeddings-for-recommendation-systems">Embeddings for Recommendation Systems</h2>
+<p>As we’ve mentioned, the concept of embeddings is useful in so many other domains. In industry, it’s widely used for recommendation systems, for example.</p>
+<section data-type="sect2"><div class="sect2" id="recommending_songs_by_embeddings">
+<h3 id="recommending-songs-by-embeddings">Recommending Songs by Embeddings</h3>
+<p>In this section we’ll use the word2vec algorithm to embed songs using human-made music playlists. Imagine if we treated each song as we would a word or token, and we treated each playlist like a sentence. These embeddings can then be used to recommend similar songs that often appear together in playlists.</p>
+<p>The <a href="https://oreil.ly/A-AK6" rel="noopener" target="_blank">dataset</a> we’ll use was collected by Shuo Chen from Cornell University. It contains playlists from hundreds of radio stations around the US. <a data-type="xref" href="#for_song_embeddings_that_capture_song_s">Figure 2-17</a> demonstrates this dataset.</p>
+<figure><div class="figure" id="for_song_embeddings_that_capture_song_s"><img alt="Figure 2-17. For song embeddings that capture song similarity we’ll use a dataset made up of a collection of playlists, each containing a list of songs." decoding="async" loading="lazy" src="img/holl_0217.webp"/>
+<h6><span class="label">Figure 2-17. </span>For song embeddings that capture song similarity we’ll use a dataset made up of a collection of playlists, each containing a list of songs.</h6>
+</div></figure>
+<p>Let’s demonstrate the end product before we look at how it’s built. So let’s give it a few songs and see what it recommends in response.</p>
+<p>Let’s start by giving it Michael Jackson’s “Billie Jean,” the song with ID 3822:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># We will define and explore this function in detail below</code>
+<code class="n">print_recommendations</code><code class="p">(</code><code class="mi">3822</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>id</th>
+<th>Title</th>
+<th>artist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4181</td>
+<td>Kiss</td>
+<td>Prince &amp; The Revolution</td>
+</tr>
+<tr>
+<td>12749</td>
+<td>Wanna Be Startin’ Somethin’</td>
+<td>Michael Jackson</td>
+</tr>
+<tr>
+<td>1506</td>
+<td>The Way You Make Me Feel</td>
+<td>Michael Jackson</td>
+</tr>
+<tr>
+<td>3396</td>
+<td>Holiday</td>
+<td>Madonna</td>
+</tr>
+<tr>
+<td>500</td>
+<td>Don’t Stop ‘Til You Get Enough</td>
+<td>Michael Jackson</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>That looks reasonable. Madonna, Prince, and other Michael Jackson songs are the nearest neighbors.</p>
+<p>Let’s step away from pop and into rap, and see the neighbors of 2Pac’s “California Love”:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">print_recommendations</code><code class="p">(</code><code class="mi">842</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>id</th>
+<th>Title</th>
+<th>artist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>413</td>
+<td>If I Ruled the World (Imagine That) (w\/ Lauryn Hill)</td>
+<td>Nas</td>
+</tr>
+<tr>
+<td>196</td>
+<td>I’ll Be Missing You</td>
+<td>Puff Daddy &amp; The Family</td>
+</tr>
+<tr>
+<td>330</td>
+<td>Hate It or Love It (w\/ 50 Cent)</td>
+<td>The Game</td>
+</tr>
+<tr>
+<td>211</td>
+<td>Hypnotize</td>
+<td>The Notorious B.I.G.</td>
+</tr>
+<tr>
+<td>5788</td>
+<td>Drop It Like It’s Hot (w\/ Pharrell)</td>
+<td>Snoop Dogg</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<p>Another quite reasonable list! Now that we know it works, let’s see how to build such a system.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training_a_song_embedding_model">
+<h3 id="training-a-song-embedding-model">Training a Song Embedding Model</h3>
+<p>We’ll start by loading the dataset containing the song playlists as well as each song’s metadata, such as its title and artist:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">pandas</code> <code class="k">as</code> <code class="nn">pd</code>
+<code class="kn">from</code> <code class="nn">urllib</code> <code class="kn">import</code> <code class="n">request</code>
+
+<code class="c1"># Get the playlist dataset file</code>
+<code class="n">data</code> <code class="o">=</code> <code class="n">request</code><code class="o">.</code><code class="n">urlopen</code><code class="p">(</code><code class="s1">'https://storage.googleapis.com/maps-premium/dataset/yes_complete/train.txt'</code><code class="p">)</code>
+
+<code class="c1"># Parse the playlist dataset file. Skip the first two lines as</code>
+<code class="c1"># they only contain metadata</code>
+<code class="n">lines</code> <code class="o">=</code> <code class="n">data</code><code class="o">.</code><code class="n">read</code><code class="p">()</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="s2">"utf-8"</code><code class="p">)</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="s1">'</code><code class="se">\n</code><code class="s1">'</code><code class="p">)[</code><code class="mi">2</code><code class="p">:]</code>
+
+<code class="c1"># Remove playlists with only one song</code>
+<code class="n">playlists</code> <code class="o">=</code> <code class="p">[</code><code class="n">s</code><code class="o">.</code><code class="n">rstrip</code><code class="p">()</code><code class="o">.</code><code class="n">split</code><code class="p">()</code> <code class="k">for</code> <code class="n">s</code> <code class="ow">in</code> <code class="n">lines</code> <code class="k">if</code> <code class="nb">len</code><code class="p">(</code><code class="n">s</code><code class="o">.</code><code class="n">split</code><code class="p">())</code> <code class="o">&gt;</code> <code class="mi">1</code><code class="p">]</code>
+
+<code class="c1"># Load song metadata</code>
+<code class="n">songs_file</code> <code class="o">=</code> <code class="n">request</code><code class="o">.</code><code class="n">urlopen</code><code class="p">(</code><code class="s1">'https://storage.googleapis.com/maps-premium/dataset/yes_complete/song_hash.txt'</code><code class="p">)</code>
+<code class="n">songs_file</code> <code class="o">=</code> <code class="n">songs_file</code><code class="o">.</code><code class="n">read</code><code class="p">()</code><code class="o">.</code><code class="n">decode</code><code class="p">(</code><code class="s2">"utf-8"</code><code class="p">)</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="s1">'</code><code class="se">\n</code><code class="s1">'</code><code class="p">)</code>
+<code class="n">songs</code> <code class="o">=</code> <code class="p">[</code><code class="n">s</code><code class="o">.</code><code class="n">rstrip</code><code class="p">()</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="s1">'</code><code class="se">\t</code><code class="s1">'</code><code class="p">)</code> <code class="k">for</code> <code class="n">s</code> <code class="ow">in</code> <code class="n">songs_file</code><code class="p">]</code>
+<code class="n">songs_df</code> <code class="o">=</code> <code class="n">pd</code><code class="o">.</code><code class="n">DataFrame</code><code class="p">(</code><code class="n">data</code><code class="o">=</code><code class="n">songs</code><code class="p">,</code> <code class="n">columns</code> <code class="o">=</code> <code class="p">[</code><code class="s1">'id'</code><code class="p">,</code> <code class="s1">'title'</code><code class="p">,</code> <code class="s1">'artist'</code><code class="p">])</code>
+<code class="n">songs_df</code> <code class="o">=</code> <code class="n">songs_df</code><code class="o">.</code><code class="n">set_index</code><code class="p">(</code><code class="s1">'id'</code><code class="p">)</code></pre></div>
+<p>Now that we’ve saved them, let’s inspect the <code>playlists</code> list. Each element inside it is a playlist containing a list of song IDs:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="nb">print</code><code class="p">(</code> <code class="s1">'Playlist #1:</code><code class="se">\n</code><code class="s1"> '</code><code class="p">,</code> <code class="n">playlists</code><code class="p">[</code><code class="mi">0</code><code class="p">],</code> <code class="s1">'</code><code class="se">\n</code><code class="s1">'</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code> <code class="s1">'Playlist #2:</code><code class="se">\n</code><code class="s1"> '</code><code class="p">,</code> <code class="n">playlists</code><code class="p">[</code><code class="mi">1</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Playlist #1: ['0', '1', '2', '3', '4', '5', ..., '43']
+Playlist #2: ['78', '79', '80', '3', '62', ..., '210']</pre></div>
+<p>Let’s train the model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">gensim.models</code> <code class="kn">import</code> <code class="n">Word2Vec</code>
+
+<code class="c1"># Train our Word2Vec model</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">Word2Vec</code><code class="p">(</code>
+    <code class="n">playlists</code><code class="p">,</code> <code class="n">vector_size</code><code class="o">=</code><code class="mi">32</code><code class="p">,</code> <code class="n">window</code><code class="o">=</code><code class="mi">20</code><code class="p">,</code> <code class="n">negative</code><code class="o">=</code><code class="mi">50</code><code class="p">,</code> <code class="n">min_count</code><code class="o">=</code><code class="mi">1</code><code class="p">,</code> <code class="n">workers</code><code class="o">=</code><code class="mi">4</code>
+<code class="p">)</code></pre></div>
+<p>That takes a minute or two to train and results in embeddings being calculated for each song that we have. Now we can use those embeddings to find similar songs exactly as we did earlier with words:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">song_id</code> <code class="o">=</code> <code class="mi">2172</code>
+
+<code class="c1"># Ask the model for songs similar to song #2172</code>
+<code class="n">model</code><code class="o">.</code><code class="n">wv</code><code class="o">.</code><code class="n">most_similar</code><code class="p">(</code><code class="n">positive</code><code class="o">=</code><code class="nb">str</code><code class="p">(</code><code class="n">song_id</code><code class="p">))</code></pre></div>
+<p>This outputs:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[('2976', 0.9977465271949768),
+ ('3167', 0.9977430701255798),
+ ('3094', 0.9975950717926025),
+ ('2640', 0.9966474175453186),
+ ('2849', 0.9963167905807495)]</pre></div>
+<p>That is the list of the songs whose embeddings are most similar to song 2172.</p>
+<p>In this case, the song is:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="nb">print</code><code class="p">(</code><code class="n">songs_df</code><code class="o">.</code><code class="n">iloc</code><code class="p">[</code><code class="mi">2172</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+title Fade To Black
+artist Metallica
+Name: 2172 , dtype: object</pre></div>
+<p>This results in recommendations that are all in the same heavy metal and hard rock genre:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">numpy</code> <code class="k">as</code> <code class="nn">np</code>
+
+<code class="k">def</code> <code class="nf">print_recommendations</code><code class="p">(</code><code class="n">song_id</code><code class="p">):</code>
+    <code class="n">similar_songs</code> <code class="o">=</code> <code class="n">np</code><code class="o">.</code><code class="n">array</code><code class="p">(</code>
+        <code class="n">model</code><code class="o">.</code><code class="n">wv</code><code class="o">.</code><code class="n">most_similar</code><code class="p">(</code><code class="n">positive</code><code class="o">=</code><code class="nb">str</code><code class="p">(</code><code class="n">song_id</code><code class="p">),</code><code class="n">topn</code><code class="o">=</code><code class="mi">5</code><code class="p">)</code>
+    <code class="p">)[:,</code><code class="mi">0</code><code class="p">]</code>
+    <code class="k">return</code>  <code class="n">songs_df</code><code class="o">.</code><code class="n">iloc</code><code class="p">[</code><code class="n">similar_songs</code><code class="p">]</code>
+
+<code class="c1"># Extract recommendations</code>
+<code class="n">print_recommendations</code><code class="p">(</code><code class="mi">2172</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>id</th>
+<th>Title</th>
+<th>artist</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11473</td>
+<td>Little Guitars</td>
+<td>Van Halen</td>
+</tr>
+<tr>
+<td>3167</td>
+<td>Unchained</td>
+<td>Van Halen</td>
+</tr>
+<tr>
+<td>5586</td>
+<td>The Last in Line</td>
+<td>Dio</td>
+</tr>
+<tr>
+<td>5634</td>
+<td>Mr. Brownstone</td>
+<td>Guns N’ Roses</td>
+</tr>
+<tr>
+<td>3094</td>
+<td>Breaking the Law</td>
+<td>Judas Priest</td>
+</tr>
+</tbody>
+</table></div></div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00007">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we have covered LLM tokens, tokenizers, and useful approaches to using token embeddings. This prepares us to start looking closer at language models in the next chapter, and also opens the door to learn about how embeddings are used beyond language models.</p>
+<p>We explored how tokenizers are the first step in processing input to an LLM, transforming raw textual input into token IDs. Common tokenization schemes include breaking text down into words, subword tokens, characters, or bytes, depending on the specific requirements of a given application.</p>
+<p>A tour of real-world pretrained tokenizers (from BERT to GPT-2, GPT-4, and other models) showed us areas where some tokenizers are better (e.g., preserving information like capitalization, newlines, or tokens in other languages) and other areas where tokenizers are just different from each other (e.g., how they break down certain words).</p>
+<p>Three of the major tokenizer design decisions are the tokenizer algorithm (e.g., BPE, WordPiece, SentencePiece), tokenization parameters (including vocabulary size, special tokens, capitalization, treatment of capitalization and different languages), and the dataset the tokenizer is trained on.</p>
+<p>Language models are also creators of high-quality contextualized token embeddings that improve on raw static embeddings. Those contextualized token embeddings are what’s used for tasks including named-entity recognition (NER), extractive text summarization, and text classification. In addition to producing token embeddings, language models can produce text embeddings that cover entire sentences or even documents. This empowers plenty of applications that will be shown in Part II of this book covering language model applications</p>
+<p>Before LLMs, word embedding methods like word2vec, GloVe, and fastText were popular. In language processing, this has largely been replaced with contextualized word embeddings produced by language models. The word2vec algorithm relies on two main ideas: skip-gram and negative sampling. It also uses contrastive training similar to the type we’ll see in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>.</p>
+<p>Embeddings are useful for creating and improving recommender systems as we discussed in the music recommender we built from curated song playlists.</p>
+<p>In the next chapter, we will take a deep dive into the process after tokenization: how does an LLM process these tokens and generate text? We will look at some of the main intuitions of how LLMs that use the Transformer architecture work.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn18"><sup><a href="ch02.html#ch01fn18-marker">1</a></sup> Nils Reimers and Iryna Gurevych. “Sentence-BERT: Sentence embeddings using Siamese BERT-networks.” <em>arXiv preprint arXiv:1908.10084</em> (2019).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch02"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

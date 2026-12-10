@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 5: Text Clustering and Topic Modeling · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">5</span>Part II · Chapter 5</div>
+    <h1>Text Clustering and Topic Modeling</h1>
+    <div class="meta-row"><span class="pill">⏱ 30 min read</span><span class="pill">5,523 words</span><span class="pill">24 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="text_clustering_and_topic_modeling">
+<h1 class="chapter-title">Text Clustering and Topic Modeling</h1>
+<p>Although supervised techniques, such as classification, have reigned supreme over the last few years in the industry, the potential of unsupervised techniques such as text clustering cannot be understated.</p>
+<p>Text clustering aims to group similar texts based on their semantic content, meaning, and relationships. As illustrated in <a data-type="xref" href="#clustering_unstructured_textual_datadot">Figure 5-1</a>, the resulting clusters of semantically similar documents not only facilitate efficient categorization of large volumes of unstructured text but also allow for quick exploratory data analysis.</p>
+<figure><div class="figure" id="clustering_unstructured_textual_datadot"><img alt="Figure 5-1. Clustering unstructured textual data." decoding="async" loading="lazy" src="img/holl_0501.webp"/>
+<h6><span class="label">Figure 5-1. </span>Clustering unstructured textual data.</h6>
+</div></figure>
+<p>The recent evolution of language models, which enable contextual and semantic representations of text, has enhanced the effectiveness of text clustering. Language is more than a bag of words, and recent language models have proved to be quite capable of capturing that notion. Text clustering, unbound by supervision, allows for creative solutions and diverse applications, such as finding outliers, speedup labeling, and finding incorrectly labeled data.</p>
+<p>Text clustering has also found itself in the realm of topic modeling, where we want to discover (abstract) topics that appear in large collections of textual data. As shown in <a data-type="xref" href="#topic_modeling_is_a_way_to_give_meaning">Figure 5-2</a>, we generally describe a topic using keywords or keyphrases and, ideally, have a single overarching label.</p>
+<figure><div class="figure" id="topic_modeling_is_a_way_to_give_meaning"><img alt="Figure 5-2. Topic modeling is a way to give meaning to clusters of textual documents." decoding="async" loading="lazy" src="img/holl_0502.webp"/>
+<h6><span class="label">Figure 5-2. </span>Topic modeling is a way to give meaning to clusters of textual documents.</h6>
+</div></figure>
+<p>In this chapter, we will first explore how to perform clustering with embedding models and then transition to a text-clustering-inspired method of topic modeling, namely BERTopic.</p>
+<p>Text clustering and topic modeling have an important role in this book as they explore creative ways to combine a variety of different language models. We will explore how combining encoder-only (embeddings), decoder-only (generative), and even classical methods (bag-of-words) can result in amazing new techniques and pipelines.</p>
+<section data-type="sect1"><div class="sect1" id="arxivapostrophes_articles_computation_a">
+<h2 id="arxiv-s-articles-computation-and-language">ArXiv’s Articles: Computation and Language</h2>
+<p>Throughout this chapter, we will be running clustering and topic modeling algorithms on ArXiv articles. <a href="https://oreil.ly/ece40" rel="noopener" target="_blank">ArXiv</a> is an open-access platform for scholarly articles, mostly in the fields of computer science, mathematics, and physics. We will explore articles in the field of Computation and Language to keep with the theme of this book. The <a href="https://oreil.ly/Lz2dq" rel="noopener" target="_blank">dataset</a> contains 44,949 abstracts between 1991 and 2024 from <a href="https://oreil.ly/-xlSS" rel="noopener" target="_blank">ArXiv’s cs.CL</a> (Computation and Language) section.</p>
+<p>We load the data and create separate variables for the abstracts, titles, and years of each article:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load data from Hugging Face</code>
+<code class="kn">from</code> <code class="nn">datasets</code> <code class="kn">import</code> <code class="n">load_dataset</code>
+<code class="n">dataset</code> <code class="o">=</code> <code class="n">load_dataset</code><code class="p">(</code><code class="s2">"maartengr/arxiv_nlp"</code><code class="p">)[</code><code class="s2">"train"</code><code class="p">]</code>
+
+<code class="c1"># Extract metadata</code>
+<code class="n">abstracts</code> <code class="o">=</code> <code class="n">dataset</code><code class="p">[</code><code class="s2">"Abstracts"</code><code class="p">]</code>
+<code class="n">titles</code> <code class="o">=</code> <code class="n">dataset</code><code class="p">[</code><code class="s2">"Titles"</code><code class="p">]</code></pre></div>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="a_common_pipeline_for_text_clustering">
+<h2 id="a-common-pipeline-for-text-clustering">A Common Pipeline for Text Clustering</h2>
+<p>Text clustering allows for discovering patterns in data that you may or may not be familiar with. It allows for getting an intuitive understanding of the task, for example, a classification task, but also of its complexity. As a result, text clustering can become more than just a quick method for exploratory data analysis.</p>
+<p>Although there are many methods for text clustering, from graph-based neural networks to centroid-based clustering techniques, a common pipeline that has gained popularity involves three steps and algorithms:</p>
+<ol>
+<li>
+<p>Convert the input documents to embeddings with an <em>embedding model</em>.</p>
+</li>
+<li>
+<p>Reduce the dimensionality of embeddings with a <em>dimensionality reduction model</em>.</p>
+</li>
+<li>
+<p>Find groups of semantically similar documents with a <em>cluster model</em>.</p>
+</li>
+</ol>
+<section data-type="sect2"><div class="sect2" id="onedot_embedding_documents">
+<h3 id="embedding-documents">Embedding Documents</h3>
+<p>The first step is to convert our textual data to embeddings, as illustrated in <a data-type="xref" href="#step_one_we_convert_documents_to_embedd">Figure 5-3</a>. Recall from previous chapters that embeddings are numerical representations of text that attempt to capture its meaning.</p>
+<figure><div class="figure" id="step_one_we_convert_documents_to_embedd"><img alt="Figure 5-3. Step 1: We convert documents to embeddings using an embedding model." decoding="async" loading="lazy" src="img/holl_0503.webp"/>
+<h6><span class="label">Figure 5-3. </span>Step 1: We convert documents to embeddings using an embedding model.</h6>
+</div></figure>
+<p>Choosing embedding models optimized for semantic similarity tasks is especially important for clustering as we attempt to find groups of semantically similar <span>documents.</span> Fortunately, most embedding models at the time of writing focus on just that, semantic similarity.</p>
+<p>As we did in the previous chapter, we will use <a href="https://oreil.ly/XFrbO" rel="noopener" target="_blank">the MTEB leaderboard</a> to select an embedding model. We will need an embedding model that has a decent score on clustering tasks but also is small enough to run quickly. Instead of using the “sentence-transformers/all-mpnet-base-v2” model we used in the previous chapter, we use the <a href="https://oreil.ly/h-Gkg" rel="noopener" target="_blank">“thenlper/gte-small”</a> model instead. It is a more recent model that outperforms the previous model on clustering tasks and due to its small size is even faster for inference. However, feel free to play around with newer models that have been released since!</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">sentence_transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">SentenceTransformer</code><code>
+</code><code>
+</code><code class="c1"># Create an embedding for each abstract</code><code>
+</code><code class="n">embedding_model</code><code> </code><code class="o">=</code><code> </code><code class="n">SentenceTransformer</code><code class="p">(</code><code class="s2">"</code><code class="s2">thenlper/gte-small</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">embedding_model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code><code> </code><code class="n">show_progress_bar</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code></pre></div>
+<p>Let’s check how many values each document embedding contains:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Check the dimensions of the resulting embeddings</code>
+<code class="n">embeddings</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+(44949, 384)</pre></div>
+<p>Each embedding has 384 values that together represent the semantic representation of the document. You can view these embeddings as the features that we want to cluster.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="twodot_reducing_the_dimensionality_of_e">
+<h3 id="reducing-the-dimensionality-of-embeddings">Reducing the Dimensionality of Embeddings</h3>
+<p>Before we cluster the embeddings, we will first need to take their high dimensionality into account. As the number of dimensions increases, there is an exponential growth in the number of possible values within each dimension. Finding all subspaces within each dimension becomes increasingly complex.</p>
+<p>As a result, high-dimensional data can be troublesome for many clustering techniques as it gets more difficult to identify meaningful clusters. Instead, we can make use of dimensionality reduction. As illustrated in <a data-type="xref" href="#dimensionality_reduction_allows_data_in">Figure 5-4</a>, this technique allows us to reduce the size of the dimensional space and represent the same data with fewer dimensions. Dimensionality reduction techniques aim to preserve the global structure of high-dimensional data by finding low-dimensional representations.</p>
+<figure><div class="figure" id="dimensionality_reduction_allows_data_in"><img alt="Figure 5-4. Dimensionality reduction allows data in high-dimensional space to be compressed to a lower-dimensional representation." decoding="async" loading="lazy" src="img/holl_0504.webp"/>
+<h6><span class="label">Figure 5-4. </span>Dimensionality reduction allows data in high-dimensional space to be compressed to a lower-dimensional representation.</h6>
+</div></figure>
+<p>Note that this is a compression technique and that the underlying algorithm is not arbitrarily removing dimensions. To help the cluster model create meaningful clusters, the second step in our clustering pipeline is therefore dimensionality reduction, as shown in <a data-type="xref" href="#step_two_the_embeddings_are_reduced_to">Figure 5-5</a>.</p>
+<figure><div class="figure" id="step_two_the_embeddings_are_reduced_to"><img alt="Figure 5-5. Step 2: The embeddings are reduced to a lower-dimensional space using dimensionality reduction." decoding="async" loading="lazy" src="img/holl_0505.webp"/>
+<h6><span class="label">Figure 5-5. </span>Step 2: The embeddings are reduced to a lower-dimensional space using dimensionality reduction.</h6>
+</div></figure>
+<p>Well-known methods for dimensionality reduction are Principal Component Analysis (PCA)<sup><a data-type="noteref" href="ch05.html#ch01fn27" id="ch01fn27-marker">1</a></sup> and Uniform Manifold Approximation and Projection (UMAP).<sup><a data-type="noteref" href="ch05.html#ch01fn28" id="ch01fn28-marker">2</a></sup> For this pipeline, we are going with UMAP as it tends to handle nonlinear relationships and structures a bit better than PCA.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Dimensionality reduction techniques, however, are not flawless. They do not perfectly capture high-dimensional data in a lower-dimensional representation. Information will always be lost with this procedure. There is a balance between reducing dimensionality and keeping as much information as possible.</p>
+</div>
+<p>To perform dimensionality reduction, we need to instantiate our UMAP class and pass the generated embeddings to it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">umap</code> <code class="kn">import</code> <code class="n">UMAP</code>
+
+<code class="c1"># We reduce the input embeddings from 384 dimensions to 5 dimensions</code>
+<code class="n">umap_model</code> <code class="o">=</code> <code class="n">UMAP</code><code class="p">(</code>
+    <code class="n">n_components</code><code class="o">=</code><code class="mi">5</code><code class="p">,</code> <code class="n">min_dist</code><code class="o">=</code><code class="mf">0.0</code><code class="p">,</code> <code class="n">metric</code><code class="o">=</code><code class="s1">'cosine'</code><code class="p">,</code> <code class="n">random_state</code><code class="o">=</code><code class="mi">42</code>
+<code class="p">)</code>
+<code class="n">reduced_embeddings</code> <code class="o">=</code> <code class="n">umap_model</code><code class="o">.</code><code class="n">fit_transform</code><code class="p">(</code><code class="n">embeddings</code><code class="p">)</code></pre></div>
+<p>We can use the <code>n_components</code> parameter to decide the shape of the lower-dimensional space, namely 5 dimensions. Generally, values between 5 and 10 work well to capture high-dimensional global structures.</p>
+<p>The <code>min_dist</code> parameter is the minimum distance between embedded points. We are setting this to 0 as that generally results in tighter clusters. We set <code>metric</code> to <code>'cosine'</code> as Euclidean-based methods have issues dealing with high-dimensional data.</p>
+<p>Note that setting a <code>random_state</code> in UMAP will make the results reproducible across sessions but will disable parallelism and therefore slow down training.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="threedot_cluster_the_reduced_embeddings">
+<h3 id="cluster-the-reduced-embeddings">Cluster the Reduced Embeddings</h3>
+<p>The third step is to cluster the reduced embeddings, as illustrated in <a data-type="xref" href="#step_three_we_cluster_the_documents_usi">Figure 5-6</a>.</p>
+<figure><div class="figure" id="step_three_we_cluster_the_documents_usi"><img alt="Figure 5-6. Step 3: We cluster the documents using the embeddings with reduced dimensionality." decoding="async" loading="lazy" src="img/holl_0506.webp"/>
+<h6><span class="label">Figure 5-6. </span>Step 3: We cluster the documents using the embeddings with reduced <span>dimensionality.</span></h6>
+</div></figure>
+<p>Although a common choice is a centroid-based algorithm like k-means, which requires a set of clusters to be generated, we do not know the number of clusters beforehand. Instead, a density-based algorithm freely calculates the number of clusters and does not force all data points to be part of a cluster, as illustrated in <a data-type="xref" href="#the_clustering_algorithm_not_only_impa">Figure 5-7</a>.</p>
+<figure><div class="figure" id="the_clustering_algorithm_not_only_impa"><img alt="Figure 5-7. The clustering algorithm not only impacts how clusters are generated but also how they are viewed." decoding="async" loading="lazy" src="img/holl_0507.webp"/>
+<h6><span class="label">Figure 5-7. </span>The clustering algorithm not only impacts how clusters are generated but also how they are viewed.</h6>
+</div></figure>
+<p>A common density-based model is Hierarchical Density-Based Spatial Clustering of Applications with Noise (HDBSCAN).<sup><a data-type="noteref" href="ch05.html#ch01fn29" id="ch01fn29-marker">3</a></sup> HDBSCAN is a hierarchical variation of a clustering algorithm called DBSCAN that allows for dense (micro)-clusters to be found without having to explicitly specify the number of clusters.<sup><a data-type="noteref" href="ch05.html#ch01fn30" id="ch01fn30-marker">4</a></sup> As a density-based method, HDBSCAN can also detect <em>outliers</em> in the data, which are data points that do not belong to any cluster. These outliers will not be assigned or forced to belong to any cluster. In other words, they are ignored. Since ArXiv articles might contain some niche papers, using a model that detects outliers could be helpful.</p>
+<p>As with the previous packages, using HDBSCAN is straightforward. We only need to instantiate the model and pass our reduced embeddings to it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">hdbscan</code> <code class="kn">import</code> <code class="n">HDBSCAN</code>
+
+<code class="c1"># We fit the model and extract the clusters</code>
+<code class="n">hdbscan_model</code> <code class="o">=</code> <code class="n">HDBSCAN</code><code class="p">(</code>
+    <code class="n">min_cluster_size</code><code class="o">=</code><code class="mi">50</code><code class="p">,</code> <code class="n">metric</code><code class="o">=</code><code class="s2">"euclidean"</code><code class="p">,</code> <code class="n">cluster_selection_method</code><code class="o">=</code><code class="s2">"eom"</code>
+<code class="p">)</code><code class="o">.</code><code class="n">fit</code><code class="p">(</code><code class="n">reduced_embeddings</code><code class="p">)</code>
+<code class="n">clusters</code> <code class="o">=</code> <code class="n">hdbscan_model</code><code class="o">.</code><code class="n">labels_</code>
+
+<code class="c1"># How many clusters did we generate?</code>
+<code class="nb">len</code><code class="p">(</code><code class="nb">set</code><code class="p">(</code><code class="n">clusters</code><code class="p">))</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+156</pre></div>
+<p>With HDBSCAN, we generated 156 clusters in our dataset. To create more clusters, we will need to reduce the value of <code>min_cluster_size</code> as it represents the minimum size that a cluster can take.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="inspecting_the_clusters">
+<h3 id="inspecting-the-clusters">Inspecting the Clusters</h3>
+<p>Now that we have generated our clusters, we can inspect each cluster manually and explore the assigned documents to get an understanding of its content. For example, let us take a few random documents from cluster 0:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">numpy</code><code> </code><code class="k">as</code><code> </code><code class="nn">np</code><code>
+</code><code>
+</code><code class="c1"># Print first three documents in cluster 0</code><code>
+</code><code class="n">cluster</code><code> </code><code class="o">=</code><code> </code><code class="mi">0</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">index</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">np</code><code class="o">.</code><code class="n">where</code><code class="p">(</code><code class="n">clusters</code><code class="o">==</code><code class="n">cluster</code><code class="p">)</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="p">:</code><code class="mi">3</code><code class="p">]</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="n">abstracts</code><code class="p">[</code><code class="n">index</code><code class="p">]</code><code class="p">[</code><code class="p">:</code><code class="mi">300</code><code class="p">]</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2">... </code><strong><code class="se">\n</code></strong><code class="s2">"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+This works aims to design a statistical machine translation from English text
+to American Sign Language (ASL). The system is based on Moses tool with some
+modifications and the results are synthesized through a 3D avatar for
+interpretation. First, we translate the input text to gloss, a written fo...
+
+Researches on signed languages still strongly dissociate lin- guistic issues
+related on phonological and phonetic aspects, and gesture studies for
+recognition and synthesis purposes. This paper focuses on the imbrication of
+motion and meaning for the analysis, synthesis and evaluation of sign lang...
+
+Modern computational linguistic software cannot produce important aspects of
+sign language translation. Using some researches we deduce that the majority of
+automatic sign language translation systems ignore many aspects when they
+generate animation; therefore the interpretation lost the truth inf...</pre></div>
+<p>From these documents, it seems that this cluster contains documents mostly about translation from and to sign language, interesting!</p>
+<p>We can take this one step further and attempt to visualize our results instead of going through all documents manually. To do so, we will need to reduce our document embeddings to two dimensions, as that allows us to plot the documents on an x/y plane:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">pandas</code><code> </code><code class="k">as</code><code> </code><code class="nn">pd</code><code>
+</code><code>
+</code><code class="c1"># Reduce 384-dimensional embeddings to two dimensions for easier visualization</code><code>
+</code><code class="n">reduced_embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">UMAP</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">n_components</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code><code> </code><code class="n">min_dist</code><code class="o">=</code><code class="mf">0.0</code><code class="p">,</code><code> </code><code class="n">metric</code><code class="o">=</code><code class="s2">"</code><code class="s2">cosine</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">random_state</code><code class="o">=</code><code class="mi">42</code><code>
+</code><code class="p">)</code><code class="o">.</code><code class="n">fit_transform</code><code class="p">(</code><code class="n">embeddings</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Create dataframe</code><code>
+</code><code class="n">df</code><code> </code><code class="o">=</code><code> </code><code class="n">pd</code><code class="o">.</code><code class="n">DataFrame</code><code class="p">(</code><code class="n">reduced_embeddings</code><code class="p">,</code><code> </code><code class="n">columns</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">x</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">y</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code>
+</code><code class="n">df</code><code class="p">[</code><code class="s2">"</code><code class="s2">title</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">=</code><code> </code><code class="n">titles</code><code>
+</code><code class="n">df</code><code class="p">[</code><code class="s2">"</code><code class="s2">cluster</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="nb">str</code><code class="p">(</code><code class="n">c</code><code class="p">)</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">c</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">clusters</code><code class="p">]</code><code>
+</code><code>
+</code><code class="c1"># Select outliers and non-outliers (clusters)</code><code>
+</code><code class="n">to_plot</code><code> </code><code class="o">=</code><code> </code><code class="n">df</code><code class="o">.</code><code class="n">loc</code><code class="p">[</code><code class="n">df</code><code class="o">.</code><code class="n">cluster</code><code> </code><code class="o">!=</code><code> </code><code class="s2">"</code><code class="s2">-1</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="p">:</code><code class="p">]</code><code>
+</code><code class="n">outliers</code><code> </code><code class="o">=</code><code> </code><code class="n">df</code><code class="o">.</code><code class="n">loc</code><code class="p">[</code><code class="n">df</code><code class="o">.</code><code class="n">cluster</code><code> </code><code class="o">==</code><code> </code><code class="s2">"</code><code class="s2">-1</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="p">:</code><code class="p">]</code></pre></div>
+<p>We also created a dataframe for our clusters (<code>clusters_df</code>) and for the outliers (<code>outliers_df</code>) separately since we generally want to focus on the clusters and highlight those.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Using any dimensionality reduction technique for visualization purposes creates information loss. It is merely an approximation of what our original embeddings look like. Although it is informative, it might push clusters together and drive them further apart than they actually are. Human evaluation, inspecting the clusters ourselves, is therefore a key component of cluster analysis!</p>
+</div>
+<p>To generate a static plot, we will use the well-known plotting library, <code>matplotlib</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">matplotlib.pyplot</code> <code class="k">as</code> <code class="nn">plt</code>
+
+<code class="c1"># Plot outliers and non-outliers separately</code>
+<code class="n">plt</code><code class="o">.</code><code class="n">scatter</code><code class="p">(</code><code class="n">outliers_df</code><code class="o">.</code><code class="n">x</code><code class="p">,</code> <code class="n">outliers_df</code><code class="o">.</code><code class="n">y</code><code class="p">,</code> <code class="n">alpha</code><code class="o">=</code><code class="mf">0.05</code><code class="p">,</code> <code class="n">s</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code> <code class="n">c</code><code class="o">=</code><code class="s2">"grey"</code><code class="p">)</code>
+<code class="n">plt</code><code class="o">.</code><code class="n">scatter</code><code class="p">(</code>
+    <code class="n">clusters_df</code><code class="o">.</code><code class="n">x</code><code class="p">,</code> <code class="n">clusters_df</code><code class="o">.</code><code class="n">y</code><code class="p">,</code> <code class="n">c</code><code class="o">=</code><code class="n">clusters_df</code><code class="o">.</code><code class="n">cluster</code><code class="o">.</code><code class="n">astype</code><code class="p">(</code><code class="nb">int</code><code class="p">),</code>
+    <code class="n">alpha</code><code class="o">=</code><code class="mf">0.6</code><code class="p">,</code> <code class="n">s</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code> <code class="n">cmap</code><code class="o">=</code><code class="s2">"tab20b"</code>
+<code class="p">)</code>
+<code class="n">plt</code><code class="o">.</code><code class="n">axis</code><code class="p">(</code><code class="s2">"off"</code><code class="p">)</code></pre></div>
+<p>As we can see in <a data-type="xref" href="#the_generated_clusters_left_parenthesis">Figure 5-8</a>, it tends to capture major clusters quite well. Note how clusters of points are colored in the same color, indicating that HDBSCAN put them in a group together. Since we have a large number of clusters, the plotting library cycles the colors between clusters, so don’t think that all green points are one cluster, for example.</p>
+<figure><div class="figure" id="the_generated_clusters_left_parenthesis"><img alt="Figure 5-8. The generated clusters (colored) and outliers (gray) are represented as a 2D visualization." decoding="async" loading="lazy" src="img/holl_0508.webp"/>
+<h6><span class="label">Figure 5-8. </span>The generated clusters (colored) and outliers (gray) are represented as a 2D visualization.</h6>
+</div></figure>
+<p>This is visually appealing but does not yet allow us to see what is happening inside the clusters. Instead, we can extend this visualization by going from text clustering to topic modeling.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="from_text_clustering_to_topic_modeling">
+<h2 id="from-text-clustering-to-topic-modeling">From Text Clustering to Topic Modeling</h2>
+<p>Text clustering is a powerful tool for finding structure among large collections of documents. In our previous example, we could manually inspect each cluster and identify them based on their collection of documents. For instance, we explored a cluster that contained documents about sign language. We could say that the <em>topic</em> of that cluster is “sign language.”</p>
+<p>This idea of finding themes or latent topics in a collection of textual data is often referred to as <em>topic modeling</em>. Traditionally, it involves finding a set of keywords or phrases that best represent and capture the meaning of the topic, as we illustrate in <a data-type="xref" href="#traditionallycomma_topics_are_represent">Figure 5-9</a>.</p>
+<figure><div class="figure" id="traditionallycomma_topics_are_represent"><img alt="Figure 5-9. Traditionally, topics are represented by a number of keywords but can take other forms." decoding="async" loading="lazy" src="img/holl_0509.webp"/>
+<h6><span class="label">Figure 5-9. </span>Traditionally, topics are represented by a number of keywords but can take other forms.</h6>
+</div></figure>
+<p>Instead of labeling a topic as “sign language,” these techniques use keywords such as “sign,” “language,” and “translation” to describe the topic. As such, this does not give a single label to a topic and instead requires the user to understand the meaning of the topic through those keywords.</p>
+<p>Classic approaches, like latent Dirichlet allocation, assume that each topic is characterized by a probability distribution of words in a corpus’s vocabulary.<sup><a data-type="noteref" href="ch05.html#ch01fn31" id="ch01fn31-marker">5</a></sup> <a data-type="xref" href="#keywords_are_extracted_based_on_their_d">Figure 5-10</a> demonstrates how each word in a vocabulary is scored against its relevance to each topic.</p>
+<figure><div class="figure" id="keywords_are_extracted_based_on_their_d"><img alt="Figure 5-10. Keywords are extracted based on their distribution over a single topic." decoding="async" loading="lazy" src="img/holl_0510.webp"/>
+<h6><span class="label">Figure 5-10. </span>Keywords are extracted based on their distribution over a single topic.</h6>
+</div></figure>
+<p>These approaches generally use a bag-of-words technique for the main features of the textual data, which does not take the context nor the meaning of words and phrases into account. In contrast, our text clustering example does take both into account as it relies on Transformer-based embeddings that are optimized for semantic similarity and contextual meaning through attention.</p>
+<p>In this section, we will extend text clustering into the realm of topic modeling through a highly modular text clustering and topic modeling framework, namely BERTopic.</p>
+<section data-type="sect2"><div class="sect2" id="bertopic_a_modular_topic_modeling_frame">
+<h3 id="bertopic-a-modular-topic-modeling-framework">BERTopic: A Modular Topic Modeling Framework</h3>
+<p>BERTopic is a topic modeling technique that leverages clusters of semantically similar texts to extract various types of topic representations.<sup><a data-type="noteref" href="ch05.html#ch01fn32" id="ch01fn32-marker">6</a></sup> The underlying algorithm can be thought of in two steps.</p>
+<p>First, as illustrated in <a data-type="xref" href="#the_first_part_of_bertopicapostrophes_p">Figure 5-11</a>, we follow the same procedure as we did before in our text clustering example. We embed documents, reduce their dimensionality, and finally cluster the reduced embedding to create groups of semantically similar documents.</p>
+<figure><div class="figure" id="the_first_part_of_bertopicapostrophes_p"><img alt="Figure 5-11. The first part of BERTopic’s pipeline is to create clusters of semantically similar documents." decoding="async" loading="lazy" src="img/holl_0511.webp"/>
+<h6><span class="label">Figure 5-11. </span>The first part of BERTopic’s pipeline is to create clusters of semantically similar documents.</h6>
+</div></figure>
+<p>Second, it models a distribution over words in the corpus’s vocabulary by leveraging a classic method, namely bag-of-words. The bag-of-words, as we discussed briefly in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a> and illustrate in <a data-type="xref" href="#a_bag_of_words_counts_the_number_of_tim">Figure 5-12</a>, does exactly what its name implies, counting the number of times each word appears in a document. The resulting representation could be used to extract the most frequent words inside a document.</p>
+<figure><div class="figure" id="a_bag_of_words_counts_the_number_of_tim"><img alt="Figure 5-12. A bag-of-words counts the number of times each word appears inside a document." decoding="async" loading="lazy" src="img/holl_0512.webp"/>
+<h6><span class="label">Figure 5-12. </span>A bag-of-words counts the number of times each word appears inside a document.</h6>
+</div></figure>
+<p>There are two caveats, however. First, this is a representation on a document level and we are interested in a cluster-level perspective. To address this, the frequency of words is calculated within the entire cluster instead of only the document, as illustrated in <a data-type="xref" href="#generating_c_tf_by_counting_the_frequen">Figure 5-13</a>.</p>
+<figure><div class="figure" id="generating_c_tf_by_counting_the_frequen"><img alt="Figure 5-13. Generating c-TF by counting the frequency of words per cluster instead of per document." decoding="async" loading="lazy" src="img/holl_0513.webp"/>
+<h6><span class="label">Figure 5-13. </span>Generating c-TF by counting the frequency of words per cluster instead of per document.</h6>
+</div></figure>
+<p>Second, stop words like “the” and “I” tend to appear often in documents and provide little meaning to the actual documents. BERTopic uses a class-based variant of term frequency–inverse document frequency (c-TF-IDF) to put more weight on words that are more meaningful to a cluster and put less weight on words that are used across all clusters.</p>
+<p>Each word in the bag-of-words, the c-TF in c-TF-IDF, is multiplied by the IDF value of each word. As shown in <a data-type="xref" href="#creating_a_weighting_schemedot">Figure 5-14</a>, the IDF value is calculated by taking the logarithm of the average frequency of all words across all clusters divided by the total frequency of each word.</p>
+<figure><div class="figure" id="creating_a_weighting_schemedot"><img alt="Figure 5-14. Creating a weighting scheme." decoding="async" loading="lazy" src="img/holl_0514.webp"/>
+<h6><span class="label">Figure 5-14. </span>Creating a weighting scheme.</h6>
+</div></figure>
+<p>The result is a weight (“IDF”) for each word that we can multiply with their frequency (“c-TF”) to get the weighted values (“c-TF-IDF”).</p>
+<p>This second part of the procedure, as shown in <a data-type="xref" href="#the_second_part_of_bertopicapostrophes">Figure 5-15</a>, allows for generating a distribution over words as we have seen before. We can use scikit-learn’s <code>CountVectorizer</code> to generate the bag-of-words (or term frequency) representation. Here, each cluster is considered a topic that has a specific ranking of the corpus’s vocabulary.</p>
+<figure><div class="figure" id="the_second_part_of_bertopicapostrophes"><img alt="Figure 5-15. The second part of BERTopic’s pipeline is representing the topics: the calculation of the weight of term *x* in a class *c*." decoding="async" loading="lazy" src="img/holl_0515.webp"/>
+<h6><span class="label">Figure 5-15. </span>The second part of BERTopic’s pipeline is representing the topics: the calculation of the weight of term *x* in a class *c*.</h6>
+</div></figure>
+<p>Putting the two steps together, clustering and representing topics, results in the full pipeline of BERTopic, as illustrated in <a data-type="xref" href="#the_full_pipeline_of_bertopiccomma_roug">Figure 5-16</a>. With this pipeline, we can cluster semantically similar documents and from the clusters generate topics represented by several keywords. The higher a word’s weight in a topic, the more representative it is of that topic.</p>
+<figure><div class="figure" id="the_full_pipeline_of_bertopiccomma_roug"><img alt="Figure 5-16. The full pipeline of BERTopic, roughly, consists of two steps, clustering and topic representation." decoding="async" loading="lazy" src="img/holl_0516.webp"/>
+<h6><span class="label">Figure 5-16. </span>The full pipeline of BERTopic, roughly, consists of two steps, clustering and topic representation.</h6>
+</div></figure>
+<p>A major advantage of this pipeline is that the two steps, clustering and topic representation, are largely independent of one another. For instance, with c-TF-IDF, we are not dependent on the models used in clustering the documents. This allows for significant modularity throughout every component of the pipeline. And as we will explore later in this chapter, it is a great starting point to fine-tune the topic representations.</p>
+<p>As illustrated in <a data-type="xref" href="#the_modularity_of_bertopic_is_a_key_com">Figure 5-17</a>, although <code>sentence-transformers</code> is used as the default embedding model, we can swap it with any other embedding technique. The same applies to all other steps. If you do not want outliers generated with HDBSCAN, you can use k-means instead.</p>
+<figure><div class="figure" id="the_modularity_of_bertopic_is_a_key_com"><img alt="Figure 5-17. The modularity of BERTopic is a key component and allows you to build your own topic model however you want." decoding="async" loading="lazy" src="img/holl_0517.webp"/>
+<h6><span class="label">Figure 5-17. </span>The modularity of BERTopic is a key component and allows you to build your own topic model however you want.</h6>
+</div></figure>
+<p>You can think of this modularity as building with Lego blocks; each part of the pipeline is completely replaceable with another, similar algorithm. Through this modularity, newly released models can be integrated within its architecture. As the field of Language AI grows, so does BERTopic!</p>
+<aside class="callout callout-sidebar" data-type="sidebar"><div class="sidebar" id="id1031">
+<h3 id="the-modularity-of-bertopic">The Modularity of BERTopic</h3>
+<p>The modularity of BERTopic has another advantage: it allows it to be used and adapted to different use cases using the same base model. For instance, BERTopic supports a wide variety of algorithmic variants:</p>
+<ul>
+<li>
+<p>Guided topic modeling</p>
+</li>
+<li>
+<p>(Semi-)supervised topic modeling</p>
+</li>
+<li>
+<p>Hierarchical topic modeling</p>
+</li>
+<li>
+<p>Dynamic topic modeling</p>
+</li>
+<li>
+<p>Multimodal topic modeling</p>
+</li>
+<li>
+<p>Multi-aspect topic modeling</p>
+</li>
+<li>
+<p>Online and incremental topic modeling</p>
+</li>
+<li>
+<p>Zero-shot topic modeling</p>
+</li>
+<li>
+<p>Etc.</p>
+</li>
+</ul>
+<p>The modularity and algorithmic flexibility are the foundation of the author’s aim to make BERTopic the one-stop-shop for topic modeling. You can find a full overview of its capabilities in <a href="https://oreil.ly/XKxJE" rel="noopener" target="_blank">the documentation</a> or the <a href="https://oreil.ly/-iPzP" rel="noopener" target="_blank">repository</a>.</p>
+</div></aside>
+<p>To run BERTopic with our ArXiv dataset, we can use our previously defined models and embeddings (although it is not mandatory):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">bertopic</code><code> </code><code class="kn">import</code><code> </code><code class="n">BERTopic</code><code>
+</code><code>
+</code><code class="c1"># Train our model with our previously defined models</code><code>
+</code><code class="n">topic_model</code><code> </code><code class="o">=</code><code> </code><code class="n">BERTopic</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">embedding_model</code><code class="o">=</code><code class="n">embedding_model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">umap_model</code><code class="o">=</code><code class="n">umap_model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">hdbscan_model</code><code class="o">=</code><code class="n">hdbscan_model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">verbose</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code class="o">.</code><code class="n">fit</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code><code> </code><code class="n">embeddings</code><code class="p">)</code></pre></div>
+<p>Let us start by exploring the topics that were created. The <code>get_topic_info()</code> method is useful to get a quick description of the topics that we found:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre class="pagebreak-after" data-code-language="python" data-type="programlisting">
+<code class="n">topic_model</code><code class="o">.</code><code class="n">get_topic_info</code><code class="p">()</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Count</th>
+<th>Name</th>
+<th>Representation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-1</td>
+<td>14520</td>
+<td>-1_the_of_and_to</td>
+<td>[the, of, and, to, in, we, that, language, for...</td>
+</tr>
+<tr>
+<td>0</td>
+<td>2290</td>
+<td>0_speech_asr_recognition_end</td>
+<td>[speech, asr, recognition, end, acoustic, spea...</td>
+</tr>
+<tr>
+<td>1</td>
+<td>1403</td>
+<td>1_medical_clinical_biomedical_patient</td>
+<td>[medical, clinical, biomedical, patient, healt...</td>
+</tr>
+<tr>
+<td>2</td>
+<td>1156</td>
+<td>2_sentiment_aspect_analysis_reviews</td>
+<td>[sentiment, aspect, analysis, reviews, opinion...</td>
+</tr>
+<tr>
+<td>3</td>
+<td>986</td>
+<td>3_translation_nmt_machine_neural</td>
+<td>[translation, nmt, machine, neural, bleu, engl...</td>
+</tr>
+<tr>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+</tr>
+<tr>
+<td>150</td>
+<td>54</td>
+<td>150_coherence_discourse_paragraph_text</td>
+<td>[coherence, discourse, paragraph, text, cohesi...</td>
+</tr>
+<tr>
+<td>151</td>
+<td>54</td>
+<td>151_prompt_prompts_optimization_prompting</td>
+<td>[prompt, prompts, optimization, prompting, llm...</td>
+</tr>
+<tr>
+<td>152</td>
+<td>53</td>
+<td>152_sentence_sts_embeddings_similarity</td>
+<td>[sentence, sts, embeddings, similarity, embedd...</td>
+</tr>
+<tr>
+<td>153</td>
+<td>53</td>
+<td>153_counseling_mental_health_therapy</td>
+<td>[counseling, mental, health, therapy, psychoth...</td>
+</tr>
+<tr>
+<td>154</td>
+<td>50</td>
+<td>154_backdoor_attacks_attack_triggers</td>
+<td>[backdoor, attacks, attack, triggers, poisoned...</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>Each of these topics is represented by several keywords, which are concatenated with a “_” in the <code>Name</code> column. This <code>Name</code> column allows us to quickly get a feeling of what the topic is about as it shows the four keywords that best represent it.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>You might also have noticed that the very first topic is labeled -1. That topic contains all documents that could not be fitted within a topic and are considered outliers. This is a result of the clustering algorithm, HDBSCAN, which does not force all points to be clustered. To remove outliers, we could either use a non-outlier algorithm like k-means or use BERTopic’s <code>reduce_outliers()</code> function to reassign the outliers to topics.</p>
+</div>
+<p>We can inspect individual topics and explore which keywords best represent them with the <code>get_topic</code> function. For example, topic 0 contains the following keywords:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">topic_model</code><code class="o">.</code><code class="n">get_topic</code><code class="p">(</code><code class="mi">0</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[('speech', 0.028177697715245358),
+ ('asr', 0.018971184497453525),
+ ('recognition', 0.013457745472471012),
+ ('end', 0.00980445092749381),
+ ('acoustic', 0.009452082794507863),
+ ('speaker', 0.0068822647060204885),
+ ('audio', 0.006807649923681604),
+ ('the', 0.0063343444687017645),
+ ('error', 0.006320144717019838),
+ ('automatic', 0.006290216996043161)]</pre></div>
+<p>For example, topic 0 contains the keywords “speech,” “asr,” and “recognition.” Based on these keywords, it seems that the topic is about automatic speech recognition (ASR).</p>
+<p>We can use the <code>find_topics()</code> function to search for specific topics based on a search term. Let’s search for a topic about topic modeling:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">topic_model</code><code class="o">.</code><code class="n">find_topics</code><code class="p">(</code><code class="s2">"topic modeling"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+([22, -1, 1, 47, 32],
+ [0.95456535, 0.91173744, 0.9074769, 0.9067007, 0.90510106])</pre></div>
+<p>This returns that topic 22 has a relatively high similarity (0.95) with our search term. If we then inspect the topic, we can see that it is indeed a topic about topic modeling:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">topic_model</code><code class="o">.</code><code class="n">get_topic</code><code class="p">(</code><code class="mi">22</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[('topic', 0.06634619076655907),
+ ('topics', 0.035308535091932707),
+ ('lda', 0.016386314730705634),
+ ('latent', 0.013372311924864435),
+ ('document', 0.012973600191120576),
+ ('documents', 0.012383715497143821),
+ ('modeling', 0.011978375291037142),
+ ('dirichlet', 0.010078277589545706),
+ ('word', 0.008505619415413312),
+ ('allocation', 0.007930890698168108)]</pre></div>
+<p>Although we know that this topic is about topic modeling, let’s see if the BERTopic abstract is also assigned to this topic:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">topic_model</code><code class="o">.</code><code class="n">topics_</code><code class="p">[</code><code class="n">titles</code><code class="o">.</code><code class="n">index</code><code class="p">(</code><code class="s2">"BERTopic: Neural topic modeling with a class-based TF-IDF procedure"</code><code class="p">)]</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+22</pre></div>
+<p>It is! These functionalities allow us to quickly find the topics that we are interested in.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>The modularity of BERTopic gives you a lot of choices, which can be overwhelming. For that purpose, the author created <a href="https://oreil.ly/IsP1k" rel="noopener" target="_blank">a best practices guide</a> that goes through common practices to speed up training, improve representations, and more.</p>
+</div>
+<p>To make exploration of the topics a bit easier, we can look back at our text clustering example. There, we created a static visualization to see the general structure of the created topic. With BERTopic, we can create an interactive variant that allows us to quickly explore which topics exist and which documents they contain.</p>
+<p>Doing so requires us to use the two-dimensional embeddings, <code>reduced_embeddings</code>, that we created with UMAP. Moreover, when we hover over documents, we will show the title instead of the abstract to quickly get an understanding of the documents in a topic:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Visualize topics and documents</code><code>
+</code><code class="n">fig</code><code> </code><code class="o">=</code><code> </code><code class="n">topic_model</code><code class="o">.</code><code class="n">visualize_documents</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">titles</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">reduced_embeddings</code><code class="o">=</code><code class="n">reduced_embeddings</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">width</code><code class="o">=</code><code class="mi">1200</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">hide_annotations</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Update fonts of legend for easier visualization</code><code>
+</code><code class="n">fig</code><code class="o">.</code><code class="n">update_layout</code><code class="p">(</code><code class="n">font</code><code class="o">=</code><code class="nb">dict</code><code class="p">(</code><code class="n">size</code><code class="o">=</code><code class="mi">16</code><code class="p">)</code><code class="p">)</code></pre></div>
+<p>As we can see in <a data-type="xref" href="#the_output_when_we_visualize_documents">Figure 5-18</a>, this interactive plot quickly gives us a sense of the created topics. You can zoom in to view individual documents or double-click a topic on the righthand side to only view it.</p>
+<figure><div class="figure" id="the_output_when_we_visualize_documents"><img alt="Figure 5-18. The output when we visualize documents and topics." decoding="async" loading="lazy" src="img/holl_0518.webp"/>
+<h6><span class="label">Figure 5-18. </span>The output when we visualize documents and topics.</h6>
+</div></figure>
+<p>There is a wide range of visualization options in BERTopic. There are three that are worthwhile to explore to get an idea of the relationships between topics:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Visualize barchart with ranked keywords</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">visualize_barchart</code><code class="p">()</code>
+
+<code class="c1"># Visualize relationships between topics</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">visualize_heatmap</code><code class="p">(</code><code class="n">n_clusters</code><code class="o">=</code><code class="mi">30</code><code class="p">)</code>
+
+<code class="c1"># Visualize the potential hierarchical structure of topics</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">visualize_hierarchy</code><code class="p">()</code></pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="adding_a_special_lego_block">
+<h3 id="adding-a-special-lego-block">Adding a Special Lego Block</h3>
+<p>The pipeline in BERTopic that we have explored thus far, albeit fast and modular, has a disadvantage: it still represents a topic through a bag-of-words without taking into account semantic structures.</p>
+<p>The solution is to leverage the strength of the bag-of-words representation, which is its speed to generate a meaningful representation. We can use this first meaningful representation and tweak it using more powerful but slower techniques, like embedding models. As shown in <a data-type="xref" href="#fine_tune_the_topic_representations_by">Figure 5-19</a>, we can rerank the initial distribution of words to improve the resulting representation. Note that this idea of reranking an initial set of results is a main staple in neural search, a subject that we cover in <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>.</p>
+<figure><div class="figure" id="fine_tune_the_topic_representations_by"><img alt="Figure 5-19. Fine-tune the topic representations by reranking the original c-TF-IDF distributions." decoding="async" loading="lazy" src="img/holl_0519.webp"/>
+<h6><span class="label">Figure 5-19. </span>Fine-tune the topic representations by reranking the original c-TF-IDF distributions.</h6>
+</div></figure>
+<p>As a result, we can design a new Lego block, as shown in <a data-type="xref" href="#the_reranker_left_parenthesisrepresenta">Figure 5-20</a>, that takes in this first topic representation and spits out an improved representation. </p>
+<p>In BERTopic, such reranker models are referred to as <em>representation models</em>. A major benefit of this approach is that the optimization of topic representations only needs to be done as many times as we have topics. For instance, if we have millions of documents and a hundred topics, the representation block only needs to be applied once for every topic instead of for every document.</p>
+<p>As shown in <a data-type="xref" href="#after_applying_the_c_tf_idf_weightingco">Figure 5-21</a>, a wide variety of representation blocks have been designed for BERTopic that allows you to fine-tune the representations. The representation block can even be stacked multiple times to fine-tune representations using different methodologies.</p>
+<figure><div class="figure" id="the_reranker_left_parenthesisrepresenta"><img alt="Figure 5-20. The reranker (representation) block sits on top of the c-TF-IDF representation." decoding="async" loading="lazy" src="img/holl_0520.webp"/>
+<h6><span class="label">Figure 5-20. </span>The reranker (representation) block sits on top of the c-TF-IDF <span>representation.</span></h6>
+</div></figure>
+<figure><div class="figure" id="after_applying_the_c_tf_idf_weightingco"><img alt="Figure 5-21. After applying the c-TF-IDF weighting, topics can be fine-tuned with a wide variety of representation models, many of which are large language models." decoding="async" loading="lazy" src="img/holl_0521.webp"/>
+<h6><span class="label">Figure 5-21. </span>After applying the c-TF-IDF weighting, topics can be fine-tuned with a wide variety of representation models, many of which are large language models.</h6>
+</div></figure>
+<p>Before we explore how we can use these representation blocks, we first need to do two things. First, we are going to save our original topic representations so that it will be much easier to compare with and without representation models:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Save original representations</code>
+<code class="kn">from</code> <code class="nn">copy</code> <code class="kn">import</code> <code class="n">deepcopy</code>
+<code class="n">original_topics</code> <code class="o">=</code> <code class="n">deepcopy</code><code class="p">(</code><code class="n">topic_model</code><code class="o">.</code><code class="n">topic_representations_</code><code class="p">)</code></pre></div>
+<p>Second, let’s create a short wrapper that we can use to quickly visualize the differences in topic words to compare with and without representation models:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">topic_differences</code><code class="p">(</code><code class="n">model</code><code class="p">,</code><code> </code><code class="n">original_topics</code><code class="p">,</code><code> </code><code class="n">nr_topics</code><code class="o">=</code><code class="mi">5</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="sd">"""Show the differences in topic representations between two models """</code><code>
+</code><code>    </code><code class="n">df</code><code> </code><code class="o">=</code><code> </code><code class="n">pd</code><code class="o">.</code><code class="n">DataFrame</code><code class="p">(</code><code class="n">columns</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">Topic</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">Original</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">Updated</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">topic</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">range</code><code class="p">(</code><code class="n">nr_topics</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>
+</code><code>        </code><code class="c1"># Extract top 5 words per topic per model</code><code>
+</code><code>        </code><code class="n">og_words</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2"> | </code><code class="s2">"</code><code class="o">.</code><code class="n">join</code><code class="p">(</code><code class="nb">list</code><code class="p">(</code><code class="nb">zip</code><code class="p">(</code><code class="o">*</code><code class="n">original_topics</code><code class="p">[</code><code class="n">topic</code><code class="p">]</code><code class="p">)</code><code class="p">)</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="p">:</code><code class="mi">5</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>        </code><code class="n">new_words</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2"> | </code><code class="s2">"</code><code class="o">.</code><code class="n">join</code><code class="p">(</code><code class="nb">list</code><code class="p">(</code><code class="nb">zip</code><code class="p">(</code><code class="o">*</code><code class="n">model</code><code class="o">.</code><code class="n">get_topic</code><code class="p">(</code><code class="n">topic</code><code class="p">)</code><code class="p">)</code><code class="p">)</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="p">:</code><code class="mi">5</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>        </code><code class="n">df</code><code class="o">.</code><code class="n">loc</code><code class="p">[</code><code class="nb">len</code><code class="p">(</code><code class="n">df</code><code class="p">)</code><code class="p">]</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="n">topic</code><code class="p">,</code><code> </code><code class="n">og_words</code><code class="p">,</code><code> </code><code class="n">new_words</code><code class="p">]</code><code>
+</code><code>    </code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="n">df</code></pre></div>
+<section data-type="sect3"><div class="sect3" id="keybertinspired">
+<h4 id="keybertinspired">KeyBERTInspired</h4>
+<p>The first representation block that we are going to explore is KeyBERTInspired. KeyBERTInspired is, as you might have guessed, a method inspired by the keyword extraction package, <a href="https://oreil.ly/_SZU7" rel="noopener" target="_blank">KeyBERT</a>.<sup><a data-type="noteref" href="ch05.html#ch01fn33" id="ch01fn33-marker">7</a></sup> KeyBERT extracts keywords from texts by comparing word and document embeddings through cosine similarity.</p>
+<p>BERTopic uses a similar approach. KeyBERTInspired uses c-TF-IDF to extract the most representative documents per topic by calculating the similarity between a document’s c-TF-IDF values and those of the topic they correspond to. As shown in <a data-type="xref" href="#keybertinspired_representation_model_pr">Figure 5-22</a>, the average document embedding per topic is calculated and compared to the embeddings of candidate keywords to rerank the keywords.</p>
+<figure><div class="figure" id="keybertinspired_representation_model_pr"><img alt="Figure 5-22. KeyBERTInspired representation model procedure." decoding="async" loading="lazy" src="img/holl_0522.webp"/>
+<h6><span class="label">Figure 5-22. </span>KeyBERTInspired representation model procedure.</h6>
+</div></figure>
+<p>Due to the modular nature of BERTopic, we can update our initial topic representations with KeyBERTInspired without needing to perform the dimensionality reduction and clustering steps:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">bertopic.representation</code> <code class="kn">import</code> <code class="n">KeyBERTInspired</code>
+
+<code class="c1"># Update our topic representations using KeyBERTInspired</code>
+<code class="n">representation_model</code> <code class="o">=</code> <code class="n">KeyBERTInspired</code><code class="p">()</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">update_topics</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code> <code class="n">representation_model</code><code class="o">=</code><code class="n">representation_model</code><code class="p">)</code>
+
+<code class="c1"># Show topic differences</code>
+<code class="n">topic_differences</code><code class="p">(</code><code class="n">topic_model</code><code class="p">,</code> <code class="n">original_topics</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>speech | encoder | phonetic | language | trans...</td>
+</tr>
+<tr>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>nlp | ehr | clinical | biomedical | language</td>
+</tr>
+<tr>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>aspect | sentiment | aspects | sentiments | cl...</td>
+</tr>
+<tr>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>translation | translating | translate | transl...</td>
+</tr>
+<tr>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>summarization | summarizers | summaries | summ...</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>The updated model shows that the topics are easier to read compared to the original model. It also demonstrates the downside of using embedding-based techniques. Words in the original model, like <em>nmt</em> (topic 3), which stands for neural machine translation, are removed as the model could not properly represent the entity. For domain experts, these abbreviations are highly informative.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="maximal_marginal_relevance">
+<h4 id="maximal-marginal-relevance">Maximal marginal relevance</h4>
+<p>With c-TF-IDF and the previously shown KeyBERTInspired techniques, we still have significant redundancy in the resulting topic representations. For instance, having both the words “summaries” and “summary” in a topic representation introduces redundancy as they are quite similar.</p>
+<p>We can use maximal marginal relevance (MMR) to diversify our topic representations. The algorithm attempts to find a set of keywords that are diverse from one another but still relate to the documents they are compared to. It does so by embedding a set of candidate keywords and iteratively calculating the next best keyword to add. Doing so requires setting a diversity parameter, which indicates how diverse keywords need to be.</p>
+<p>In BERTopic, we use MMR to go from a set of initial keywords, let’s say 30, to a smaller but more diverse set of keywords, let’s say 10. It filters out redundant words and only keeps words that contribute something new to the topic representation.</p>
+<p>Doing so is rather straightforward:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">bertopic.representation</code> <code class="kn">import</code> <code class="n">MaximalMarginalRelevance</code>
+
+<code class="c1"># Update our topic representations to MaximalMarginalRelevance</code>
+<code class="n">representation_model</code> <code class="o">=</code> <code class="n">MaximalMarginalRelevance</code><code class="p">(</code><code class="n">diversity</code><code class="o">=</code><code class="mf">0.2</code><code class="p">)</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">update_topics</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code> <code class="n">representation_model</code><code class="o">=</code><code class="n">representation_model</code><code class="p">)</code>
+
+<code class="c1"># Show topic differences</code>
+<code class="n">topic_differences</code><code class="p">(</code><code class="n">topic_model</code><code class="p">,</code> <code class="n">original_topics</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>speech | asr | error | model | training</td>
+</tr>
+<tr>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>clinical | biomedical | patient | healthcare |...</td>
+</tr>
+<tr>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>sentiment | analysis | reviews | absa | polarity</td>
+</tr>
+<tr>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>translation | nmt | bleu | parallel | multilin...</td>
+</tr>
+<tr>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>summarization | document | extractive | rouge ...</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>The resulting topics demonstrate more diversity in their representations. For instance, topic 4 only shows one “summary”-like word and instead adds other words that might contribute more to the overall representation.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Both KeyBERTInspired and MMR are amazing techniques for improving the first set of topic representations. KeyBERTInspired especially tends to remove nearly all stop words since it focuses on the semantic relationships between words and documents.</p>
+</div>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="the_text_generation_lego_block">
+<h3 id="the-text-generation-lego-block">The Text Generation Lego Block</h3>
+<p>The representation block in BERTopic has been acting as a reranking block in our previous examples. However, as we already explored in the previous chapter, generative models have great potential for a wide variety of tasks.</p>
+<p>We can use generative models in BERTopic quite efficiently by following a part of the reranking procedure. Instead of using a generative model to identify the topic of all documents, of which there can potentially be millions, we will use the model to generate a label for our topic. As illustrated in <a data-type="xref" href="#use_text_generative_llms_and_prompt_eng">Figure 5-23</a>, instead of generating or reranking keywords, we ask the model to generate a short label based on keywords that were previously generated and a small set of representative documents.</p>
+<figure><div class="figure" id="use_text_generative_llms_and_prompt_eng"><img alt="Figure 5-23. Use text generative LLMs and prompt engineering to create labels for topics from keywords and documents related to each topic." decoding="async" loading="lazy" src="img/holl_0523.webp"/>
+<h6><span class="label">Figure 5-23. </span>Use text generative LLMs and prompt engineering to create labels for topics from keywords and documents related to each topic.</h6>
+</div></figure>
+<p>There are two components to the illustrated prompt. First, the documents that are inserted using the <code>[DOCUMENTS]</code> tag are a small subset of documents, typically four, that best represent the topic. The documents with the highest cosine similarity of their c-TF-IDF values with those of the topic are selected. Second, the keywords that make up a topic are also passed to the prompt and referenced using the <code>[KEYWORDS]</code> tag. The keywords could be generated by c-TF-IDF or any of the other representations we discussed thus far.</p>
+<p>As a result, we only need to use the generative model once for every topic, of which there could be potentially hundreds, instead of once for each document, of which there could potentially be millions. There are many generative models that we can choose from, both open source and proprietary. Let’s start with a model that we have explored in the previous chapter, the Flan-T5 model.</p>
+<p>We create a prompt that works well with the model and use it in BERTopic through the <code>representation_model</code> parameter:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">transformers</code> <code class="kn">import</code> <code class="n">pipeline</code>
+<code class="kn">from</code> <code class="nn">bertopic.representation</code> <code class="kn">import</code> <code class="n">TextGeneration</code>
+
+<code class="n">prompt</code> <code class="o">=</code> <code class="s2">"""I have a topic that contains the following documents: </code>
+<code class="s2">[DOCUMENTS]</code>
+
+<code class="s2">The topic is described by the following keywords: '[KEYWORDS]'.</code>
+
+<code class="s2">Based on the documents and keywords, what is this topic about?"""</code>
+
+<code class="c1"># Update our topic representations using Flan-T5</code>
+<code class="n">generator</code> <code class="o">=</code> <code class="n">pipeline</code><code class="p">(</code><code class="s2">"text2text-generation"</code><code class="p">,</code> <code class="n">model</code><code class="o">=</code><code class="s2">"google/flan-t5-small"</code><code class="p">)</code>
+<code class="n">representation_model</code> <code class="o">=</code> <code class="n">TextGeneration</code><code class="p">(</code>
+    <code class="n">generator</code><code class="p">,</code> <code class="n">prompt</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code> <code class="n">doc_length</code><code class="o">=</code><code class="mi">50</code><code class="p">,</code> <code class="n">tokenizer</code><code class="o">=</code><code class="s2">"whitespace"</code>
+<code class="p">)</code>
+<code class="n">topic_model</code><code class="o">.</code><code class="n">update_topics</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code> <code class="n">representation_model</code><code class="o">=</code><code class="n">representation_model</code><code class="p">)</code>
+
+<code class="c1"># Show topic differences</code>
+<code class="n">topic_differences</code><code class="p">(</code><code class="n">topic_model</code><code class="p">,</code> <code class="n">original_topics</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>Speech-to-description</td>
+</tr>
+<tr>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>Science/Tech</td>
+</tr>
+<tr>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>Review</td>
+</tr>
+<tr>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>Attention-based neural machine translation</td>
+</tr>
+<tr>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>Summarization</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>Some of these labels, like “Summarization” seem to be logical when comparing them to the original representations. Others, however, like “Science/Tech,” seem quite broad and do not do the original topic justice. Let’s explore instead how OpenAI’s GPT-3.5 would perform considering the model is not only larger but expected to have more linguistic capabilities:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre class="pagebreak-after" data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">openai</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">bertopic</code><code class="nn">.</code><code class="nn">representation</code><code> </code><code class="kn">import</code><code> </code><code class="n">OpenAI</code><code>
+</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">
+</code><code class="s2">I have a topic that contains the following documents:</code><code class="s2">
+</code><code class="s2">[DOCUMENTS]</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">The topic is described by the following keywords: [KEYWORDS]</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Based on the information above, extract a short topic label in the following format:</code><code class="s2">
+</code><code class="s2">topic: &lt;short topic label&gt;</code><code class="s2">
+</code><code class="s2">"""</code><code>
+</code><code>
+</code><code class="c1"># Update our topic representations using GPT-3.5</code><code>
+</code><code class="n">client</code><code> </code><code class="o">=</code><code> </code><code class="n">openai</code><code class="o">.</code><code class="n">OpenAI</code><code class="p">(</code><code class="n">api_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">YOUR_KEY_HERE</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">representation_model</code><code> </code><code class="o">=</code><code> </code><code class="n">OpenAI</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">client</code><code class="p">,</code><code> </code><code class="n">model</code><code class="o">=</code><code class="s2">"</code><code class="s2">gpt-3.5-turbo</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">exponential_backoff</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code class="n">chat</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code class="n">prompt</code><code class="o">=</code><code class="n">prompt</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">topic_model</code><code class="o">.</code><code class="n">update_topics</code><code class="p">(</code><code class="n">abstracts</code><code class="p">,</code><code> </code><code class="n">representation_model</code><code class="o">=</code><code class="n">representation_model</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Show topic differences</code><code>
+</code><code class="n">topic_differences</code><code class="p">(</code><code class="n">topic_model</code><code class="p">,</code><code> </code><code class="n">original_topics</code><code class="p">)</code></pre></div>
+<div class="output" data-type="programlisting">
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>Leveraging External Data for Improving Low-Res...</td>
+</tr>
+<tr>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>Improved Representation Learning for Biomedica...</td>
+</tr>
+<tr>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>Advancements in Aspect-Based Sentiment Analys...</td>
+</tr>
+<tr>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>Neural Machine Translation Enhancements</td>
+</tr>
+<tr>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>Document Summarization Techniques</td>
+</tr>
+</tbody>
+</table></div></div>
+<p>The resulting labels are quite impressive! We are not even using GPT-4 and the resulting labels seem to be more informative than our previous example. Note that BERTopic is not confined to only using OpenAI’s offering but has local backends as well.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Although it seems like we do not need the keywords anymore, they are still representative of the input documents. No model is perfect and it is generally advised to generate multiple topic representations. <a href="https://oreil.ly/oTzdY" rel="noopener" target="_blank">BERTopic allows for all topics to be represented by different representations</a>. You could, for example, use KeyBERTInspired, MMR, and GPT-3.5 side by side to get different perspectives on the same topic.</p>
+</div>
+<p>With these GPT-3.5 generated labels, we can create beautiful illustrations using the <a href="https://oreil.ly/LolfZ" rel="noopener" target="_blank"><code>datamapplot</code> package</a> (<a data-type="xref" href="#the_top_twozero_topics_visualizeddot">Figure 5-24</a>):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Visualize topics and documents</code><code>
+</code><code class="n">fig</code><code> </code><code class="o">=</code><code> </code><code class="n">topic_model</code><code class="o">.</code><code class="n">visualize_document_datamap</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">titles</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">topics</code><code class="o">=</code><code class="nb">list</code><code class="p">(</code><code class="nb">range</code><code class="p">(</code><code class="mi">20</code><code class="p">)</code><code class="p">)</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">reduced_embeddings</code><code class="o">=</code><code class="n">reduced_embeddings</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">width</code><code class="o">=</code><code class="mi">1200</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">label_font_size</code><code class="o">=</code><code class="mi">11</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">label_wrap_width</code><code class="o">=</code><code class="mi">20</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">use_medoids</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code class="p">)</code></pre></div>
+<figure><div class="figure" id="the_top_twozero_topics_visualizeddot"><img alt="Figure 5-24. The top 20 topics visualized." decoding="async" loading="lazy" src="img/holl_0524.webp"/>
+<h6><span class="label">Figure 5-24. </span>The top 20 topics visualized.</h6>
+</div></figure>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00010">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored how LLMs, both generative and representative, can be used in the domain of unsupervised learning. Despite supervised methods like classification being prevalent in recent years, unsupervised approaches such as text clustering hold immense potential due to their ability to group texts based on semantic content without prior labeling.</p>
+<p>We covered a common pipeline for clustering textual documents that starts with converting input text into numerical representations, which we call embeddings. Then, dimensionality reduction is applied to these embeddings to simplify high-dimensional data for better clustering outcomes. Finally, a clustering algorithm on the dimensionality-reduced embeddings is applied to cluster the input text. Manually inspecting the clusters helped us understand which documents they contained and how to interpret these clusters.</p>
+<p>To transition away from this manual inspection, we explored how BERTopic extends this text clustering pipeline with a method for automatically representing the clusters. This methodology is often referred to as topic modeling, which attempts to uncover themes within large amounts of documents. BERTopic generates these topic representations through a bag-of-words approach enhanced with c-TF-IDF, which weighs words based on their cluster relevance and frequency across all clusters.</p>
+<p>A major benefit of BERTopic is its modular nature. In BERTopic, you can choose any model in the pipeline, which allows for additional representations of topics that create multiple perspectives of the same topic. We explored maximal marginal relevance and KeyBERTInspired as methodologies to fine-tune the topic representations generated with c-TF-IDF. Additionally, we used the same generative LLMs as in the previous chapter (Flan-T5 and GPT-3.5) to further improve the interpretability of topics by generating highly interpretable labels.</p>
+<p>In the next chapter, we shift focus and explore a common method for improving the output of generative models, namely prompt engineering.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn27"><sup><a href="ch05.html#ch01fn27-marker">1</a></sup> Harold Hotelling. “Analysis of a complex of statistical variables into principal components.” <em>Journal of Educational Psychology</em> 24.6 (1933): 417.</p><p data-type="footnote" id="ch01fn28"><sup><a href="ch05.html#ch01fn28-marker">2</a></sup> Leland McInnes, John Healy, and James Melville. “UMAP: Uniform Manifold Approximation and Projection for dimension reduction.” <em>arXiv preprint arXiv:1802.03426</em> (2018).</p><p data-type="footnote" id="ch01fn29"><sup><a href="ch05.html#ch01fn29-marker">3</a></sup> Leland McInnes, John Healy, and Steve Astels. “hdbscan: Hierarchical density based clustering.” <em>J. Open Source Softw.</em> 2.11 (2017): 205.</p><p data-type="footnote" id="ch01fn30"><sup><a href="ch05.html#ch01fn30-marker">4</a></sup> Martin Ester et al. “A density-based algorithm for discovering clusters in large spatial databases with noise.” <em>KDD’96,</em> Aug. 1996: 226–231.</p><p data-type="footnote" id="ch01fn31"><sup><a href="ch05.html#ch01fn31-marker">5</a></sup> David M. Blei, Andrew Y. Ng, and Michael I. Jordan. “Latent Dirichlet allocation.” <em>Journal of Machine Learning Research</em> 3. Jan (2003): 993–1022.</p><p data-type="footnote" id="ch01fn32"><sup><a href="ch05.html#ch01fn32-marker">6</a></sup> Maarten Grootendorst. “BERTopic: Neural topic modeling with a class-based TF-IDF procedure.” <em>arXiv preprint arXiv:2203.05794</em> (2022).</p><p data-type="footnote" id="ch01fn33"><sup><a href="ch05.html#ch01fn33-marker">7</a></sup> Maarten Grootendorst. “KeyBERT: Minimal keyword extraction with BERT.” (2020).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch05"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 7: Advanced Text Generation Techniques and Tools · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">7</span>Part II · Chapter 7</div>
+    <h1>Advanced Text Generation Techniques and Tools</h1>
+    <div class="meta-row"><span class="pill">⏱ 28 min read</span><span class="pill">5,142 words</span><span class="pill">17 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="advanced_text_generation_techniques_and">
+<h1 class="chapter-title">Advanced Text Generation <span>Techniques and Tools</span></h1>
+<p>In the previous chapter, we saw how prompt engineering can do wonders for the accuracy of your text-generation large language model (LLM). With just a few small tweaks, these LLMs are guided toward more purposeful and accurate answers. This showed how much there is to gain using techniques that do not fine-tune the LLM but instead use the LLM more efficiently, such as the relatively straightforward prompt engineering.</p>
+<p>In this chapter, we will continue this train of thought. What can we do to further enhance the experience and output that we get from the LLM without needing to fine-tune the model itself?</p>
+<p>Fortunately, a great deal of methods and techniques allow us to further improve what we started with in the previous chapter. These more advanced techniques lie at the foundation of numerous LLM-focused systems and are, arguably, one of the first things users implement when designing such systems.</p>
+<p>In this chapter, we will explore several such methods and concepts for improving the quality of the generated text:</p>
+<dl>
+<dt>Model I/O</dt>
+<dd>Loading and working with LLMs</dd>
+<dt>Memory</dt>
+<dd>Helping LLMs to remember</dd>
+<dt>Agents</dt>
+<dd>Combining complex behavior with external tools</dd>
+<dt>Chains</dt>
+<dd>Connecting methods and modules</dd>
+</dl>
+<p>These methods are all integrated with the <a href="https://oreil.ly/gmWSX" rel="noopener" target="_blank">LangChain framework</a> that will help us easily use these advanced techniques throughout this chapter. LangChain is one of the earlier frameworks that simplify working with LLMs through useful abstractions. Newer frameworks of note are <a href="https://oreil.ly/DJ-wf" rel="noopener" target="_blank">DSPy</a> and <a href="https://oreil.ly/HgE7q" rel="noopener" target="_blank">Haystack</a>. Some of these abstractions are illustrated in <a data-type="xref" href="#langchain_is_a_complete_framework_for_u">Figure 7-1</a>. Note that retrieval will be discussed in the next chapter.</p>
+<figure><div class="figure" id="langchain_is_a_complete_framework_for_u"><img alt="Figure 7-1. LangChain is a complete framework for using LLMs. It has modular components that can be chained together to allow for complex LLM systems." decoding="async" loading="lazy" src="img/holl_0701.webp"/>
+<h6><span class="label">Figure 7-1. </span>LangChain is a complete framework for using LLMs. It has modular components that can be chained together to allow for complex LLM systems.</h6>
+</div></figure>
+<p>Each of these techniques has significant strengths by themselves but their true value does not exist in isolation. It is when you combine all of these techniques that you get an LLM-based system with incredible performance. The culmination of these techniques is truly where LLMs shine.</p>
+<section data-type="sect1"><div class="sect1" id="model_isoliduso_loading_quantized_model">
+<h2 id="model-i-o-loading-quantized-models-with-langchain">Model I/O: Loading Quantized Models with LangChain</h2>
+<p>Before we can make use of LangChain’s features to extend the capabilities of LLMs, we need to start by loading our LLM. As in previous chapters, we will be using Phi-3 but with a twist; we will use a GGUF model variant instead. A GGUF model represents a compressed version of its original counterpart through a method called quantization, which reduces the number of bits needed to represent the parameters of an LLM.</p>
+<p>Bits, a series of 0s and 1s, represent values by encoding them in binary form. More bits result in a wider range of values but requires more memory to store those values, as shown in <a data-type="xref" href="#attempting_to_represent_pi_with_float">Figure 7-2</a>.</p>
+<figure><div class="figure" id="attempting_to_represent_pi_with_float"><img alt="Figure 7-2. Attempting to represent pi with float 32-bit and float 16-bit representations. Notice the lowered accuracy when we halve the number of bits." decoding="async" loading="lazy" src="img/holl_0702.webp"/>
+<h6><span class="label">Figure 7-2. </span>Attempting to represent pi with float 32-bit and float 16-bit representations. Notice the lowered accuracy when we halve the number of bits.</h6>
+</div></figure>
+<p>Quantization reduces the number of bits required to represent the parameters of an LLM while attempting to maintain most of the original information. This comes with some loss in precision but often makes up for it as the model is much faster to run, requires less VRAM, and is often almost as accurate as the original.</p>
+<p>To illustrate quantization, consider this analogy. If asked what the time is, you might say “14:16,” which is correct but not a fully precise answer. You could have said it is “14:16 and 12 seconds” instead, which would have been more accurate. However, mentioning seconds is seldom helpful and we often simply put that in discrete numbers, namely full minutes. Quantization is a similar process that reduces the precision of a value (e.g., removing seconds) without removing vital information (e.g., retaining hours and minutes).</p>
+<p>In <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>, we will further discuss how quantization works under the hood. You can also see a full visual guide to quantization in <a href="https://oreil.ly/9Xt8U" rel="noopener" target="_blank">“A Visual Guide to Quantization”</a> by Maarten Grootendorst. For now, it is important to know that we will use an 8-bit variant of Phi-3 compared to the original 16-bit variant, cutting the memory requirements almost in half.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>As a rule of thumb, look for at least 4-bit quantized models. These models have a good balance between compression and accuracy. Although it is possible to use 3-bit or even 2-bit quantized models, the performance degradation becomes noticeable and it would instead be preferable to choose a smaller model with a higher precision.</p>
+</div>
+<p>First, we will need to download <a href="https://oreil.ly/uXIeB" rel="noopener" target="_blank">the model</a>. Note that the link contains multiple files with different bit-variants. FP16, the model we choose, represents the 16-bit variant:</p>
+<div class="codeblock codeblock-code" data-lang="bash"><pre data-code-language="bash" data-type="programlisting">
+!wget<code class="w"> </code>https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-fp16.gguf<code class="w"></code></pre></div>
+<p>We use <a href="https://oreil.ly/yY1il" rel="noopener" target="_blank"><code>llama-cpp-python</code></a> together with LangChain to load the GGUF file:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code> </code><code class="kn">import</code><code> </code><code class="n">LlamaCpp</code><code>
+</code><code>
+</code><code class="c1"># Make sure the model path is correct for your system!</code><code>
+</code><code class="n">llm</code><code> </code><code class="o">=</code><code> </code><code class="n">LlamaCpp</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model_path</code><code class="o">=</code><code class="s2">"</code><code class="s2">Phi-3-mini-4k-instruct-fp16.gguf</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">n_gpu_layers</code><code class="o">=</code><code class="o">-</code><code class="mi">1</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_tokens</code><code class="o">=</code><code class="mi">500</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">n_ctx</code><code class="o">=</code><code class="mi">2048</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">seed</code><code class="o">=</code><code class="mi">42</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">verbose</code><code class="o">=</code><strong><code class="kc">False</code></strong><code>
+</code><code class="p">)</code></pre></div>
+<p>In LangChain, we use the <code>invoke</code> function to generate output:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">llm</code><code class="o">.</code><code class="n">invoke</code><code class="p">(</code><code class="s2">"Hi! My name is Maarten. What is 1 + 1?"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+''</pre></div>
+<p>Unfortunately, we get no output! As we have seen in previous chapters, Phi-3 requires a specific prompt template. Compared to our examples with <code>transformers</code>, we will need to explicitly use a template ourselves. Instead of copy-pasting this template each time we use Phi-3 in LangChain, we can use one of LangChain’s core functionalities, namely “chains.”</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>All examples in this chapter can be run with any LLM. This means that you can choose whether to use Phi-3, ChatGPT, Llama 3 or anything else when going through the examples. We will use Phi-3 as a default throughout, but the state-of-the-art changes quickly, so consider using a newer model instead. You can use the <a href="https://oreil.ly/fgzu1" rel="noopener" target="_blank">Open LLM Leaderboard</a> (a ranking of open source LLMs) to choose whichever works best for your use case.</p>
+<p>If you do not have access to a device that can run LLMs locally, consider using ChatGPT instead:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">chat_models</code><code> </code><code class="kn">import</code><code> </code><code class="n">ChatOpenAI</code><code>
+</code><code>
+</code><em><code class="c1"># Create a chat-based LLM</code></em><code>
+</code><code class="n">chat_model</code><code> </code><code class="o">=</code><code> </code><code class="n">ChatOpenAI</code><code class="p">(</code><code class="n">openai_api_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">MY_KEY</code><code class="s2">"</code><code class="p">)</code></pre></div>
+</div>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="chains_extending_the_capabilities_of_ll">
+<h2 id="chains-extending-the-capabilities-of-llms">Chains: Extending the Capabilities of LLMs</h2>
+<p>LangChain is named after one of its main methods, chains. Although we can run LLMs in isolation, their power is shown when used with additional components or even when used in conjunction with each other. Chains not only allow for extending the capabilities of LLMs but also for multiple chains to be connected together.</p>
+<p>The most basic form of a chain in LangChain is a single chain. Although a chain can take many forms, each with a different complexity, it generally connects an LLM with some additional tool, prompt, or feature. This idea of connecting a component to an LLM is illustrated in <a data-type="xref" href="#a_single_chain_connects_some_modular_co">Figure 7-3</a>.</p>
+<figure><div class="figure" id="a_single_chain_connects_some_modular_co"><img alt="Figure 7-3. A single chain connects some modular component, like a prompt template or external memory, to the LLM." decoding="async" loading="lazy" src="img/holl_0703.webp"/>
+<h6><span class="label">Figure 7-3. </span>A single chain connects some modular component, like a prompt template or external memory, to the LLM.</h6>
+</div></figure>
+<p>In practice, chains can become complex quite quickly. We can extend the prompt template however we want and we can even combine several separate chains together to create intricate systems. In order to thoroughly understand what is happening in a chain, let’s explore how we can add Phi-3’s prompt template to the LLM.</p>
+<section data-type="sect2"><div class="sect2" id="a_single_link_in_the_chain_prompt_templ">
+<h3 id="a-single-link-in-the-chain-prompt-template">A Single Link in the Chain: Prompt Template</h3>
+<p>We start with creating our first chain, namely the prompt template that Phi-3 expects. In the previous chapter, we explored how <code>transformers.pipeline</code> applies the chat template automatically. This is not always the case with other packages and they might need the prompt template to be explicitly defined. With LangChain, we will use chains to create and use a default prompt template. It also serves as a nice hands-on experience with using prompt templates.</p>
+<p>The idea, as illustrated in <a data-type="xref" href="#by_chaining_a_prompt_template_with_an_l">Figure 7-4</a>, is that we chain the prompt template together with the LLM to get the output we are looking for. Instead of having to copy-paste the prompt template each time we use the LLM, we would only need to define the user and system prompts.</p>
+<figure><div class="figure" id="by_chaining_a_prompt_template_with_an_l"><img alt="Figure 7-4. By chaining a prompt template with an LLM, we only need to define the input prompts. The template will be constructed for you." decoding="async" loading="lazy" src="img/holl_0704.webp"/>
+<h6><span class="label">Figure 7-4. </span>By chaining a prompt template with an LLM, we only need to define the input prompts. The template will be constructed for you.</h6>
+</div></figure>
+<p>The template for Phi-3 is comprised of four main components:</p>
+<ul>
+<li>
+<p><code>&lt;s&gt;</code> to indicate when the prompt starts</p>
+</li>
+<li>
+<p><code>&lt;|user|&gt;</code> to indicate the start of the user’s prompt</p>
+</li>
+<li>
+<p><code>&lt;|assistant|&gt;</code> to indicate the start of the model’s output</p>
+</li>
+<li>
+<p><code>&lt;|end|&gt;</code> to indicate the end of either the prompt or the model’s output</p>
+</li>
+</ul>
+<p>These are further illustrated in <a data-type="xref" href="#the_prompt_template_phi_three_expectsdo">Figure 7-5</a> with an example.</p>
+<figure><div class="figure" id="the_prompt_template_phi_three_expectsdo"><img alt="Figure 7-5. The prompt template Phi-3 expects." decoding="async" loading="lazy" src="img/holl_0705.webp"/>
+<h6><span class="label">Figure 7-5. </span>The prompt template Phi-3 expects.</h6>
+</div></figure>
+<p>To generate our simple chain, we first need to create a prompt template that adheres to Phi-3’s expected template. Using this template, the model takes in a <code>system_prompt</code>, which generally describes what we expect from the LLM. Then, we can use the <code>input_prompt</code> to ask the LLM specific questions:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code> </code><code class="kn">import</code><code> </code><code class="n">PromptTemplate</code><code>
+</code><code>
+</code><code class="c1"># Create a prompt template with the "input_prompt" variable</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;s&gt;&lt;|user|&gt;</code><code class="s2">
+</code><strong><code class="si">{input_prompt}</code></strong><code class="s2">&lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">input_prompt</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code></pre></div>
+<p>To create our first chain, we can use both the prompt that we created and the LLM and chain them together:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">basic_chain</code> <code class="o">=</code> <code class="n">prompt</code> <code class="o">|</code> <code class="n">llm</code></pre></div>
+<p>To use the chain, we need to use the <code>invoke</code> function and make sure that we use the <code>input_prompt</code> to insert our question:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Use the chain</code>
+<code class="n">basic_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">(</code>
+    <code class="p">{</code>
+        <code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"Hi! My name is Maarten. What is 1 + 1?"</code><code class="p">,</code>
+    <code class="p">}</code>
+<code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+The answer to 1 + 1 is 2. It's a basic arithmetic operation where you add one unit to another, resulting in two units altogether.</pre></div>
+<p>The output gives us the response without any unnecessary tokens. Now that we have created this chain, we do not have to create the prompt template from scratch each time we use the LLM. Note that we did not disable sampling as before, so your output might differ. To make this pipeline more transparent, <a data-type="xref" href="#an_example_of_a_single_chain_using_phi">Figure 7-6</a> illustrates the connection between a prompt template and the LLM using a single chain.</p>
+<figure><div class="figure" id="an_example_of_a_single_chain_using_phi"><img alt="Figure 7-6. An example of a single chain using Phi-3’s template." decoding="async" loading="lazy" src="img/holl_0706.webp"/>
+<h6><span class="label">Figure 7-6. </span>An example of a single chain using Phi-3’s template.</h6>
+</div></figure>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>The example assumes that the LLM needs a specific template. This is not always the case. With OpenAI’s GPT-3.5, its API handles the underlying template.</p>
+<p>You could also use a prompt template to define other variables that might change in your prompts. For example, if we want to create funny names for businesses, retyping that question over and over for different products can be time-consuming.</p>
+<p>Instead, we can create a prompt that is reusable:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create a Chain that creates our business' name</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Create a funny name for a business that sells </code><strong><code class="si">{product}</code></strong><code class="s2">.</code><code class="s2">"</code><code>
+</code><code class="n">name_prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">product</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code></pre></div>
+</div>
+<p>Adding a prompt template to the chain is just the very first step you need to enhance the capabilities of your LLM. Throughout this chapter, we will see many ways in which we can add additional modular components to existing chains, starting with memory.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="a_chain_with_multiple_prompts">
+<h3 id="a-chain-with-multiple-prompts">A Chain with Multiple Prompts</h3>
+<p>In our previous example, we created a single chain consisting of a prompt template and an LLM. Since our example was quite straightforward, the LLM had no issues dealing with the prompt. However, some applications are more involved and require lengthy or complex prompts to generate a response that captures those intricate details.</p>
+<p>Instead, we could break this complex prompt into smaller subtasks that can be run sequentially. This would require multiple calls to the LLM but with smaller prompts and intermediate outputs as shown in <a data-type="xref" href="#with_sequential_chainscomma_the_output">Figure 7-7</a>.</p>
+<figure><div class="figure" id="with_sequential_chainscomma_the_output"><img alt="Figure 7-7. With sequential chains, the output of a prompt is used as the input for the next prompt." decoding="async" loading="lazy" src="img/holl_0707.webp"/>
+<h6><span class="label">Figure 7-7. </span>With sequential chains, the output of a prompt is used as the input for the next prompt.</h6>
+</div></figure>
+<p>This process of using multiple prompts is an extension of our previous example. Instead of using a single chain, we link chains where each link deals with a specific subtask.</p>
+<p>For instance, consider the process of generating a story. We could ask the LLM to generate a story along with complex details like the title, a summary, a description of the characters, etc. Instead of trying to put all of that information into a single prompt, we could dissect this prompt into manageable smaller tasks instead.</p>
+<p>Let’s illustrate with an example. Assume that we want to generate a story that has three components:</p>
+<ul>
+<li>
+<p>A title</p>
+</li>
+<li>
+<p>A description of the main character</p>
+</li>
+<li>
+<p>A summary of the story</p>
+</li>
+</ul>
+<p>Instead of generating everything in one go, we create a chain that only requires a single input by the user and then sequentially generates the three components. This process is illustrated in <a data-type="xref" href="#the_output_of_the_title_prompt_is_used">Figure 7-8</a>.</p>
+<figure><div class="figure" id="the_output_of_the_title_prompt_is_used"><img alt="Figure 7-8. The output of the title prompt is used as the input of the character prompt. To generate the story, the output of all previous prompts is used." decoding="async" loading="lazy" src="img/holl_0708.webp"/>
+<h6><span class="label">Figure 7-8. </span>The output of the title prompt is used as the input of the character prompt. To generate the story, the output of all previous prompts is used.</h6>
+</div></figure>
+<p>To generate that story, we use LangChain to describe the first component, namely the title. This first link is the only component that requires some input from the user. We define the template and use the <code>"summary"</code> variable as the input variable and <code>"title"</code> as the output.</p>
+<p>We ask the LLM to “Create a title for a story about {summary}” where “{summary}” will be our input:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code> </code><code class="kn">import</code><code> </code><code class="n">LLMChain</code><code>
+</code><code>
+</code><code class="c1"># Create a chain for the title of our story</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;s&gt;&lt;|user|&gt;</code><code class="s2">
+</code><code class="s2">Create a title for a story about </code><strong><code class="si">{summary}</code></strong><code class="s2">. Only return the title.&lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code class="n">title_prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code> </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">summary</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code>
+</code><code class="n">title</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code> </code><code class="n">prompt</code><code class="o">=</code><code class="n">title_prompt</code><code class="p">,</code><code> </code><code class="n">output_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">title</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>Let’s run an example to showcase these variables:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">title</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"summary"</code><code class="p">:</code> <code class="s2">"a girl that lost her mother"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'summary': 'a girl that lost her mother',
+ 'title': ' "Whispers of Loss: A Journey Through Grief"'}</pre></div>
+<p>This already gives us a great title for the story! Note that we can see both the input (<code>"summary"</code>) as well as the output (<code>"title"</code>).</p>
+<p>Let’s generate the next component, namely the description of the character. We generate this component using both the summary as well as the previously generated title. Making sure that the chain uses those components, we create a new prompt with the <code>{summary}</code> and <code>{title}</code> tags:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create a chain for the character description using the summary and title</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;s&gt;&lt;|user|&gt;</code><code class="s2">
+</code><code class="s2">Describe the main character of a story about </code><strong><code class="si">{summary}</code></strong><code class="s2"> with the title </code><strong><code class="si">{title}</code></strong><code class="s2">. Use only two sentences.&lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code class="n">character_prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code> </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">summary</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">title</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">character</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code> </code><code class="n">prompt</code><code class="o">=</code><code class="n">character_prompt</code><code class="p">,</code><code> </code><code class="n">output_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">character</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>Although we could now use the character variable to generate our character description manually, it will be used as part of the automated chain instead.</p>
+<p>Let’s create the final component, which uses the summary, title, and character description to generate a short description of the story:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create a chain for the story using the summary, title, and character description</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;s&gt;&lt;|user|&gt;</code><code class="s2">
+</code><code class="s2">Create a story about </code><strong><code class="si">{summary}</code></strong><code class="s2"> with the title </code><strong><code class="si">{title}</code></strong><code class="s2">. The main character is: </code><strong><code class="si">{character}</code></strong><code class="s2">. Only return the story and it cannot be longer than one paragraph. &lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code class="n">story_prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code> </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">summary</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">title</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">character</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">story</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code> </code><code class="n">prompt</code><code class="o">=</code><code class="n">story_prompt</code><code class="p">,</code><code> </code><code class="n">output_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">story</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>Now that we have generated all three components, we can link them together to create our full chain:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Combine all three components to create the full chain</code>
+<code class="n">llm_chain</code> <code class="o">=</code> <code class="n">title</code> <code class="o">|</code> <code class="n">character</code> <code class="o">|</code> <code class="n">story</code></pre></div>
+<p>We can run this newly created chain using the same example we used before:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">(</code><code class="s2">"a girl that lost her mother"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'summary': 'a girl that lost her mother',
+ 'title': ' "In Loving Memory: A Journey Through Grief"',
+ 'character': ' The protagonist, Emily, is a resilient young girl who struggles to cope with her overwhelming grief after losing her beloved and caring mother at an early age. As she embarks on a journey of self-discovery and healing, she learns valuable life lessons from the memories and wisdom shared by those around her.',
+ 'story': " In Loving Memory: A Journey Through Grief revolves around Emily, a resilient young girl who loses her beloved mother at an early age. Struggling to cope with overwhelming grief, she embarks on a journey of self-discovery and healing, drawing strength from the cherished memories and wisdom shared by those around her. Through this transformative process, Emily learns valuable life lessons about resilience, love, and the power of human connection, ultimately finding solace in honoring her mother's legacy while embracing a newfound sense of inner peace amidst the painful loss."}</pre></div>
+<p>Running this chain gives us all three components. This only required us to input a single short prompt, the summary. Another advantage of dividing the problem into smaller tasks is that we now have access to these individual components. We can easily extract the title; that might not have been the case if we were to use a single prompt.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="memory_helping_llms_to_remember_convers">
+<h2 id="memory-helping-llms-to-remember-conversations">Memory: Helping LLMs to Remember Conversations</h2>
+<p>When we are using LLMs out of the box, they will not remember what was being said in a conversation. You can share your name in one prompt but it will have forgotten it by the next prompt.</p>
+<p>Let’s illustrate this phenomenon with an example using the <code>basic_chain</code> we created before. First, we tell the LLM our name:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Let's give the LLM our name</code>
+<code class="n">basic_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"Hi! My name is Maarten. What is 1 + 1?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Hello Maarten! The answer to 1 + 1 is 2.</pre></div>
+<p>Next, we ask it to reproduce the name we have given it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Next, we ask the LLM to reproduce the name</code>
+<code class="n">basic_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"What is my name?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+I'm sorry, but as a language model, I don't have the ability to know personal information about individuals. You can provide the name you'd like to know more about, and I can help you with information or general inquiries related to it.</pre></div>
+<p>Unfortunately, the LLM does not know the name we gave it. The reason for this forgetful behavior is that these models are stateless—they have no memory of any previous conversation!</p>
+<p>As illustrated in <a data-type="xref" href="#an_example_of_a_conversation_between_an">Figure 7-9</a>, conversing with an LLM that does not have any memory is not the greatest experience.</p>
+<p>To make these models stateful, we can add specific types of memory to the chain that we created earlier. In this section, we will go through two common methods for helping LLMs to remember conservations:</p>
+<ul>
+<li>
+<p>Conversation buffer</p>
+</li>
+<li>
+<p>Conversation summary</p>
+</li>
+</ul>
+<figure><div class="figure" id="an_example_of_a_conversation_between_an"><img alt="Figure 7-9. An example of a conversation between an LLM with memory and without memory." decoding="async" loading="lazy" src="img/holl_0709.webp"/>
+<h6><span class="label">Figure 7-9. </span>An example of a conversation between an LLM with memory and without memory.</h6>
+</div></figure>
+<section data-type="sect2"><div class="sect2" id="conversation_buffer">
+<h3 id="conversation-buffer">Conversation Buffer</h3>
+<p>One of the most intuitive forms of giving LLMs memory is simply reminding them exactly what has happened in the past. As illustrated in <a data-type="xref" href="#we_can_remind_an_llm_of_what_previously">Figure 7-10</a>, we can achieve this by copying the full conversation history and pasting that into our prompt.</p>
+<figure><div class="figure" id="we_can_remind_an_llm_of_what_previously"><img alt="Figure 7-10. We can remind an LLM of what previously happened by simply appending the entire conversation history to the input prompt." decoding="async" loading="lazy" src="img/holl_0710.webp"/>
+<h6><span class="label">Figure 7-10. </span>We can remind an LLM of what previously happened by simply appending the entire conversation history to the input prompt.</h6>
+</div></figure>
+<p>In LangChain, this form of memory is called a <code>ConversationBufferMemory</code>. Its implementation requires us to update our previous prompt to hold the history of the chat.</p>
+<p>We’ll start by creating this prompt:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create an updated prompt template to include a chat history</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;s&gt;&lt;|user|&gt;Current conversation:</code><strong><code class="si">{chat_history}</code></strong><code class="s2">
+</code><code class="s2">
+</code><strong><code class="si">{input_prompt}</code></strong><code class="s2">&lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">input_prompt</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">chat_history</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Notice that we added an additional input variable, namely <code>chat_history</code>. This is where the conversation history will be given before we ask the LLM our question.</p>
+<p>Next, we can create LangChain’s <code>ConversationBufferMemory</code> and assign it to the <code>chat_history</code> input variable. <code>ConversationBufferMemory</code> will store all the conversations we have had with the LLM thus far.</p>
+<p>We put everything together and chain the LLM, memory, and prompt template:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">memory</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">ConversationBufferMemory</code><code>
+</code><code>
+</code><code class="c1"># Define the type of memory we will use</code><code>
+</code><code class="n">memory</code><code> </code><code class="o">=</code><code> </code><code class="n">ConversationBufferMemory</code><code class="p">(</code><code class="n">memory_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">chat_history</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Chain the LLM, prompt, and memory together</code><code>
+</code><code class="n">llm_chain</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">prompt</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">memory</code><code class="o">=</code><code class="n">memory</code><code>
+</code><code class="p">)</code></pre></div>
+<p>To explore whether we did this correctly, let’s create a conversation history with the LLM by asking it a simple question:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate a conversation and ask a basic question</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"Hi! My name is Maarten. What is 1 + 1?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'Hi! My name is Maarten. What is 1 + 1?',
+ 'chat_history': ',
+ 'text': " Hello Maarten! The answer to 1 + 1 is 2. Hope you're having a great day!"}</pre></div>
+<p>You can find the generated text in the <code>'text'</code> key, the input prompt in <code>'input_prompt'</code>, and the chat history in <code>'chat_history'</code>. Note that since this is the first time we used this specific chain, there is no chat history.</p>
+<p>Next, let’s follow up by asking the LLM if it remembers the name we used:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Does the LLM remember the name we gave it?</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"What is my name?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What is my name?',
+ 'chat_history': "Human: Hi! My name is Maarten. What is 1 + 1?\nAI:  Hello Maarten! The answer to 1 + 1 is 2. Hope you're having a great day!",
+ 'text': ' Your name is Maarten.'}</pre></div>
+<p>By extending the chain with memory, the LLM was able to use the chat history to find the name we gave it previously. This more complex chain is illustrated in <a data-type="xref" href="#we_extend_the_llm_chain_with_memory_b">Figure 7-11</a> to give an overview of this additional functionality.</p>
+<figure><div class="figure" id="we_extend_the_llm_chain_with_memory_b"><img alt="Figure 7-11. We extend the LLM chain with memory by appending the entire conversation history to the input prompt." decoding="async" loading="lazy" src="img/holl_0711.webp"/>
+<h6><span class="label">Figure 7-11. </span>We extend the LLM chain with memory by appending the entire conversation history to the input prompt.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="windowed_conversation_buffer">
+<h3 id="windowed-conversation-buffer">Windowed Conversation Buffer</h3>
+<p>In our previous example, we essentially created a chatbot. You could talk to it and it remembers the conversation you had thus far. However, as the size of the conversation grows, so does the size of the input prompt until it exceeds the token limit.</p>
+<p>One method of minimizing the context window is to use the last <em>k</em> conversations instead of maintaining the full chat history. In LangChain, we can use <code>ConversationBufferWindowMemory</code> to decide how many conversations are passed to the input prompt:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">memory</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">ConversationBufferWindowMemory</code><code>
+</code><code>
+</code><code class="c1"># Retain only the last 2 conversations in memory</code><code>
+</code><code class="n">memory</code><code> </code><code class="o">=</code><code> </code><code class="n">ConversationBufferWindowMemory</code><code class="p">(</code><code class="n">k</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code><code> </code><code class="n">memory_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">chat_history</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Chain the LLM, prompt, and memory together</code><code>
+</code><code class="n">llm_chain</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">prompt</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">memory</code><code class="o">=</code><code class="n">memory</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Using this memory, we can try out a sequence of questions to illustrate what will be remembered. We start with two conversations:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Ask two questions and generate two conversations in its memory</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">predict</code><code class="p">(</code><code class="n">input_prompt</code><code class="o">=</code><code class="s2">"Hi! My name is Maarten and I am 33 years old. What is 1 + 1?"</code><code class="p">)</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">predict</code><code class="p">(</code><code class="n">input_prompt</code><code class="o">=</code><code class="s2">"What is 3 + 3?"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What is 3 + 3?',
+'chat_history': "Human: Hi! My name is Maarten and I am 33 years old. What is 1 + 1?\nAI: Hello Maarten! It's nice to meet you. Regarding your question, 1 + 1 equals 2. If you have any other questions or need further assistance, feel free to ask!\n\n(Note: This response answers the provided mathematical query while maintaining politeness and openness for additional inquiries.)",
+'text': " Hello Maarten! It's nice to meet you as well. Regarding your new question, 3 + 3 equals 6. If there's anything else you need help with or more questions you have, I'm here for you!"}</pre></div>
+<p>The interaction we had thus far is shown in <code>"chat_history"</code>. Note that under the hood, LangChain saves it as an interaction between you (indicated with Human) and the LLM (indicated with AI).</p>
+<p>Next, we can check whether the model indeed knows the name we gave it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Check whether it knows the name we gave it</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code><code class="s2">"What is my name?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What is my name?',
+'chat_history': "Human: Hi! My name is Maarten and I am 33 years old. What is 1 + 1?\nAI: Hello Maarten! It's nice to meet you. Regarding your question, 1 + 1 equals 2. If you have any other questions or need further assistance, feel free to ask!\n\n(Note: This response answers the provided mathematical query while maintaining politeness and openness for additional inquiries.)\nHuman: What is 3 + 3?\nAI: Hello Maarten! It's nice to meet you as well. Regarding your new question, 3 + 3 equals 6. If there's anything else you need help with or more questions you have, I'm here for you!",
+'text': ' Your name is Maarten, as mentioned at the beginning of our conversation. Is there anything else you would like to know or discuss?'}</pre></div>
+<p>Based on the output in <code>'text'</code> it correctly remembers the name we gave it. Note that the chat history is updated with the previous question.</p>
+<p>Now that we have added another conversation we are up to three conversations. Considering the memory only retains the last two conversations, our very first question is not remembered.</p>
+<p>Since we provided an age in our first interaction, we check whether the LLM indeed does not know the age anymore:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Check whether it knows the age we gave it</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code><code class="s2">"What is my age?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What is my age?',
+'chat_history': "Human: What is 3 + 3?\nAI: Hello again! 3 + 3 equals 6. If there's anything else I can help you with, just let me know!\nHuman: What is my name?\nAI: Your name is Maarten.",
+'text': " I'm unable to determine your age as I don't have access to personal information. Age isn't something that can be inferred from our current conversation unless you choose to share it with me. How else may I assist you today?"}</pre></div>
+<p>The LLM indeed has no access to our age since that was not retained in the chat history.</p>
+<p>Although this method reduces the size of the chat history, it can only retain the last few conversations, which is not ideal for lengthy conversations. Let’s explore how we can summarize the chat history instead.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="conversation_summary">
+<h3 id="conversation-summary">Conversation Summary</h3>
+<p>As we have discussed previously, giving your LLM the ability to remember conversations is vital for a good interactive experience. However, when using <code>ConversationBufferMemory</code>, the conversation starts to increase in size and will slowly approach your token limit. Although <code>ConversationBufferWindowMemory</code> resolves the issue of token limits to an extent, only the last <em>k</em> conversations are retained.</p>
+<p>Although a solution would be to use an LLM with a larger context window, these tokens still need to be processed before generation tokens, which can increase compute time. Instead, let’s look toward a more sophisticated technique, <code>ConversationSummaryMemory</code>. As the name implies, this technique summarizes an entire conversation history to distill it into the main points.</p>
+<p>This summarization process is enabled by another LLM that is given the conversation history as input and asked to create a concise summary. A nice advantage of using an external LLM is that we are not confined to using the same LLM during conversation. The summarization process is illustrated in <a data-type="xref" href="#instead_of_passing_the_conversation_his">Figure 7-12</a>.</p>
+<figure><div class="figure" id="instead_of_passing_the_conversation_his"><img alt="Figure 7-12. Instead of passing the conversation history directly to the prompt, we use another LLM to summarize it first." decoding="async" loading="lazy" src="img/holl_0712.webp"/>
+<h6><span class="label">Figure 7-12. </span>Instead of passing the conversation history directly to the prompt, we use another LLM to summarize it first.</h6>
+</div></figure>
+<p>This means that whenever we ask the LLM a question, there are two calls:</p>
+<ul>
+<li>
+<p>The user prompt</p>
+</li>
+<li>
+<p>The summarization prompt</p>
+</li>
+</ul>
+<p>To use this in LangChain, we first need to prepare a summarization template that we will use as the summarization prompt:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create a summary prompt template</code>
+<code class="n">summary_prompt_template</code> <code class="o">=</code> <code class="s2">"""&lt;s&gt;&lt;|user|&gt;Summarize the conversations and update with the new lines.</code>
+
+<code class="s2">Current summary:</code>
+<code class="si">{summary}</code><code class="s2"></code>
+
+<code class="s2">new lines of conversation:</code>
+<code class="si">{new_lines}</code><code class="s2"></code>
+
+<code class="s2">New summary:&lt;|end|&gt;</code>
+<code class="s2">&lt;|assistant|&gt;"""</code>
+<code class="n">summary_prompt</code> <code class="o">=</code> <code class="n">PromptTemplate</code><code class="p">(</code>
+    <code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"new_lines"</code><code class="p">,</code> <code class="s2">"summary"</code><code class="p">],</code>
+    <code class="n">template</code><code class="o">=</code><code class="n">summary_prompt_template</code>
+<code class="p">)</code></pre></div>
+<p>Using <code>ConversationSummaryMemory</code> in LangChain is similar to what we did with the previous examples. The main difference is that we additionally need to supply it with an LLM that performs the summarization task. Although we use the same LLM for both summarizing and user prompting, you could use a smaller LLM for the summarization task to speed up computation:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">memory</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">ConversationSummaryMemory</code><code>
+</code><code>
+</code><code class="c1"># Define the type of memory we will use</code><code>
+</code><code class="n">memory</code><code> </code><code class="o">=</code><code> </code><code class="n">ConversationSummaryMemory</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">memory_key</code><code class="o">=</code><code class="s2">"</code><code class="s2">chat_history</code><code class="s2">"</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">prompt</code><code class="o">=</code><code class="n">summary_prompt</code><code>
+</code><code class="p">)</code><code>
+</code><code class="c1"># Chain the LLM, prompt, and memory together</code><code>
+</code><code class="n">llm_chain</code><code> </code><code class="o">=</code><code> </code><code class="n">LLMChain</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">prompt</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">memory</code><code class="o">=</code><code class="n">memory</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Having created our chain, we can test out its summarization capabilities by creating a short conversation:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate a conversation and ask for the name</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"Hi! My name is Maarten. What is 1 + 1?"</code><code class="p">})</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"What is my name?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What is my name?',
+'chat_history': ' Summary: Human, identified as Maarten, asked the AI about the sum of 1 + 1, which was correctly answered by the AI as 2 and offered additional assistance if needed.',
+'text': ' Your name in this context was referred to as "Maarten". However, since our interaction doesn\'t retain personal data beyond a single session for privacy reasons, I don\'t have access to that information. How can I assist you further today?'}</pre></div>
+<p>After each step, the chain will summarize the conversation up until that point. Note how the first conversation was summarized in <code>'chat_history'</code> by creating a description of the conversation.</p>
+<p>We can continue the conversation and at each step, the conversation will be summarized and new information will be added as necessary:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Check whether it has summarized everything thus far</code>
+<code class="n">llm_chain</code><code class="o">.</code><code class="n">invoke</code><code class="p">({</code><code class="s2">"input_prompt"</code><code class="p">:</code> <code class="s2">"What was the first question I asked?"</code><code class="p">})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_prompt': 'What was the first question I asked?',
+'chat_history': ' Summary: Human, identified as Maarten in the context of this conversation, first asked about the sum of 1 + 1 and received an answer of 2 from the AI. Later, Maarten inquired about their name but the AI clarified that personal data is not retained beyond a single session for privacy reasons. The AI offered further assistance if needed.',
+'text': ' The first question you asked was "what\'s 1 + 1?"'}</pre></div>
+<p>After asking another question, the LLM updated the summary to include the previous conversation and correctly inferred the original question.</p>
+<p>To get the most recent summary, we can access the memory variable we created previously:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Check what the summary is thus far</code>
+<code class="n">memory</code><code class="o">.</code><code class="n">load_memory_variables</code><code class="p">({})</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'chat_history': ' Maarten, identified in this conversation, initially asked about the sum of 1+1 which resulted in an answer from the AI being 2. Subsequently, he sought clarification on his name but the AI informed him that no personal data is retained beyond a single session due to privacy reasons. The AI then offered further assistance if required. Later, Maarten recalled and asked about the first question he inquired which was "what\'s 1+1?"'}</pre></div>
+<p>This more complex chain is illustrated in <a data-type="xref" href="#we_extend_the_llm_chain_with_memory_by">Figure 7-13</a> to give an overview of this additional functionality.</p>
+<figure><div class="figure" id="we_extend_the_llm_chain_with_memory_by"><img alt="Figure 7-13. We extend the LLM chain with memory by summarizing the entire conversation history before giving it to the input prompt." decoding="async" loading="lazy" src="img/holl_0713.webp"/>
+<h6><span class="label">Figure 7-13. </span>We extend the LLM chain with memory by summarizing the entire conversation history before giving it to the input prompt.</h6>
+</div></figure>
+<p>This summarization helps keep the chat history relatively small without using too many tokens during inference. However, since the original question was not explicitly saved in the chat history, the model needed to infer it based on the context. This is a disadvantage if specific information needs to be stored in the chat history. Moreover, multiple calls to the same LLM are needed, one for the prompt and one for the summarization. This can slow down computing time.</p>
+<p>Often, it is a trade-off between speed, memory, and accuracy. Where <code>ConversationBufferMemory</code> is instant but hogs tokens, <code>ConversationSummaryMemory</code> is slow but frees up tokens to use. Additional pros and cons of the memory types we have explored thus far are described in <a data-type="xref" href="#the_pros_and_cons_of_different_memory_t">Table 7-1</a>.</p>
+<div class="table-wrap"><table class="border" id="the_pros_and_cons_of_different_memory_t">
+<caption><span class="label">Table 7-1. </span>The pros and cons of different memory types.</caption>
+<thead>
+<tr>
+<th>Memory type</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Conversation Buffer</td>
+<td>
+<ul>
+<li>
+<p>Easiest implementation</p>
+</li>
+<li>
+<p>Ensures no information loss within context window</p>
+</li>
+</ul>
+</td>
+<td>
+<ul>
+<li>
+<p>Slower generation speed as more tokens are needed</p>
+</li>
+<li>
+<p>Only suitable for large-context LLMs</p>
+</li>
+<li>
+<p>Larger chat histories make information retrieval difficult</p>
+</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td>Windowed Conversation Buffer</td>
+<td>
+<ul>
+<li>
+<p>Large-context LLMs are not needed unless chat history is large</p>
+</li>
+<li>
+<p>No information loss over the last <em>k</em> interactions</p>
+</li>
+</ul>
+</td>
+<td>
+<ul>
+<li>
+<p>Only captures the last <em>k</em> interactions</p>
+</li>
+<li>
+<p>No compression of the last <em>k</em> interactions</p>
+</li>
+</ul>
+</td>
+</tr>
+<tr>
+<td>Conversation Summary</td>
+<td>
+<ul>
+<li>
+<p>Captures the full history</p>
+</li>
+<li>
+<p>Enables long conversations</p>
+</li>
+<li>
+<p>Reduces tokens needed to capture full history</p>
+</li>
+</ul>
+</td>
+<td>
+<ul>
+<li>
+<p>An additional call is necessary for each interaction</p>
+</li>
+<li>
+<p>Quality is reliant on the LLM’s summarization capabilities</p>
+</li>
+</ul>
+</td>
+</tr>
+</tbody>
+</table></div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="agents_creating_a_system_of_llms">
+<h2 id="agents-creating-a-system-of-llms">Agents: Creating a System of LLMs</h2>
+<p>Thus far, we have created systems that follow a user-defined set of steps to take. One of the most promising concepts in LLMs is their ability to determine the actions they can take. This idea is often called agents, systems that leverage a language model to determine which actions they should take and in what order.</p>
+<p>Agents can make use of everything we have seen thus far, such as model I/O, chains, and memory, and extend it further with two vital components:</p>
+<ul>
+<li>
+<p><em>Tools</em> that the agent can use to do things it could not do itself</p>
+</li>
+<li>
+<p>The <em>agent type</em>, which plans the actions to take or tools to use</p>
+</li>
+</ul>
+<p>Unlike the chains we have seen thus far, agents are able to show more advanced behavior like creating and self-correcting a roadmap to achieve a goal. They can interact with the real world through the use of tools. As a result, these agents can perform a variety of tasks that go beyond what an LLM is capable of in isolation.</p>
+<p>For example, LLMs are notoriously bad at mathematical problems and often fail at solving simple math-based tasks but they could do much more if we provide access to a calculator. As illustrated in <a data-type="xref" href="#giving_llms_the_ability_to_choose_which">Figure 7-14</a>, the underlying idea of agents is that they utilize LLMs not only to understand our query but also to decide which tool to use and when.</p>
+<figure><div class="figure" id="giving_llms_the_ability_to_choose_which"><img alt="Figure 7-14. Giving LLMs the ability to choose which tools they use for a particular problem results in more complex and accurate behavior." decoding="async" loading="lazy" src="img/holl_0714.webp"/>
+<h6><span class="label">Figure 7-14. </span>Giving LLMs the ability to choose which tools they use for a particular problem results in more complex and accurate behavior.</h6>
+</div></figure>
+<p>In this example, we would expect the LLM to use the calculator when it faces a mathematical task. Now imagine we extend this with dozens of other tools, like a search engine or a weather API. Suddenly, the capabilities of LLMs increase significantly.</p>
+<p>In other words, agents that make use of LLMs can be powerful general problem solvers. Although the tools they use are important, the driving force of many agent-based systems is the use of a framework called <em>Re</em>asoning and <em>Act</em>ing (ReAct<sup><a data-type="noteref" href="ch07.html#ch01fn45" id="ch01fn45-marker">1</a></sup>).</p>
+<section data-type="sect2"><div class="sect2" id="the_driving_power_behind_agents_step_by">
+<h3 id="the-driving-power-behind-agents-step-by-step-reasoning">The Driving Power Behind Agents: Step-by-step Reasoning</h3>
+<p>ReAct is a powerful framework that combines two important concepts in behavior: reasoning and acting. LLMs are exceptionally powerful when it comes to reasoning as we explored in detail in <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>.</p>
+<p>Acting is a bit of a different story. LLMs are not able to act like you and I do. To give them the ability to act, we could tell an LLM that it can use certain tools, like a weather forecasting API. However, since LLMs can only generate text, they would need to be instructed to use specific queries to trigger the forecasting API.</p>
+<p>ReAct merges these two concepts and allows reasoning to affect acting and actions to affect reasoning. In practice, the framework consists of iteratively following these three steps:</p>
+<ul>
+<li>
+<p>Thought</p>
+</li>
+<li>
+<p>Action</p>
+</li>
+<li>
+<p>Observation</p>
+</li>
+</ul>
+<p>Illustrated in <a data-type="xref" href="#an_example_of_a_react_prompt_templatedo">Figure 7-15</a>, the LLM is asked to create a “thought” about the input prompt. This is similar to asking the LLM what it thinks it should do next and why. Then, based on the thought, an “action” is triggered. The action is generally an external tool, like a calculator or a search engine. Finally, after the results of the “action” are returned to the LLM it “observes” the output, which is often a summary of whatever result it retrieved.</p>
+<p>To illustrate with an example, imagine you are on holiday in the United States and interested in buying a MacBook Pro. Not only do you want to know the price but you need it converted to EUR as you live in Europe and are more comfortable with those prices.</p>
+<p>As illustrated in <a data-type="xref" href="#an_example_of_two_cycles_in_a_react_pip">Figure 7-16</a>, the agent will first search the web for current prices. It might find one or more prices depending on the search engine. After retrieving the price, it will use a calculator to convert USD to EUR assuming we know the exchange rate.</p>
+<figure><div class="figure" id="an_example_of_a_react_prompt_templatedo"><img alt="Figure 7-15. An example of a ReAct prompt template." decoding="async" loading="lazy" src="img/holl_0715.webp"/>
+<h6><span class="label">Figure 7-15. </span>An example of a ReAct prompt template.</h6>
+</div></figure>
+<figure><div class="figure" id="an_example_of_two_cycles_in_a_react_pip"><img alt="Figure 7-16. An example of two cycles in a ReAct pipeline." decoding="async" loading="lazy" src="img/holl_0716.webp"/>
+<h6><span class="label">Figure 7-16. </span>An example of two cycles in a ReAct pipeline.</h6>
+</div></figure>
+<p>During this process, the agent describes its thoughts (what it should do), its actions (what it will do), and its observations (the results of the action). It is a cycle of thoughts, actions, and observations that results in the agent’s output.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="react_in_langchain">
+<h3 id="react-in-langchain">ReAct in LangChain</h3>
+<p>To illustrate how agents work in LangChain, we are going to build a pipeline that can search the web for answers and perform calculations with a calculator. These autonomous processes generally require an LLM that is powerful enough to properly follow complex instructions.</p>
+<p>The LLM that we used thus far is relatively small and not sufficient to run these examples. Instead, we will be using OpenAI’s GPT-3.5 model as it follows these complex instructions more closely:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">os</code>
+<code class="kn">from</code> <code class="nn">langchain_openai</code> <code class="kn">import</code> <code class="n">ChatOpenAI</code>
+
+<code class="c1"># Load OpenAI's LLMs with LangChain</code>
+<code class="n">os</code><code class="o">.</code><code class="n">environ</code><code class="p">[</code><code class="s2">"OPENAI_API_KEY"</code><code class="p">]</code> <code class="o">=</code> <code class="s2">"MY_KEY"</code>
+<code class="n">openai_llm</code> <code class="o">=</code> <code class="n">ChatOpenAI</code><code class="p">(</code><code class="n">model_name</code><code class="o">=</code><code class="s2">"gpt-3.5-turbo"</code><code class="p">,</code> <code class="n">temperature</code><code class="o">=</code><code class="mi">0</code><code class="p">)</code></pre></div>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Although the LLM we used throughout the chapter is insufficient for this example, it does not mean that only OpenAI’s LLMs are. Larger useful LLMs exist but they require significantly more compute and VRAM. For instance, local LLMs often come in different sizes and within a family of models, increasing a model’s size leads to better performance. To keep the necessary compute at a minimum, we choose a smaller LLM throughout the examples in this chapter.</p>
+<p>However, as the field of generative models evolves, so do these smaller LLMs. We would be anything but surprised if eventually smaller LLMs, like the one used in this chapter, would be capable enough to run this example.</p>
+</div>
+<p>After doing so, we will define the template for our agent. As we have shown before, it describes the ReAct steps it needs to follow:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create the ReAct template</code><code>
+</code><code class="n">react_template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">Answer the following questions as best you can. You have access to the following tools:</code><code class="s2">
+</code><code class="s2">
+</code><strong><code class="si">{tools}</code></strong><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Use the following format:</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Question: the input question you must answer</code><code class="s2">
+</code><code class="s2">Thought: you should always think about what to do</code><code class="s2">
+</code><code class="s2">Action: the action to take, should be one of [</code><strong><code class="si">{tool_names}</code></strong><code class="s2">]</code><code class="s2">
+</code><code class="s2">Action Input: the input to the action</code><code class="s2">
+</code><code class="s2">Observation: the result of the action</code><code class="s2">
+</code><code class="s2">... (this Thought/Action/Action Input/Observation can repeat N times)</code><code class="s2">
+</code><code class="s2">Thought: I now know the final answer</code><code class="s2">
+</code><code class="s2">Final Answer: the final answer to the original input question</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Begin!</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Question: </code><strong><code class="si">{input}</code></strong><code class="s2">
+</code><code class="s2">Thought:</code><strong><code class="si">{agent_scratchpad}</code></strong><code class="s2">"""</code><code>
+</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">react_template</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">tools</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">tool_names</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">input</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">agent_scratchpad</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code></pre></div>
+<p>This template illustrates the process of starting with a question and generating intermediate thoughts, actions, and observations.</p>
+<p>To have the LLM interact with the outside world, we will describe the tools it can use:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">agents</code><code> </code><code class="kn">import</code><code> </code><code class="n">load_tools</code><code class="p">,</code><code> </code><code class="n">Tool</code><code>
+</code><strong><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">tools</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">DuckDuckGoSearchResults</code><code>
+</code><code>
+</code><code class="c1"># You can create the tool to pass to an agent</code><code>
+</code><code class="n">search</code><code> </code><code class="o">=</code><code> </code><code class="n">DuckDuckGoSearchResults</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">search_tool</code><code> </code><code class="o">=</code><code> </code><code class="n">Tool</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">name</code><code class="o">=</code><code class="s2">"</code><code class="s2">duckduck</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">description</code><code class="o">=</code><code class="s2">"</code><code class="s2">A web search engine. Use this to as a search engine for general queries.</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">func</code><code class="o">=</code><code class="n">search</code><code class="o">.</code><code class="n">run</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Prepare tools</code><code>
+</code><code class="n">tools</code><code> </code><code class="o">=</code><code> </code><code class="n">load_tools</code><code class="p">(</code><code class="p">[</code><code class="s2">"</code><code class="s2">llm-math</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">llm</code><code class="o">=</code><code class="n">openai_llm</code><code class="p">)</code><code>
+</code><code class="n">tools</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">search_tool</code><code class="p">)</code></pre></div>
+<p>The tools include the <a href="https://oreil.ly/xVXsk" rel="noopener" target="_blank">DuckDuckGo</a> search engine and a math tool that allows it to access a basic calculator.</p>
+<p>Finally, we create the ReAct agent and pass it to the <code>AgentExecutor</code>, which handles executing the steps:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">agents</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AgentExecutor</code><code class="p">,</code><code> </code><code class="n">create_react_agent</code><code>
+</code><code>
+</code><code class="c1"># Construct the ReAct agent</code><code>
+</code><code class="n">agent</code><code> </code><code class="o">=</code><code> </code><code class="n">create_react_agent</code><code class="p">(</code><code class="n">openai_llm</code><code class="p">,</code><code> </code><code class="n">tools</code><code class="p">,</code><code> </code><code class="n">prompt</code><code class="p">)</code><code>
+</code><code class="n">agent_executor</code><code> </code><code class="o">=</code><code> </code><code class="n">AgentExecutor</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">agent</code><code class="o">=</code><code class="n">agent</code><code class="p">,</code><code> </code><code class="n">tools</code><code class="o">=</code><code class="n">tools</code><code class="p">,</code><code> </code><code class="n">verbose</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code class="n">handle_parsing_errors</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code></pre></div>
+<p>To test whether the agent works, we use the previous example, namely finding the price of a MacBook Pro:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># What is the price of a MacBook Pro?</code>
+<code class="n">agent_executor</code><code class="o">.</code><code class="n">invoke</code><code class="p">(</code>
+    <code class="p">{</code>
+        <code class="s2">"input"</code><code class="p">:</code> <code class="s2">"What is the current price of a MacBook Pro in USD? How much would it cost in EUR if the exchange rate is 0.85 EUR for 1 USD."</code>
+    <code class="p">}</code>
+<code class="p">)</code></pre></div>
+<p>While executing, the model generates multiple intermediate steps similar to the steps illustrated in <a data-type="xref" href="#an_example_of_the_react_process_in_lang">Figure 7-17</a>.</p>
+<figure><div class="figure" id="an_example_of_the_react_process_in_lang"><img alt="Figure 7-17. An example of the ReAct process in LangChain." decoding="async" loading="lazy" src="img/holl_0717.webp"/>
+<h6><span class="label">Figure 7-17. </span>An example of the ReAct process in LangChain.</h6>
+</div></figure>
+<p>These intermediate steps illustrate how the model processes the ReAct template and what tools it accesses. This allows us to debug issues and explore whether the agent uses the tools correctly.</p>
+<p>When finished, the model gives us an output like this:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input': 'What is the current price of a MacBook Pro in USD? How much would it cost in EUR if the exchange rate is 0.85 EUR for 1 USD?',
+ 'output': 'The current price of a MacBook Pro in USD is $2,249.00. It would cost approximately 1911.65 EUR with an exchange rate of 0.85 EUR for 1 USD.'}</pre></div>
+<p>Considering the limited tools the agent has, this is quite impressive! Using just a search engine and a calculator the agent could give us an answer.</p>
+<p>Whether that answer is actually correct should be taken into account. By creating this relatively autonomous behavior, we are not involved in the intermediate steps. As such, there is no human in the loop to judge the quality of the output or reasoning process.</p>
+<p>This double-edged sword requires a careful system design to improve its reliability. For instance, we could have the agent return the website’s URL where it found the MacBook Pro’s price or ask whether the output is correct at each step.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00012">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored several ways to extend the capabilities of LLMs by adding modular components. We began by creating a simple but reusable chain that connected the LLM with a prompt template. We then expanded on this concept by adding memory to the chain, which allowed the LLM to remember conversations. We explored three different methods to add memory and discussed their strengths and weaknesses.</p>
+<p>We then delved into the world of agents that leverage LLMs to determine their actions and make decisions. We explored the ReAct framework, which uses an intuitive prompting framework that allows agents to reason about their thoughts, take actions, and observe the results. This led us to build an agent that is able to freely use the tools at its disposal, such as searching the web and using a calculator, demonstrating the potential power of agents.</p>
+<p>With this foundation in place, we are now poised to explore ways in which LLMs can be used to improve existing search systems and even become the core of new, more powerful search systems, as discussed in the next chapter.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn45"><sup><a href="ch07.html#ch01fn45-marker">1</a></sup> Shunyu Yao et al. “ReAct: Synergizing reasoning and acting in language models.” <em>arXiv preprint arXiv:2210.03629</em> (2022).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch07"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

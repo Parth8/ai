@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 6: Prompt Engineering · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">6</span>Part II · Chapter 6</div>
+    <h1>Prompt Engineering</h1>
+    <div class="meta-row"><span class="pill">⏱ 34 min read</span><span class="pill">6,371 words</span><span class="pill">21 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="prompt_engineering">
+<h1 class="chapter-title">Prompt Engineering</h1>
+<p>In the first chapters of this book, we took our first steps into the world of large language models (LLMs). We delved into various applications, such as supervised and unsupervised classification, employing models that focus on representing text, like BERT and its derivatives.</p>
+<p>As we progressed, we used models trained primarily for text generation, models that are often referred to as <em>generative pre-trained transformers</em> (GPT). These models have the remarkable ability to generate text in response to <em>prompts</em> from the user. Through <em>prompt engineering</em>, we can design these prompts in a way that enhances the quality of the generated text.</p>
+<p>In this chapter, we will explore these generative models in more detail and dive into the realm of prompt engineering, reasoning with generative models, verification, and even evaluating their output.</p>
+<section data-type="sect1"><div class="sect1" id="using_text_generation_models">
+<h2 id="using-text-generation-models">Using Text Generation Models</h2>
+<p>Before we start with the fundamentals of prompt engineering, it is essential to explore the basics of utilizing a text generation model. How do we select the model to use? Do we use a proprietary or open source model? How can we control the generated output? These questions will serve as our stepping stones into using text generation models.</p>
+<section data-type="sect2"><div class="sect2" id="choosing_a_text_generation_model">
+<h3 id="choosing-a-text-generation-model">Choosing a Text Generation Model</h3>
+<p>Choosing a text generation model starts with choosing between proprietary models or open source models. Although proprietary models are generally more performant, we focus in this book more on open source models as they offer more flexibility and are free to use.</p>
+<p><a data-type="xref" href="#foundation_modelsdot">Figure 6-1</a> shows a small selection of impactful foundation models, LLMs that have been pretrained on vast amounts of text data and are often fine-tuned for specific applications.</p>
+<figure><div class="figure" id="foundation_modelsdot"><img alt="Figure 6-1. Foundation models are often released in several different sizes." decoding="async" loading="lazy" src="img/holl_0601.webp"/>
+<h6><span class="label">Figure 6-1. </span>Foundation models are often released in several different sizes.</h6>
+</div></figure>
+<p>From those foundation models, hundreds if not thousands of models have been fine-tuned, one more suitable for certain tasks than another. Choosing the model to use can be a daunting task!</p>
+<p>We advise starting with a small foundation model. So let’s continue using <a href="https://oreil.ly/G3CQr" rel="noopener" target="_blank">Phi-3-mini</a>, which has 3.8 billion parameters. This makes it suitable for running with devices up to 8 GB of VRAM. Overall, scaling up to larger models tends to be a nicer experience than scaling down. Smaller models provide a great introduction and lay a solid foundation for progressing to larger models.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="loading_a_text_generation_model">
+<h3 id="loading-a-text-generation-model">Loading a Text Generation Model</h3>
+<p>The most straightforward method of loading a model, as we have done in previous chapters, is by leveraging the <code>transformers</code> library:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">torch</code><code>
+</code><strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoModelForCausalLM</code><code class="p">,</code><code> </code><code class="n">AutoTokenizer</code><code class="p">,</code><code> </code><code class="n">pipeline</code><code>
+</code><code>
+</code><code class="c1"># Load model and tokenizer</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">microsoft/Phi-3-mini-4k-instruct</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">device_map</code><code class="o">=</code><code class="s2">"</code><code class="s2">cuda</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">torch_dtype</code><code class="o">=</code><code class="s2">"</code><code class="s2">auto</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">trust_remote_code</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">microsoft/Phi-3-mini-4k-instruct</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Create a pipeline</code><code>
+</code><code class="n">pipe</code><code> </code><code class="o">=</code><code> </code><code class="n">pipeline</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">text-generation</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">return_full_text</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">500</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">do_sample</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">,</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Compared to previous chapters, we will take a closer look at developing and using the prompt template.</p>
+<p>To illustrate, let’s revisit the example from <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a> where we asked the LLM to make a joke about chickens:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Prompt</code>
+<code class="n">messages</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Create a funny joke about chickens."</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate the output</code>
+<code class="n">output</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">messages</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Why don't chickens like to go to the gym? Because they can't crack the egg-sistence of it!</pre></div>
+<p>Under the hood, <code>transformers.pipeline</code> first converts our messages into a specific prompt template. We can explore this process by accessing the underlying tokenizer:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Apply prompt template</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">pipe</code><code class="o">.</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">apply_chat_template</code><code class="p">(</code><code class="n">messages</code><code class="p">,</code><code> </code><code class="n">tokenize</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">)</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">prompt</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&lt;s&gt;&lt;|user|&gt;
+Create a funny joke about chickens.&lt;|end|&gt;
+&lt;|assistant|&gt;</pre></div>
+<p>You may recognize the special tokens <code>&lt;|user|&gt;</code> and <code>&lt;|assistant|&gt;</code> from <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>. This prompt template, further illustrated in <a data-type="xref" href="#the_template_phi_three_expects_when_int">Figure 6-2</a>, was used during the training of the model. Not only does it provide information about who said what, but it is also used to indicate when the model should stop generating text (see the <code>&lt;|end|&gt;</code> token). This prompt is passed directly to the LLM and processed all at once.</p>
+<p>In the next chapter, we will customize parts of this template ourselves. Throughout this chapter, we can use <code>transformers.pipeline</code> to handle chat template processing for us. Next, let us explore how we can control the output of the model.</p>
+<figure><div class="figure" id="the_template_phi_three_expects_when_int"><img alt="Figure 6-2. The template Phi-3 expects when interacting with the model." decoding="async" loading="lazy" src="img/holl_0602.webp"/>
+<h6><span class="label">Figure 6-2. </span>The template Phi-3 expects when interacting with the model.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="controlling_model_output">
+<h3 id="controlling-model-output">Controlling Model Output</h3>
+<p>Other than prompt engineering, we can control the kind of output we want by adjusting the model parameters. In our previous example, you might have noticed that we used several parameters in the <code>pipe</code> function, including <code>temperature</code> and <code>top_p</code>.</p>
+<p>These parameters control the randomness of the output. A part of what makes LLMs exciting technology is that it can generate different responses for the exact same prompt. Each time an LLM needs to generate a token, it assigns a likelihood number to each possible token.</p>
+<p>As illustrated in <a data-type="xref" href="#the_model_chooses_the_next_token_to_gen">Figure 6-3</a>, in the sentence “I am driving a…” the likelihood of that sentence being followed by tokens like “car” or “truck” is generally higher than a token like “elephant.” However, there is still a possibility of “elephant” being generated but it is much lower.</p>
+<figure><div class="figure" id="the_model_chooses_the_next_token_to_gen"><img alt="Figure 6-3. The model chooses the next token to generate based on their likelihood scores." decoding="async" loading="lazy" src="img/holl_0603.webp"/>
+<h6><span class="label">Figure 6-3. </span>The model chooses the next token to generate based on their likelihood scores.</h6>
+</div></figure>
+<p>When we loaded our model, we purposefully set <code>do_sample=False</code> to make sure the output is somewhat consistent. This means that no sampling will be done and only the most probable next token is selected. However, to use the <code>temperature</code> and <code>top_p</code> parameters, we will set <code>do_sample=True</code> in order to make use of them.</p>
+<section data-type="sect3"><div class="sect3" id="temperature">
+<h4 id="temperature">Temperature</h4>
+<p>The <code>temperature</code> controls the randomness or creativity of the text generated. It defines how likely it is to choose tokens that are less probable. The underlying idea is that a <code>temperature</code> of 0 generates the same response every time because it always chooses the most likely word. As illustrated in <a data-type="xref" href="#a_higher_temperature_increases_the_like">Figure 6-4</a>, a higher value allows less probable words to be generated.</p>
+<figure><div class="figure" id="a_higher_temperature_increases_the_like"><img alt="Figure 6-4. A higher temperature increases the likelihood that less probable tokens are generated and vice versa." decoding="async" loading="lazy" src="img/holl_0604.webp"/>
+<h6><span class="label">Figure 6-4. </span>A higher <code>temperature</code> increases the likelihood that less probable tokens are generated and vice versa.</h6>
+</div></figure>
+<p>As a result, a higher <code>temperature</code> (e.g., 0.8) generally results in a more diverse output while a lower <code>temperature</code> (e.g., 0.2) creates a more deterministic output.</p>
+<p>You can use <code>temperature</code> in your pipeline as follows:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Using a high temperature</code><code>
+</code><code class="n">output</code><code> </code><code class="o">=</code><code> </code><code class="n">pipe</code><code class="p">(</code><code class="n">messages</code><code class="p">,</code><code> </code><code class="n">do_sample</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code class="n">temperature</code><code class="o">=</code><code class="mi">1</code><code class="p">)</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">generated_text</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Why don't chickens like to go on a rollercoaster? Because they're afraid they might suddenly become chicken-soup!</pre></div>
+<p>Note that every time you rerun this piece of code, the output will change! <code>temperature</code> introduces stochastic behavior since the model now randomly selects tokens.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="top_p">
+<h4 id="top-p">top_p</h4>
+<p><code>top_p</code>, also known as nucleus sampling, is a sampling technique that controls which subset of tokens (the nucleus) the LLM can consider. It will consider tokens until it reaches their cumulative probability. If we set <code>top_p</code> to 0.1, it will consider tokens until it reaches that value. If we set <code>top_p</code> to 1, it will consider all tokens.</p>
+<p>As shown in <a data-type="xref" href="#a_higher_top_p_increases_the_number_of">Figure 6-5</a>, by lowering the value, it will consider fewer tokens and generally give less “creative” output, while increasing the value allows the LLM to choose from more tokens.</p>
+<figure><div class="figure" id="a_higher_top_p_increases_the_number_of"><img alt="Figure 6-5. A higher top_p increases the number of tokens that can be selected to generate and vice versa." decoding="async" loading="lazy" src="img/holl_0605.webp"/>
+<h6><span class="label">Figure 6-5. </span>A higher <code>top_p</code> increases the number of tokens that can be selected to generate and vice versa.</h6>
+</div></figure>
+<p>Similarly, the <code>top_k</code> parameter controls exactly how many tokens the LLM can consider. If you change its value to 100, the LLM will only consider the top 100 most probable tokens.</p>
+<p>You can use <code>top_p</code> in your pipeline as follows:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Using a high top_p</code><code>
+</code><code class="n">output</code><code> </code><code class="o">=</code><code> </code><code class="n">pipe</code><code class="p">(</code><code class="n">messages</code><code class="p">,</code><code> </code><code class="n">do_sample</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code class="n">top_p</code><code class="o">=</code><code class="mi">1</code><code class="p">)</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">generated_text</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Why don't chickens make good comedians? Because their 'jokes' always 'feather' the truth!</pre></div>
+<p>As shown in <a data-type="xref" href="#use_case_examples_when_selecting_values">Table 6-1</a>, these parameters allow the user to have a sliding scale between being creative (high <code>temperature</code> and <code>top_p</code>) and being predictable (lower <code>temperature</code> and <code>top_p</code>).</p>
+<div class="table-wrap"><table class="border" id="use_case_examples_when_selecting_values">
+<caption><span class="label">Table 6-1. </span>Use case examples when selecting values for <code>temperature</code> and <code>top_p</code>.</caption>
+<thead>
+<tr>
+<th>Example use case</th>
+<th><code>Temperature</code></th>
+<th><code>top_p</code></th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brainstorming session</td>
+<td>High</td>
+<td>High</td>
+<td>High randomness with large pool of potential tokens. The results will be highly diverse, often leading to very creative and unexpected results.</td>
+</tr>
+<tr>
+<td>Email generation</td>
+<td>Low</td>
+<td>Low</td>
+<td>Deterministic output with high probable predicted tokens. This results in predictable, focused, and conservative outputs.</td>
+</tr>
+<tr>
+<td>Creative writing</td>
+<td>High</td>
+<td>Low</td>
+<td>High randomness with a small pool of potential tokens. This combination produces creative outputs but still remains coherent.</td>
+</tr>
+<tr>
+<td>Translation</td>
+<td>Low</td>
+<td>High</td>
+<td>Deterministic output with high probable predicted tokens. Produces coherent output with a wider range of vocabulary, leading to outputs with linguistic variety.</td>
+</tr>
+</tbody>
+</table></div>
+</div></section>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="intro_to_prompt_engineering">
+<h2 id="intro-to-prompt-engineering">Intro to Prompt Engineering</h2>
+<p>An essential part of working with text-generative LLMs is prompt engineering. By carefully designing our prompts we can guide the LLM to generate desired responses. Whether the prompts are questions, statements, or instructions, the main goal of prompt engineering is to elicit a useful response from the model.</p>
+<p>Prompt engineering is more than designing effective prompts. It can be used as a tool to evaluate the output of a model as well as to design safeguards and safety mitigation methods. This is an iterative process of prompt optimization and requires experimentation. There is not and unlikely will ever be a perfect prompt design.</p>
+<p>In this section, we will go through common methods for prompt engineering, and small tips and tricks to understand what the effect is of certain prompts. These skills allow us to understand the capabilities of LLMs and lie at the foundation of interfacing with these kinds of models.</p>
+<p>We begin by answering the question: what should be in a prompt?</p>
+<section data-type="sect2"><div class="sect2" id="the_basic_ingredients_of_a_prompt">
+<h3 id="the-basic-ingredients-of-a-prompt">The Basic Ingredients of a Prompt</h3>
+<p>An LLM is a prediction machine. Based on a certain input, the prompt, it tries to predict the words that might follow it. At its core (illustrated in <a data-type="xref" href="#a_basic_example_of_a_promptdot_no_instr">Figure 6-6</a>), the prompt does not need to be more than a few words to elicit a response from the LLM.</p>
+<figure><div class="figure" id="a_basic_example_of_a_promptdot_no_instr"><img alt="Figure 6-6. A basic example of a prompt. No instruction is given so the LLM will simply try to complete the sentence." decoding="async" loading="lazy" src="img/holl_0606.webp"/>
+<h6><span class="label">Figure 6-6. </span>A basic example of a prompt. No instruction is given so the LLM will simply try to complete the sentence.</h6>
+</div></figure>
+<p>However, although the illustration works as a basic example, it fails to complete a specific task. Instead, we generally approach prompt engineering by asking a specific question or task the LLM should complete. To elicit the desired response, we need a more structured prompt.</p>
+<p>For example, and as shown in <a data-type="xref" href="#two_components_of_a_basic_instruction_p">Figure 6-7</a>, we could ask the LLM to classify a sentence into either having positive or negative sentiment. This extends the most basic prompt to one consisting of two components—the instruction itself and the data that relates to the instruction.</p>
+<figure><div class="figure" id="two_components_of_a_basic_instruction_p"><img alt="Figure 6-7. Two components of a basic instruction prompt: the instruction itself and the data it refers to." decoding="async" loading="lazy" src="img/holl_0607.webp"/>
+<h6><span class="label">Figure 6-7. </span>Two components of a basic instruction prompt: the instruction itself and the data it refers to.</h6>
+</div></figure>
+<p>More complex use cases might require more components in a prompt. For instance, to make sure the model only outputs “negative” or “positive” we can introduce output indicators that help guide the model. In <a data-type="xref" href="#extending_the_prompt_with_an_output_ind">Figure 6-8</a>, we prefix the sentence with “Text:” and add “Sentiment:” to prevent the model from generating a complete sentence. Instead, this structure indicates that we expect either “negative” or “positive.” Although the model might not have been trained on these components directly, it was fed enough instructions to be able to generalize to this structure.</p>
+<figure><div class="figure" id="extending_the_prompt_with_an_output_ind"><img alt="Figure 6-8. Extending the prompt with an output indicator that allows for a specific output." decoding="async" loading="lazy" src="img/holl_0608.webp"/>
+<h6><span class="label">Figure 6-8. </span>Extending the prompt with an output indicator that allows for a specific output.</h6>
+</div></figure>
+<p>We can continue adding or updating the elements of a prompt until we elicit the response we are looking for. We could add additional examples, describe the use case in more detail, provide additional context, etc. These components are merely examples and not a limited set of possibilities. The creativity that comes with designing these components is key.</p>
+<p>Although a prompt is a single piece of text, it is tremendously helpful to think of prompts as pieces of a larger puzzle. Have I described the context of my question? Does the prompt have an example of the output?</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="instruction_based_prompting">
+<h3 id="instruction-based-prompting">Instruction-Based Prompting</h3>
+<p>Although prompting comes in many flavors, from discussing philosophy with the LLM to role-playing with your favorite superhero, prompting is often used to have the LLM answer a specific question or resolve a certain task. This is referred to as <em>instruction-based prompting</em>.</p>
+<p><a data-type="xref" href="#use_cases_for_instruction_based_prompt">Figure 6-9</a> illustrates a number of use cases in which instruction-based prompting plays an important role. We already did one of these in the previous example, namely supervised classification.</p>
+<figure><div class="figure" id="use_cases_for_instruction_based_prompt"><img alt="Figure 6-9. Use cases for instruction-based prompting." decoding="async" loading="lazy" src="img/holl_0609.webp"/>
+<h6><span class="label">Figure 6-9. </span>Use cases for instruction-based prompting.</h6>
+</div></figure>
+<p>Each of these tasks requires different prompting formats and more specifically, asking different questions of the LLM. Asking the LLM to summarize a piece of text will not suddenly result in classification. To illustrate, examples of prompts for some of these use cases can be found in <a data-type="xref" href="#prompt_examples_of_common_use_casesdot">Figure 6-10</a>.</p>
+<figure><div class="figure" id="prompt_examples_of_common_use_casesdot"><img alt="Figure 6-10. Prompt examples of common use cases. Notice how within a use case, the structure and location of the instruction can be changed." decoding="async" loading="lazy" src="img/holl_0610.webp"/>
+<h6><span class="label">Figure 6-10. </span>Prompt examples of common use cases. Notice how within a use case, the structure and location of the instruction can be changed.</h6>
+</div></figure>
+<p>Although these tasks require different instructions, there is actually a lot of overlap in the prompting techniques used to improve the quality of the output. A non-exhaustive list of these techniques includes:</p>
+<dl>
+<dt>Specificity</dt>
+<dd>Accurately describe what you want to achieve. Instead of asking the LLM to “Write a description for a product” ask it to “Write a description for a product in less than two sentences and use a formal tone.”</dd>
+<dt>Hallucination</dt>
+<dd>LLMs may generate incorrect information confidently, which is referred to as hallucination. To reduce its impact, we can ask the LLM to only generate an answer if it knows the answer. If it does not know the answer, it can respond with “I don’t know.”</dd>
+<dt>Order</dt>
+<dd>Either begin or end your prompt with the instruction. Especially with long prompts, information in the middle is often forgotten.<sup><a data-type="noteref" href="ch06.html#ch01fn34" id="ch01fn34-marker">1</a></sup> LLMs tend to focus on information either at the beginning of a prompt (primacy effect) or the end of a prompt (recency effect).</dd>
+</dl>
+<p>Here, specificity is arguably the most important aspect. By restricting and specifying what the model should generate, there is a smaller chance of having it generate something not related to your use case. For instance, if we were to skip the instruction “in two to three sentences” it might generate complete paragraphs. Like human conversations, without any specific instructions or additional context, it is difficult to derive what the task at hand actually is.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="advanced_prompt_engineering">
+<h2 id="advanced-prompt-engineering">Advanced Prompt Engineering</h2>
+<p>On the surface, creating a good prompt might seem straightforward. Ask a specific question, be accurate, add some examples, and you are done! However, prompting can grow complex quite quickly and as a result is an often-underestimated component of leveraging LLMs.</p>
+<p>Here, we will go through several advanced techniques for building up your prompts, starting with the iterative workflow of building up complex prompts all the way to using LLMs sequentially to get improved results. Eventually, we will even build up to advanced reasoning techniques.</p>
+<section data-type="sect2"><div class="sect2" id="the_potential_complexity_of_a_prompt">
+<h3 id="the-potential-complexity-of-a-prompt">The Potential Complexity of a Prompt</h3>
+<p>As we explored in the intro to prompt engineering, a prompt generally consists of multiple components. In our very first example, our prompt consisted of instruction, data, and output indicators. As we mentioned before, no prompt is limited to just these three components and you can build it up to be as complex as you want.</p>
+<p>These advanced components can quickly make a prompt quite complex. Some common components are:</p>
+<dl>
+<dt>Persona</dt>
+<dd>Describe what role the LLM should take on. For example, use “You are an expert in astrophysics” if you want to ask a question about astrophysics.</dd>
+<dt>Instruction</dt>
+<dd>The task itself. Make sure this is as specific as possible. We do not want to leave much room for interpretation.</dd>
+<dt>Context</dt>
+<dd>Additional information describing the context of the problem or task. It answers questions like “What is the reason for the instruction?”</dd>
+<dt>Format</dt>
+<dd>The format the LLM should use to output the generated text. Without it, the LLM will come up with a format itself, which is troublesome in automated systems.</dd>
+<dt>Audience</dt>
+<dd>The target of the generated text. This also describes the level of the generated output. For education purposes, it is often helpful to use ELI5 (“Explain it like I’m 5”).</dd>
+<dt>Tone</dt>
+<dd>The tone of voice the LLM should use in the generated text. If you are writing a formal email to your boss, you might not want to use an informal tone of voice.</dd>
+<dt>Data</dt>
+<dd>The main data related to the task itself.</dd>
+</dl>
+<p>To illustrate, let us extend the classification prompt we had earlier and use all of the preceding components. This is demonstrated in <a data-type="xref" href="#an_example_of_a_complex_prompt_with_ma">Figure 6-11</a>.</p>
+<p>This complex prompt demonstrates the modular nature of prompting. We can add and remove components freely and judge their effect on the output. As illustrated in <a data-type="xref" href="#iterating_over_modular_components_is_a">Figure 6-12</a>, we can slowly build up our prompt and explore the effect of each change.</p>
+<p>The changes are not limited to simply introducing or removing components. Their order, as we saw before with the recency and primacy effects, can affect the quality of the LLM’s output. In other words, experimentation is vital when finding the best prompt for your use case. With prompting, we essentially have ourselves in an iterative cycle of experimentation.</p>
+<figure><div class="figure" id="an_example_of_a_complex_prompt_with_ma"><img alt="Figure 6-11. An example of a complex prompt with many components." decoding="async" loading="lazy" src="img/holl_0611.webp"/>
+<h6><span class="label">Figure 6-11. </span>An example of a complex prompt with many components.</h6>
+</div></figure>
+<figure><div class="figure" id="iterating_over_modular_components_is_a"><img alt="Figure 6-12. Iterating over modular components is a vital part of prompt engineering." decoding="async" loading="lazy" src="img/holl_0612.webp"/>
+<h6><span class="label">Figure 6-12. </span>Iterating over modular components is a vital part of prompt engineering.</h6>
+</div></figure>
+<p>Try it out yourself! Use the complex prompt to add and/or remove parts to observe its impact on the generated output. You will quickly notice when pieces of the puzzle are worth keeping. You can use your own data by adding it to the <code>data</code> variable:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Prompt components</code><code>
+</code><code class="n">persona</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">You are an expert in Large Language models. You excel at breaking down complex papers into digestible summaries.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">instruction</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Summarize the key findings of the paper provided.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">context</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Your summary should extract the most crucial points that can help researchers quickly understand the most vital information of the paper.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">data_format</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Create a bullet-point summary that outlines the method. Follow this up with a concise paragraph that encapsulates the main results.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">audience</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">The summary is designed for busy researchers that quickly need to grasp the newest trends in Large Language Models.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">tone</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">The tone should be professional and clear.</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code class="n">text</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">MY TEXT TO SUMMARIZE</code><code class="s2">"</code><code>
+</code><code class="n">data</code><code> </code><code class="o">=</code><code> </code><code class="sa">f</code><code class="s2">"</code><code class="s2">Text to summarize: </code><strong><code class="si">{</code></strong><code class="n">text</code><strong><code class="si">}</code></strong><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># The full prompt - remove and add pieces to view its impact on the generated output</code><code>
+</code><code class="n">query</code><code> </code><code class="o">=</code><code> </code><code class="n">persona</code><code> </code><code class="o">+</code><code> </code><code class="n">instruction</code><code> </code><code class="o">+</code><code> </code><code class="n">context</code><code> </code><code class="o">+</code><code> </code><code class="n">data_format</code><code> </code><code class="o">+</code><code> </code><code class="n">audience</code><code> </code><code class="o">+</code><code> </code><code class="n">tone</code><code> </code><code class="o">+</code><code> </code><code class="n">data</code></pre></div>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>There is all manner of components that we could add and creative components like using emotional stimuli (e.g., “This is very important for my career.”<sup><a data-type="noteref" href="ch06.html#ch01fn35" id="ch01fn35-marker">2</a></sup>). Part of the fun in prompt engineering is that you can be as creative as possible to figure out which combination of prompt components contribute to your use case. There are few constraints to developing a format that works for you.</p>
+<p>In a way, it is an attempt to reverse engineer what the model has learned and how it responds to certain prompts. However, note that some prompts work better for certain models compared to others as their training data might be different or they are trained for different purposes.</p>
+</div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="in_context_learning_providing_examples">
+<h3 id="in-context-learning-providing-examples">In-Context Learning: Providing Examples</h3>
+<p>In the previous sections, we tried to accurately describe what the LLM should do. Although accurate and specific descriptions help the LLM to understand the use case, we can go one step further. Instead of describing the task, why do we not just show the task?</p>
+<p>We can provide the LLM with examples of exactly the thing that we want to achieve. This is often referred to as <em>in-context learning</em>, where we provide the model with correct examples.<sup><a data-type="noteref" href="ch06.html#ch01fn36" id="ch01fn36-marker">3</a></sup></p>
+<p>As illustrated in <a data-type="xref" href="#an_example_of_a_complex_prompt_with_man">Figure 6-13</a>, this comes in a number of forms depending on how many examples you show the LLM. Zero-shot prompting does not leverage examples, one-shot prompts use a single example, and few-shot prompts use two or more examples.</p>
+<figure><div class="figure" id="an_example_of_a_complex_prompt_with_man"><img alt="Figure 6-13. An example of a complex prompt with many components." decoding="async" loading="lazy" src="img/holl_0613.webp"/>
+<h6><span class="label">Figure 6-13. </span>An example of a complex prompt with many components.</h6>
+</div></figure>
+<p>Adopting the original phrase, we believe that “an example is worth a thousand words.” These examples provide a direct example of what and how the LLM should achieve.</p>
+<p>We can illustrate this method with a simple example taken from the original paper describing this method.<sup><a data-type="noteref" href="ch06.html#ch01fn37" id="ch01fn37-marker">4</a></sup> The goal of the prompt is to generate a sentence with a made-up word. To improve the quality of the resulting sentence, we can show the generative model an example of what a proper sentence with a made-up word <span>would be</span>.</p>
+<p>To do so, we will need to differentiate between our question <code>(user)</code> and the answers that were provided by the model (<code>assistant</code>). We additionally showcase how this interaction is processed using the template:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Use a single example of using the made-up word in a sentence</code><code>
+</code><code class="n">one_shot_prompt</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code>
+</code><code>    </code><code class="p">{</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">user</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">A </code><code class="s2">'</code><code class="s2">Gigamuru</code><code class="s2">'</code><code class="s2"> is a type of Japanese musical instrument. An example of a sentence that uses the word Gigamuru is:</code><code class="s2">"</code><code>
+</code><code>    </code><code class="p">}</code><code class="p">,</code><code>
+</code><code>    </code><code class="p">{</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">assistant</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">I have a Gigamuru that my uncle gave me as a gift. I love to play it at home.</code><code class="s2">"</code><code>
+</code><code>    </code><code class="p">}</code><code class="p">,</code><code>
+</code><code>    </code><code class="p">{</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">user</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">To </code><code class="s2">'</code><code class="s2">screeg</code><code class="s2">'</code><code class="s2"> something is to swing a sword at it. An example of a sentence that uses the word screeg is:</code><code class="s2">"</code><code>
+</code><code>    </code><code class="p">}</code><code>
+</code><code class="p">]</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">apply_chat_template</code><code class="p">(</code><code class="n">one_shot_prompt</code><code class="p">,</code><code> </code><code class="n">tokenize</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">)</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&lt;s&gt;&lt;|user|&gt;
+A 'Gigamuru' is a type of Japanese musical instrument. An example of a sentence that uses the word Gigamuru is:&lt;|end|&gt;
+&lt;|assistant|&gt;
+I have a Gigamuru that my uncle gave me as a gift. I love to play it at home.&lt;|end|&gt;
+&lt;|user|&gt;
+To 'screeg' something is to swing a sword at it. An example of a sentence that uses the word screeg is:&lt;|end|&gt;
+&lt;|assistant|&gt;</pre></div>
+<p>The prompt illustrates the need to differentiate between the user and the assistant. If we did not, it would seem as if we were talking to ourselves. Using these interactions, we can generate output as follows:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">one_shot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+During the intense duel, the knight skillfully screeged his opponent's shield, forcing him to defend himself.</pre></div>
+<p>It correctly generated the answer!</p>
+<p>As with all prompt components, one- or few-shot prompting is not the be all and end all of prompt engineering. We can use it as one piece of the puzzle to further enhance the descriptions that we gave it. The model can still “choose,” through random sampling, to ignore the instructions.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="chain_prompting_breaking_up_the_problem">
+<h3 id="chain-prompting-breaking-up-the-problem">Chain Prompting: Breaking up the Problem</h3>
+<p>In previous examples, we explored splitting up prompts into modular components to improve the performance of LLMs. Although this works well for many use cases, this might not be feasible for highly complex prompts or use cases.</p>
+<p>Instead of breaking the problem within a prompt, we can do so between prompts. Essentially, we take the output of one prompt and use it as input for the next, thereby creating a continuous chain of interactions that solves our problem.</p>
+<p>To illustrate, let us say we want to use an LLM to create a product name, slogan, and sales pitch for us based on a number of product features. Although we can ask the LLM to do this in one go, we can instead break up the problem into pieces.</p>
+<p>As a result, and as illustrated in <a data-type="xref" href="#using_a_description_of_a_productapostro">Figure 6-14</a>, we get a sequential pipeline that first creates the product name, uses that with the product features as input to create the slogan, and finally, uses the features, product name, and slogan to create the sales pitch.</p>
+<figure><div class="figure" id="using_a_description_of_a_productapostro"><img alt="Figure 6-14. Using a description of a product’s features, chain prompts to create a suitable name, slogan, and sales pitch." decoding="async" loading="lazy" src="img/holl_0614.webp"/>
+<h6><span class="label">Figure 6-14. </span>Using a description of a product’s features, chain prompts to create a suitable name, slogan, and sales pitch.</h6>
+</div></figure>
+<p>This technique of chaining prompts allows the LLM to spend more time on each individual question instead of tackling the whole problem. Let us illustrate this with a small example. We first create a name and slogan for a chatbot:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create name and slogan for a product</code>
+<code class="n">product_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Create a name and slogan for a chatbot that leverages LLMs."</code><code class="p">}</code>
+<code class="p">]</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">product_prompt</code><code class="p">)</code>
+<code class="n">product_description</code> <code class="o">=</code> <code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">]</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">product_description</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Name: 'MindMeld Messenger'
+
+Slogan: 'Unleashing Intelligent Conversations, One Response at a Time'</pre></div>
+<p>Then, we can use the generated output as input for the LLM to generate a sales pitch:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Based on a name and slogan for a product, generate a sales pitch</code><code>
+</code><code class="n">sales_prompt</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code>
+</code><code>    </code><code class="p">{</code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">user</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="sa">f</code><code class="s2">"</code><code class="s2">Generate a very short sales pitch for the following product: </code><code class="s2">'</code><strong><code class="si">{</code></strong><code class="n">product_description</code><strong><code class="si">}</code></strong><code class="s2">'</code><code class="s2">"</code><code class="p">}</code><code>
+</code><code class="p">]</code><code>
+</code><code class="n">outputs</code><code> </code><code class="o">=</code><code> </code><code class="n">pipe</code><code class="p">(</code><code class="n">sales_prompt</code><code class="p">)</code><code>
+</code><code class="n">sales_pitch</code><code> </code><code class="o">=</code><code> </code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">generated_text</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">sales_pitch</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Introducing MindMeld Messenger - your ultimate communication partner! Unleash intelligent conversations with our innovative AI-powered messaging platform. With MindMeld Messenger, every response is thoughtful, personalized, and timely. Say goodbye to generic replies and hello to meaningful interactions. Elevate your communication game with MindMeld Messenger - where every message is a step toward smarter conversations. Try it now and experience the future of messaging!</pre></div>
+<p>Although we need two calls to the model, a major benefit is that we can give each call different parameters. For instance, the number of tokens created was relatively small for the name and slogan whereas the pitch can be much longer.</p>
+<p>This can be used for a variety of use cases, including:</p>
+<dl>
+<dt>Response validation</dt>
+<dd>Ask the LLM to double-check previously generated outputs.</dd>
+<dt>Parallel prompts</dt>
+<dd>Create multiple prompts in parallel and do a final pass to merge them. For example, ask multiple LLMs to generate multiple recipes in parallel and use the combined result to create a shopping list.</dd>
+<dt>Writing stories</dt>
+<dd>Leverage the LLM to write books or stories by breaking down the problem into components. For example, by first writing a summary, developing characters, and building the story beats before diving into creating the dialogue.</dd>
+</dl>
+<p>In the next chapter, we will automate this process and go beyond chaining LLMs. We will chain other pieces of technology together, like memory, tool use, and more! Before that, this idea of prompt chaining will be explored further in the following sections, which describe more complex prompt chaining methods like self-consistency, chain-of-thought, and tree-of-thought.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="reasoning_with_generative_models">
+<h2 id="reasoning-with-generative-models">Reasoning with Generative Models</h2>
+<p>In the previous sections, we focused mostly on the modular component of prompts, building them up through iteration. These advanced prompt engineering techniques, like prompt chaining, proved to be the first step toward enabling complex reasoning with generative models.</p>
+<p>Reasoning is a core component of human intelligence and is often compared to the emergent behavior of LLMs that often resembles reasoning. We highlight “resemble” as these models, at the time of writing, are generally considered to demonstrate this behavior through memorization of training data and pattern matching.</p>
+<p>The output that they showcase, however, can demonstrate complex behavior and although it might not be “true” reasoning, they are still referred to as reasoning capabilities. In other words, we work together with the LLM through prompt engineering so we can mimic reasoning processes in order to improve the output of the LLM.</p>
+<p>To allow for this reasoning behavior, it is a good moment to step back and explore what reasoning entails in human behavior. To simplify, our methods of reasoning can be divided into system 1 and 2 thinking processes.</p>
+<p>System 1 thinking represents an automatic, intuitive, and near-instantaneous process. It shares similarities with generative models that automatically generate tokens without any self-reflective behavior. In contrast, system 2 thinking is a conscious, slow, and logical process, akin to brainstorming and self-reflection.<sup><a data-type="noteref" href="ch06.html#ch01fn38" id="ch01fn38-marker">5</a></sup></p>
+<p>If we could give a generative model the ability to mimic a form of self-reflection, we would essentially be emulating the system 2 way of thinking, which tends to produce more thoughtful responses than system 1 thinking. In this section, we will explore several techniques that attempt to mimic these kinds of thought processes of human reasoners with the aim of improving the output of the model.</p>
+<section data-type="sect2"><div class="sect2" id="chain_of_thought_think_before_answering">
+<h3 id="chain-of-thought-think-before-answering">Chain-of-Thought: Think Before Answering</h3>
+<p>The first and major step toward complex reasoning in generative models was through a method called chain-of-thought. Chain-of-thought aims to have the generative model “think” first rather than answering the question directly without any <span>reasoning</span>.<sup><a data-type="noteref" href="ch06.html#ch01fn39" id="ch01fn39-marker">6</a></sup></p>
+<p>As illustrated in <a data-type="xref" href="#chain_of_thought_prompting_uses_reasoni">Figure 6-15</a>, it provides examples in a prompt that demonstrate the reasoning the model should do before generating its response. These reasoning processes are referred to as “thoughts.” This helps tremendously for tasks that involve a higher degree of complexity, like mathematical questions. Adding this reasoning step allows the model to distribute more compute over the reasoning process. Instead of calculating the entire solution based on a few tokens, each additional token in this reasoning process allows the LLM to stabilize its output.</p>
+<figure><div class="figure" id="chain_of_thought_prompting_uses_reasoni"><img alt="Figure 6-15. Chain-of-thought prompting uses reasoning examples to persuade the generative model to use reasoning in its answer." decoding="async" loading="lazy" src="img/holl_0615.webp"/>
+<h6><span class="label">Figure 6-15. </span>Chain-of-thought prompting uses reasoning examples to persuade the generative model to use reasoning in its answer.</h6>
+</div></figure>
+<p>We use the example the authors used in their paper to demonstrate this phenomenon:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Answering with chain-of-thought</code>
+<code class="n">cot_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Roger has 5 tennis balls. He buys 2 more cans of tennis balls. Each can has 3 tennis balls. How many tennis balls does he have now?"</code><code class="p">},</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"assistant"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Roger started with 5 balls. 2 cans of 3 tennis balls each is 6 tennis balls. 5 + 6 = 11. The answer is 11."</code><code class="p">},</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?"</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">cot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+The cafeteria started with 23 apples. They used 20 apples, so they had 23 - 20 = 3 apples left. Then they bought 6 more apples, so they now have 3 + 6 = 9 apples. The answer is 9.</pre></div>
+<p>Note how the model doesn’t generate only the answer but provides an explanation before doing so. By doing so, it can leverage the knowledge it has generated thus far to compute the final answer.</p>
+<p>Although chain-of-thought is a great method for enhancing the output of a generative model, it does require one or more examples of reasoning in the prompt, which the user might not have access to. Instead of providing examples, we can simply ask the generative model to provide the reasoning (zero-shot chain-of-thought). There are many different forms that work but a common and effective method is to use the phrase “Let’s think step-by-step,” which is illustrated in <a data-type="xref" href="#chain_of_thought_prompting_without_usin">Figure 6-16</a>.<sup><a data-type="noteref" href="ch06.html#ch01fn40" id="ch01fn40-marker">7</a></sup></p>
+<figure><div class="figure" id="chain_of_thought_prompting_without_usin"><img alt="Figure 6-16. Chain-of-thought prompting without using examples. Instead, it uses the phrase “Let’s think step-by-step” to prime reasoning in its answer." decoding="async" loading="lazy" src="img/holl_0616.webp"/>
+<h6><span class="label">Figure 6-16. </span>Chain-of-thought prompting without using examples. Instead, it uses the phrase “Let’s think step-by-step” to prime reasoning in its answer.</h6>
+</div></figure>
+<p>Using the example we used before, we can simply append that phrase to the prompt to enable chain-of-thought-like reasoning:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Zero-shot chain-of-thought</code>
+<code class="n">zeroshot_cot_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have? Let's think step-by-step."</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">zeroshot_cot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Step 1: Start with the initial number of apples, which is 23.
+Step 2: Subtract the number of apples used to make lunch, which is 20. So, 23 - 20 = 3 apples remaining.
+Step 3: Add the number of apples bought, which is 6. So, 3 + 6 = 9 apples.
+
+The cafeteria now has 9 apples.</pre></div>
+<p>Without needing to provide examples, we again got the same reasoning behavior. This is why it is so important to “show your work” when doing calculations. By addressing the reasoning process the LLM can use the previously generated information as a guide through generating the final answer.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Although the prompt “Let’s think step by step” can improve the output, you are not constrained by this exact formulation. Alternatives exist like “Take a deep breath and think step-by-step” and “Let’s work through this problem step-by-step.”<sup><a data-type="noteref" href="ch06.html#ch01fn41" id="ch01fn41-marker">8</a></sup></p>
+</div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="self_consistency_sampling_outputs">
+<h3 id="self-consistency-sampling-outputs">Self-Consistency: Sampling Outputs</h3>
+<p>Using the same prompt multiple times can lead to different results if we allow for a degree of creativity through parameters like <code>temperature</code> and <code>top_p</code>. As a result, the quality of the output might improve or degrade depending on the random selection of tokens. In other words, luck!</p>
+<p>To counteract this degree of randomness and improve the performance of generative models, self-consistency was introduced. This method asks the generative model the same prompt multiple times and takes the majority result as the final answer.<sup><a data-type="noteref" href="ch06.html#ch01fn42" id="ch01fn42-marker">9</a></sup> During this process, each answer can be affected by different <code>temperature</code> and <code>top_p</code> values to increase the diversity of sampling.</p>
+<p>As illustrated in <a data-type="xref" href="#by_sampling_from_multiple_reasoning_pat">Figure 6-17</a>, this method can further be improved by adding chain-of-thought prompting to improve its reasoning while only using the answer for the voting procedure.</p>
+<figure><div class="figure" id="by_sampling_from_multiple_reasoning_pat"><img alt="Figure 6-17. By sampling from multiple reasoning paths, we can use majority voting to extract the most likely answer." decoding="async" loading="lazy" src="img/holl_0617.webp"/>
+<h6><span class="label">Figure 6-17. </span>By sampling from multiple reasoning paths, we can use majority voting to extract the most likely answer.</h6>
+</div></figure>
+<p>However, this does require a single question to be asked multiple times. As a result, although the method can improve performance, it becomes <em>n</em> times slower where <em>n</em> is the number of output samples.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="tree_of_thought_exploring_intermediate">
+<h3 id="tree-of-thought-exploring-intermediate-steps">Tree-of-Thought: Exploring Intermediate Steps</h3>
+<p>The ideas of chain-of-thought and self-consistency are meant to enable more complex reasoning. By sampling from multiple “thoughts” and making them more thoughtful, we aim to improve the output of generative models.</p>
+<p>These techniques only scratch the surface of what is currently being done to mimic complex reasoning. An improvement to these approaches can be found in tree-of-thought, which allows for an in-depth exploration of several ideas.</p>
+<p>The method works as follows. When faced with a problem that requires multiple reasoning steps, it often helps to break it down into pieces. At each step, and as illustrated in <a data-type="xref" href="#by_leveraging_a_tree_based_structurecom">Figure 6-18</a>, the generative model is prompted to explore different solutions to the problem at hand. It then votes for the best solution and continues to the next step.<sup><a data-type="noteref" href="ch06.html#ch01fn43" id="ch01fn43-marker">10</a></sup></p>
+<figure><div class="figure" id="by_leveraging_a_tree_based_structurecom"><img alt="Figure 6-18. By leveraging a tree-based structure, generative models can generate intermediate thoughts to be rated. The most promising thoughts are kept and the lowest are pruned." decoding="async" loading="lazy" src="img/holl_0618.webp"/>
+<h6><span class="label">Figure 6-18. </span>By leveraging a tree-based structure, generative models can generate intermediate thoughts to be rated. The most promising thoughts are kept and the lowest are pruned.</h6>
+</div></figure>
+<p>This method is tremendously helpful when needing to consider multiple paths, like when writing a story or coming up with creative ideas. A disadvantage of this method is that it requires many calls to the generative models, which slows the application significantly. Fortunately, there has been a successful attempt to convert the tree-of-thought framework into a simple prompting technique.<sup><a data-type="noteref" href="ch06.html#ch01fn44" id="ch01fn44-marker">11</a></sup></p>
+<p>Instead of calling the generative model multiple times, we ask the model to mimic that behavior by emulating a conversation between multiple experts. These experts will question each other until they reach a consensus. An example of a tree-of-thought prompt is:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Zero-shot tree-of-thought</code>
+<code class="n">zeroshot_tot_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Imagine three different experts are answering this question. All experts will write down 1 step of their thinking, then share it with the group. Then all experts will go on to the next step, etc. If any expert realizes they're wrong at any point then they leave. The question is 'The cafeteria had 23 apples. If they used 20 to make lunch and bought 6 more, how many apples do they have?' Make sure to discuss the results."</code><code class="p">}</code>
+<code class="p">]</code></pre></div>
+<p>We can use this prompt to explore how an LLM might respond to complex questions:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">zeroshot_tot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Expert 1: Step 1 - Start with the initial number of apples: 23 apples.
+
+Expert 2: Step 1 - Subtract the apples used for lunch: 23 - 20 = 3 apples remaining.
+
+Expert 3: Step 1 - Add the newly bought apples: 3 + 6 = 9 apples.
+
+
+Expert 1: Step 2 - Confirm the final count: The cafeteria has 9 apples.
+
+Expert 2: Step 2 - Review the calculations: 23 - 20 = 3, then 3 + 6 = 9. The calculations are correct.
+
+Expert 3: Step 2 - Agree with the result: The cafeteria indeed has 9 apples.
+
+
+All experts agree on the final count: The cafeteria has 9 apples.</pre></div>
+<p>We again get the correct answer but instead through a “discussion between experts.” It is interesting to see such a conservation between “experts” that demonstrates the creativity that comes with prompt engineering.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="output_verification">
+<h2 id="output-verification">Output Verification</h2>
+<p>Systems and applications built with generative models might eventually end up in production. When that happens, it is important that we verify and control the output of the model to prevent breaking the application and to create a robust generative AI application.</p>
+<p>Reasons for validating the output might include:</p>
+<dl>
+<dt>Structured output</dt>
+<dd>By default, most generative models create free-form text without adhering to specific structures other than those defined by natural language. Some use cases require their output to be structured in certain formats, like JSON.</dd>
+<dt>Valid output</dt>
+<dd>Even if we allow the model to generate structured output, it still has the capability to freely generate its content. For instance, when a model is asked to output either one of two choices, it should not come up with a third.</dd>
+<dt>Ethics</dt>
+<dd>Some open source generative models have no guardrails and will generate outputs that do not consider safety or ethical considerations. For instance, use cases might require the output to be free of profanity, personally identifiable information (PII), bias, cultural stereotypes, etc.</dd>
+<dt>Accuracy</dt>
+<dd>Many use cases require the output to adhere to certain standards or performance. The aim is to double-check whether the generated information is factually accurate, coherent, or free from hallucination.</dd>
+</dl>
+<p>Controlling the output of a generative model, as we explored with parameters like <code>top_p</code> and <code>temperature</code>, is not an easy feat. These models require help to generate consistent output conforming to certain guidelines.</p>
+<p>Generally, there are three ways of controlling the output of a generative model:</p>
+<dl>
+<dt>Examples</dt>
+<dd>Provide a number of examples of the expected output.</dd>
+<dt>Grammar</dt>
+<dd>Control the token selection process.</dd>
+<dt>Fine-tuning</dt>
+<dd>Tune a model on data that contains the expected output.</dd>
+</dl>
+<p>In this section, we will go through the first two methods. The third, fine-tuning a model, is left for <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a> where we will go in depth into fine-tuning methods.</p>
+<section data-type="sect2"><div class="sect2" id="providing_examples">
+<h3 id="providing-examples">Providing Examples</h3>
+<p>A simple and straightforward method to fix the output is to provide the generative model with examples of what the output should look like. As we explored before, few-shot learning is a helpful technique that guides the output of the generative model. This method can be generalized to guide the structure of the output as well.</p>
+<p>For example, let us consider an example where we want the generative model to create a character profile for an RPG game. We start by using no examples:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Zero-shot learning: Providing no examples</code>
+<code class="n">zeroshot_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Create a character profile for an RPG game in JSON format."</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">zeroshot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+ ```json
+{
+  "characterProfile": {
+    "name": "Eldrin Stormbringer",
+    "class": "Warlock",
+    "race": "Half-Elf",
+    "age": 27,
+   "gender": "Male",
+    "alignment": "Chaotic Good",
+    "background": "Rogue",
+    …
+    },
+    "attributes": {
+      "strength": 10,
+      "dexterity": 17,
+      "constitution": 12,
+      "intelligence": 12,
+      "wisdom": 10,
+      "charisma</pre></div>
+<p>The preceding truncated output is not valid JSON since the model stopped generating tokens after starting the “charisma” attribute. Moreover, we might not want certain attributes. Instead, we can provide the model with a number of examples that indicate the expected format:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre class="pagebreak-after" data-code-language="python" data-type="programlisting">
+<code class="c1"># One-shot learning: Providing an example of the output structure</code>
+<code class="n">one_shot_template</code> <code class="o">=</code> <code class="s2">"""Create a short character profile for an RPG game. Make sure to only use this format:</code>
+
+<code class="s2">{</code>
+<code class="s2">  "description": "A SHORT DESCRIPTION",</code>
+<code class="s2">  "name": "THE CHARACTER'S NAME",</code>
+<code class="s2">  "armor": "ONE PIECE OF ARMOR",</code>
+<code class="s2">  "weapon": "ONE OR MORE WEAPONS"</code>
+<code class="s2">}</code>
+<code class="s2">"""</code>
+<code class="n">one_shot_prompt</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="n">one_shot_template</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate the output</code>
+<code class="n">outputs</code> <code class="o">=</code> <code class="n">pipe</code><code class="p">(</code><code class="n">one_shot_prompt</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">outputs</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{
+  "description": "A cunning rogue with a mysterious past, skilled in stealth and deception.",
+  "name": "Lysandra Shadowstep",
+  "armor": "Leather Cloak of the Night",
+  "weapon": "Dagger of Whispers, Throwing Knives"
+}</pre></div>
+<p>The model perfectly followed the example we gave it, which allows for more consistent behavior. This also demonstrates the importance of leveraging few-shot learning to improve the structure of the output and not only its content.</p>
+<p>An important note here is that it is still up to the model whether it will adhere to your suggested format or not. Some models are better than others at following instructions.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="grammar_constrained_sampling">
+<h3 id="grammar-constrained-sampling">Grammar: Constrained Sampling</h3>
+<p>Few-shot learning has a big disadvantage: we cannot explicitly prevent certain output from being generated. Although we guide the model and give it instructions, it might still not follow it entirely.</p>
+<p>Instead, packages have been rapidly developed to constrain and validate the output of generative models, like <a href="https://oreil.ly/8TiD0" rel="noopener" target="_blank">Guidance</a>, <a href="https://oreil.ly/6kTQ3" rel="noopener" target="_blank">Guardrails</a>, and <a href="https://oreil.ly/oMM-L" rel="noopener" target="_blank">LMQL</a>. In part, they leverage generative models to validate their own output, as illustrated in <a data-type="xref" href="#use_an_llm_to_check_whether_the_output">Figure 6-19</a>. The generative models retrieve the output as new prompts and attempt to validate it based on a number of predefined guardrails.</p>
+<figure><div class="figure" id="use_an_llm_to_check_whether_the_output"><img alt="Figure 6-19. Use an LLM to check whether the output correctly follows our rules." decoding="async" loading="lazy" src="img/holl_0619.webp"/>
+<h6><span class="label">Figure 6-19. </span>Use an LLM to check whether the output correctly follows our rules.</h6>
+</div></figure>
+<p>Similarly, as illustrated in <a data-type="xref" href="#use_an_llm_to_generate_only_the_pieces">Figure 6-20</a>, this validation process can also be used to control the formatting of the output by generating parts of its format ourselves as we already know how it should be structured.</p>
+<figure><div class="figure" id="use_an_llm_to_generate_only_the_pieces"><img alt="Figure 6-20. Use an LLM to generate only the pieces of information we do not know beforehand." decoding="async" loading="lazy" src="img/holl_0620.webp"/>
+<h6><span class="label">Figure 6-20. </span>Use an LLM to generate only the pieces of information we do not know beforehand.</h6>
+</div></figure>
+<p>This process can be taken one step further and instead of validating the output we can already perform validation during the token sampling process. When sampling tokens, we can define a number of grammars or rules that the LLM should adhere to when choosing its next token. For instance, if we ask the model to either return “positive,” “negative,” or “neutral” when performing sentiment classification, it might still return something else. As illustrated in <a data-type="xref" href="#constrain_the_token_selection_to_only_t">Figure 6-21</a>, by constraining the sampling process, we can have the LLM only output what we are interested in. Note that this is still affected by parameters such as <code>top_p</code> and <code>temperature</code>.</p>
+<figure><div class="figure" id="constrain_the_token_selection_to_only_t"><img alt="Figure 6-21. Constrain the token selection to only three possible tokens: “positive,” “neutral,” and “negative.”" decoding="async" loading="lazy" src="img/holl_0621.webp"/>
+<h6><span class="label">Figure 6-21. </span>Constrain the token selection to only three possible tokens: “positive,” “neutral,” and “negative.”</h6>
+</div></figure>
+<p>Let us illustrate this phenomenon with <a href="https://oreil.ly/WXMkK" rel="noopener" target="_blank"><code>llama-cpp-python</code></a>, a library similar to <code>transformers</code> that we can use to load in our language model. It is generally used to efficiently load and use compressed models (through quantization; see <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>) but we can also use it to apply a JSON grammar.</p>
+<p>We load the same model we used throughout this chapter but use a different format instead, namely GGUF. <code>llama-cpp-python</code> expects this format, which is generally used for compressed (quantized) models.</p>
+<p>Since we are loading a new model, it is advised to restart the notebook. That will clear any previous models and empty the VRAM. You can also run the following to empty the VRAM:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">gc</code><code>
+</code><code class="kn">import</code><code> </code><code class="nn">torch</code><code>
+</code><strong><code class="k">del</code></strong><code> </code><code class="n">model</code><code class="p">,</code><code> </code><code class="n">tokenizer</code><code class="p">,</code><code> </code><code class="n">pipe</code><code>
+</code><code>
+</code><code class="c1"># Flush memory</code><code>
+</code><code class="n">gc</code><code class="o">.</code><code class="n">collect</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">torch</code><code class="o">.</code><code class="n">cuda</code><code class="o">.</code><code class="n">empty_cache</code><code class="p">(</code><code class="p">)</code></pre></div>
+<p>Now that we have cleared the memory, we can load Phi-3. We set <code>n_gpu_layers</code> to <code>-1</code> to indicate that we want all layers of the model to be run from the GPU. The <code>n_ctx</code> refers to the context size of the model. The <code>repo_id</code> and <code>filename</code> refer to <a href="https://oreil.ly/WPiPu" rel="noopener" target="_blank">the Hugging Face repository</a> where the model resides:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">llama_cpp.llama</code> <code class="kn">import</code> <code class="n">Llama</code>
+
+<code class="c1"># Load Phi-3</code>
+<code class="n">llm</code> <code class="o">=</code> <code class="n">Llama</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code>
+    <code class="n">repo_id</code><code class="o">=</code><code class="s2">"microsoft/Phi-3-mini-4k-instruct-gguf"</code><code class="p">,</code>
+    <code class="n">filename</code><code class="o">=</code><code class="s2">"*fp16.gguf"</code><code class="p">,</code>
+    <code class="n">n_gpu_layers</code><code class="o">=-</code><code class="mi">1</code><code class="p">,</code>
+    <code class="n">n_ctx</code><code class="o">=</code><code class="mi">2048</code><code class="p">,</code>
+    <code class="n">verbose</code><code class="o">=</code><code class="kc">False</code>
+<code class="p">)</code></pre></div>
+<p>To generate the output using the internal JSON grammar, we only need to specify the <code>response_format</code> as a JSON object. Under the hood, it will apply a JSON grammar to make sure the output adheres to that format.</p>
+<p>To illustrate, let’s ask the model to create an RPG character in JSON format to be used in a Dungeons &amp; Dragons session:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate output</code>
+<code class="n">output</code> <code class="o">=</code> <code class="n">llm</code><code class="o">.</code><code class="n">create_chat_completion</code><code class="p">(</code>
+    <code class="n">messages</code><code class="o">=</code><code class="p">[</code>
+        <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Create a warrior for an RPG in JSON format."</code><code class="p">},</code>
+    <code class="p">],</code>
+    <code class="n">response_format</code><code class="o">=</code><code class="p">{</code><code class="s2">"type"</code><code class="p">:</code> <code class="s2">"json_object"</code><code class="p">},</code>
+    <code class="n">temperature</code><code class="o">=</code><code class="mi">0</code><code class="p">,</code>
+<code class="p">)[</code><code class="s1">'choices'</code><code class="p">][</code><code class="mi">0</code><code class="p">][</code><code class="s1">'message'</code><code class="p">][</code><code class="s2">"content"</code><code class="p">]</code></pre></div>
+<p>To check whether the output actually is JSON, we can attempt to process it as such:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">json</code>
+
+<code class="c1"># Format as json</code>
+<code class="n">json_output</code> <code class="o">=</code> <code class="n">json</code><code class="o">.</code><code class="n">dumps</code><code class="p">(</code><code class="n">json</code><code class="o">.</code><code class="n">loads</code><code class="p">(</code><code class="n">output</code><code class="p">),</code> <code class="n">indent</code><code class="o">=</code><code class="mi">4</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">json_output</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{
+    "name": "Eldrin Stormbringer",
+    "class": "Warrior",
+    "level": 10,
+    "attributes": {
+        "strength": 18,
+        "dexterity": 12,
+        "constitution": 16,
+        "intelligence": 9,
+        "wisdom": 14,
+        "charisma": 10
+    },
+    "skills": {
+        "melee_combat": {
+            "weapon_mastery": 20,
+            "armor_class": 18,
+            "hit_points": 35
+        },
+        "defense": {
+            "shield_skill": 17,
+            "block_chance": 90
+        },
+        "endurance": {
+            "health_regeneration": 2,
+            "stamina": 30
+        }
+    },
+    "equipment": [
+        {
+            "name": "Ironclad Armor",
+            "type": "Armor",
+            "defense_bonus": 15
+        },
+        {
+            "name": "Steel Greatsword",
+            "type": "Weapon",
+            "damage": 8,
+            "critical_chance": 20
+        }
+    ],
+    "background": "Eldrin grew up in a small village on the outskirts of a war-torn land. Witnessing the brutality and suffering caused by conflict, he dedicated his life to becoming a formidable warrior who could protect those unable to defend themselves."
+}</pre></div>
+<p>The output is properly formatted as JSON. This allows us to more confidently use generative models in applications where we expect the output to adhere to certain formats.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00011">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored the basics of using generative models through prompt engineering and output verification. We focused on the creativity and potential complexity that comes with prompt engineering. These components of a prompt are key in generating and optimizing output appropriate for different use cases.</p>
+<p>We further explored advanced prompt engineering techniques such as in-context learning and chain-of-thought. These methods involve guiding generative models to reason through complex problems by providing examples or phrases that encourage step-by-step thinking thereby mimicking human reasoning processes.</p>
+<p>Overall, this chapter demonstrated that prompt engineering is a crucial aspect of working with LLMs, as it allows us to effectively communicate our needs and preferences to the model. By mastering prompt engineering techniques, we can unlock some of the potential of LLMs and generate high-quality responses that meet our requirements.</p>
+<p>The next chapter will build upon these concepts by exploring more advanced techniques for leveraging generative models. We will go beyond prompt engineering and explore how LLMs can use external memory and tools.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn34"><sup><a href="ch06.html#ch01fn34-marker">1</a></sup> Nelson F. Liu et al. “Lost in the middle: How language models use long contexts.” <em>arXiv preprint arXiv:2307.03172</em> (2023).</p><p data-type="footnote" id="ch01fn35"><sup><a href="ch06.html#ch01fn35-marker">2</a></sup> Cheng Li et al. “EmotionPrompt: Leveraging psychology for large language models enhancement via emotional stimulus.” <em>arXiv preprint arXiv:2307.11760</em> (2023).</p><p data-type="footnote" id="ch01fn36"><sup><a href="ch06.html#ch01fn36-marker">3</a></sup> Tom Brown et al. “Language models are few-shot learners.” <em>Advances in Neural Information Processing Systems</em> 33 (2020): 1877–1901.</p><p data-type="footnote" id="ch01fn37"><sup><a href="ch06.html#ch01fn37-marker">4</a></sup> Ibid.</p><p data-type="footnote" id="ch01fn38"><sup><a href="ch06.html#ch01fn38-marker">5</a></sup> Daniel Kahneman. <em>Thinking, Fast and Slow</em>. Macmillan (2011).</p><p data-type="footnote" id="ch01fn39"><sup><a href="ch06.html#ch01fn39-marker">6</a></sup> Jason Wei et al. “Chain-of-thought prompting elicits reasoning in large language models.” <em>Advances in Neural Information Processing Systems</em> 35 (2022): 24824–24837.</p><p data-type="footnote" id="ch01fn40"><sup><a href="ch06.html#ch01fn40-marker">7</a></sup> Takeshi Kojima et al. “Large language models are zero-shot reasoners.” <em>Advances in Neural Information Processing Systems</em> 35 (2022): 22199–22213.</p><p data-type="footnote" id="ch01fn41"><sup><a href="ch06.html#ch01fn41-marker">8</a></sup> Chengrun Yang et al. “Large language models as optimizers.” <em>arXiv preprint arXiv:2309.03409</em> (2023).</p><p data-type="footnote" id="ch01fn42"><sup><a href="ch06.html#ch01fn42-marker">9</a></sup> Xuezhi Wang et al. “Self-consistency improves chain of thought reasoning in language models.” <em>arXiv preprint arXiv:2203.11171</em> (2022).</p><p data-type="footnote" id="ch01fn43"><sup><a href="ch06.html#ch01fn43-marker">10</a></sup> Shunyu Yao et al. “Tree of thoughts: Deliberate problem solving with large language models.” <em>arXiv preprint arXiv:2305.10601</em> (2023).</p><p data-type="footnote" id="ch01fn44"><sup><a href="ch06.html#ch01fn44-marker">11</a></sup> “Using tree-of-thought prompting to boost ChatGPT’s reasoning.” Available at <em><a href="https://oreil.ly/a_Nos" rel="noopener" target="_blank"><em class="hyperlink">https://oreil.ly/a_Nos</em></a></em>.</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch06"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

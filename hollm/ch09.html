@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 9: Multimodal Large Language Models · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">9</span>Part II · Chapter 9</div>
+    <h1>Multimodal Large Language Models</h1>
+    <div class="meta-row"><span class="pill">⏱ 27 min read</span><span class="pill">4,956 words</span><span class="pill">24 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="multimodal_large_language_models">
+<h1 class="chapter-title">Multimodal Large Language Models</h1>
+<p>When you think about large language models (LLMs), multimodality might not be the first thing that comes to mind. After all, they are <em>language</em> models! But we can quickly see that models can be much more useful if they’re able to handle types of data other than text. It’s very useful, for example, if a language model is able to glance at a picture and answer questions about it. A model that is able to handle text and images (each of which is called a <em>modality</em>) is said to be <em>multimodal,</em> as we can see in <a data-type="xref" href="#models_that_are_able_to_deal_with_diffe">Figure 9-1</a>.</p>
+<figure><div class="figure" id="models_that_are_able_to_deal_with_diffe"><img alt="Figure 9-1. Models that are able to deal with different types (or modalities) of data, such as images, audio, video, or sensors, are said to be multimodal. It’s possible for a model to accept a modali" decoding="async" loading="lazy" src="img/holl_0901.webp"/>
+<h6><span class="label">Figure 9-1. </span>Models that are able to deal with different types (or modalities) of data, such as images, audio, video, or sensors, are said to be multimodal. It’s possible for a model to accept a modality as input yet not be able to generate in that modality.</h6>
+</div></figure>
+<p>We have seen all manner of emerging behaviors rising from LLMs, from generalization capabilities and reasoning to arithmetic and linguistics. As models grow larger and smarter, so do their skill sets.<sup><a data-type="noteref" href="ch09.html#ch01fn48" id="ch01fn48-marker">1</a></sup></p>
+<p>The ability to receive and reason with multimodal input might further increase and help emerge capabilities that were previously locked. In practice, language does not solely live in a vacuum. As an example, your body language, facial expressions, intonation, etc. are all methods of communication that enhance the spoken word.</p>
+<p>The same thing applies to LLMs; if we can enable them to reason about multimodal information, their capabilities might increase and we become able to deploy them to solve new kinds of problems.</p>
+<p>In this chapter, we will explore a number of different LLMs that have multimodal capabilities and what that means for practical use cases. We will start by exploring how images are converted to numerical representations using an adaptation of the original Transformer technique. Then, we will show how LLMs can be extended to include vision tasks using this Transformer.</p>
+<section data-type="sect1"><div class="sect1" id="transformers_for_vision">
+<h2 id="transformers-for-vision">Transformers for Vision</h2>
+<p>Throughout the chapters of this book, we have seen the success of using Transformer-based models for a variety of language modeling tasks, from classification and clustering to search and generative modeling. So it might not be surprising that researchers have been looking at a way to generalize some of the Transformer’s success to the field of computer vision.</p>
+<p>The method they came up with is called the Vision Transformer (ViT), which has been shown to do tremendously well on image recognition tasks compared to the previously default convolutional neural networks (CNNs).<sup><a data-type="noteref" href="ch09.html#ch01fn49" id="ch01fn49-marker">2</a></sup> Like the original Transformer, ViT is used to transform unstructured data, an image, into representations that can be used for a variety of tasks, like classification, as illustrated in <a data-type="xref" href="#both_the_original_transformer_as_well_a">Figure 9-2</a>.</p>
+<p>ViT relies on an important component of the Transformer architecture, namely the encoder. As we saw in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, the encoder is responsible for converting textual input into numerical representations before being passed to the decoder. However, before the encoder can perform its duties, the textual input needs to be tokenized first, as is illustrated in <a data-type="xref" href="#text_is_passed_to_one_or_multiple_encod">Figure 9-3</a>.</p>
+<figure><div class="figure" id="both_the_original_transformer_as_well_a"><img alt="Figure 9-2. Both the original Transformer as well as the Vision Transformer take unstructured data, convert it to numerical representations, and finally use that for tasks like classification." decoding="async" loading="lazy" src="img/holl_0902.webp"/>
+<h6><span class="label">Figure 9-2. </span>Both the original Transformer as well as the Vision Transformer take unstructured data, convert it to numerical representations, and finally use that for tasks like classification.</h6>
+</div></figure>
+<figure><div class="figure" id="text_is_passed_to_one_or_multiple_encod"><img alt="Figure 9-3. Text is passed to one or multiple encoders by first tokenizing it using a tokenizer." decoding="async" loading="lazy" src="img/holl_0903.webp"/>
+<h6><span class="label">Figure 9-3. </span>Text is passed to one or multiple encoders by first tokenizing it using a tokenizer.</h6>
+</div></figure>
+<p>Since an image does not consist of words this tokenization process cannot be used for visual data. Instead, the authors of ViT came up with a method for tokenizing images into “words,” which allowed them to use the original encoder structure.</p>
+<p>Imagine that you have an image of a cat. This image is represented by a number of pixels, let’s say 512 × 512 pixels. Each individual pixel does not convey much information but when you combine patches of pixels, you slowly start to see more information.</p>
+<p>ViT uses a principle much like that. Instead of splitting up text into tokens, it converts the original image into patches of images. In other words, it cuts the image into a number of pieces horizontally and vertically as illustrated in <a data-type="xref" href="#the_quotation_marktokenizationquotation">Figure 9-4</a>.</p>
+<figure><div class="figure" id="the_quotation_marktokenizationquotation"><img alt="Figure 9-4. The “tokenization” process for image input. It converts an image into patches of subimages." decoding="async" loading="lazy" src="img/holl_0904.webp"/>
+<h6><span class="label">Figure 9-4. </span>The “tokenization” process for image input. It converts an image into patches of subimages.</h6>
+</div></figure>
+<p>Just like we are converting text into tokens of text, we are converting an image into patches of images. The flattened input of image patches can be thought of as the tokens in a piece of text. However, unlike tokens, we cannot just assign each patch with an ID since these patches will rarely be found in other images, unlike the vocabulary of a text.</p>
+<p>Instead, the patches are linearly embedded to create numerical representations, namely embeddings. These can then be used as the input of a Transformer model. That way, the patches of images are treated the same way as tokens. The full process is illustrated in <a data-type="xref" href="#the_main_algorithm_behind_vitdot_after">Figure 9-5</a>.</p>
+<p>For illustrative purposes, the images in the examples were patched into 3 × 3 patches but the original implementation used 16 × 16 patches. After all, the paper is called “An Image is Worth 16x16 Words.”</p>
+<p>What is so interesting about this approach is that the moment the embeddings are passed to the encoder, they are treated as if they were textual tokens. From that point forward, there is no difference in how a text or image trains.</p>
+<p>Due to these similarities, the ViT is often used to make all kinds of language models multimodal. One of the most straightforward ways to use it is during the training of embedding models.</p>
+<figure><div class="figure" id="the_main_algorithm_behind_vitdot_after"><img alt="Figure 9-5. The main algorithm behind ViT. After patching the images and linearly projecting them, the patch embeddings are passed to the encoder and treated as if they were textual tokens." decoding="async" loading="lazy" src="img/holl_0905.webp"/>
+<h6><span class="label">Figure 9-5. </span>The main algorithm behind ViT. After patching the images and linearly projecting them, the patch embeddings are passed to the encoder and treated as if they were textual tokens.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="multimodal_embedding_models">
+<h2 id="multimodal-embedding-models">Multimodal Embedding Models</h2>
+<p>In previous chapters, we used embedding models to capture the semantic content of textual representations, such as papers and documents. We saw that we could use these embeddings or numerical representations to find similar documents, apply classification tasks, and even perform topic modeling.</p>
+<p>As we have seen many times before, embeddings often are an important driver behind LLM applications. They are an efficient method for capturing large-scale information and searching for the needle in the haystack of information.</p>
+<p>That said, we have looked at text-only embedding models thus far, which focus on generating embeddings for textual representations. Although embedding models exist for solely embedding imagery, we will look at embedding models that can capture both textual as well as visual representations. We illustrate this in <a data-type="xref" href="#multimodal_embedding_models_can_creat">Figure 9-6</a>.</p>
+<figure><div class="figure" id="multimodal_embedding_models_can_creat"><img alt="Figure 9-6. Multimodal embedding models can create embeddings for multiple modalities in the same vector space." decoding="async" loading="lazy" src="img/holl_0906.webp"/>
+<h6><span class="label">Figure 9-6. </span>Multimodal embedding models can create embeddings for multiple modalities in the same vector space.</h6>
+</div></figure>
+<p>An advantage is that this allows for comparing multimodal representations since the resulting embeddings lie in the same vector space (<a data-type="xref" href="#multimodal_embedding_models_can_create">Figure 9-7</a>). For instance, using such a multimodal embedding model, we can find images based on input text. What images would we find if we search for images similar to “pictures of a puppy”? Vice versa would also be possible. Which documents are best related to this question?</p>
+<figure><div class="figure" id="multimodal_embedding_models_can_create"><img alt="Figure 9-7. Despite having coming from different modalities, embeddings with similar meaning will be close to each other in vector space." decoding="async" loading="lazy" src="img/holl_0907.webp"/>
+<h6><span class="label">Figure 9-7. </span>Despite having coming from different modalities, embeddings with similar meaning will be close to each other in vector space.</h6>
+</div></figure>
+<p>There are a number of multimodal embedding models, but the most well-known and currently most-used model is Contrastive Language-Image Pre-training (CLIP).</p>
+<section data-type="sect2"><div class="sect2" id="clip_connecting_text_and_images">
+<h3 id="clip-connecting-text-and-images">CLIP: Connecting Text and Images</h3>
+<p>CLIP is an embedding model that can compute embeddings of both images and texts. The resulting embeddings lie in the same vector space, which means that the embeddings of images can be compared with the embeddings of text.<sup><a data-type="noteref" href="ch09.html#ch01fn50" id="ch01fn50-marker">3</a></sup> This comparison capability makes CLIP, and similar models, usable for tasks such as:</p>
+<dl>
+<dt>Zero-shot classification</dt>
+<dd>We can compare the embedding of an image with that of the description of its possible classes to find which class is most similar.</dd>
+<dt>Clustering</dt>
+<dd>Cluster both images and a collection of keywords to find which keywords belong to which sets of images.</dd>
+<dt>Search</dt>
+<dd>Across billions of texts or images, we can quickly find what relates to an input text or image.</dd>
+<dt>Generation</dt>
+<dd>Use multimodal embeddings to drive the generation of images (e.g., stable <span>diffusion</span><sup><a data-type="noteref" href="ch09.html#ch01fn51" id="ch01fn51-marker">4</a></sup>).</dd>
+</dl>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="how_can_clip_generate_multimodal_embedd">
+<h3 id="how-can-clip-generate-multimodal-embeddings">How Can CLIP Generate Multimodal Embeddings?</h3>
+<p>The procedure of CLIP is actually quite straightforward. Imagine that you have a dataset with millions of images alongside captions as we illustrate in <a data-type="xref" href="#the_type_of_data_that_is_needed_to_trai">Figure 9-8</a>.</p>
+<figure><div class="figure" id="the_type_of_data_that_is_needed_to_trai"><img alt="Figure 9-8. The type of data that is needed to train a multimodal embedding model." decoding="async" loading="lazy" src="img/holl_0908.webp"/>
+<h6><span class="label">Figure 9-8. </span>The type of data that is needed to train a multimodal embedding model.</h6>
+</div></figure>
+<p>This dataset can be used to create two representations for each pair, the image and its caption. To do so, CLIP uses a text encoder to embed text and an image encoder to embed images. As is shown in <a data-type="xref" href="#in_the_first_step_of_training_clipcomma">Figure 9-9</a>, the result is an embedding for both the image and its corresponding caption.</p>
+<figure><div class="figure" id="in_the_first_step_of_training_clipcomma"><img alt="Figure 9-9. In the first step of training CLIP, both images and text are embedded using an image and text encoder, respectively." decoding="async" loading="lazy" src="img/holl_0909.webp"/>
+<h6><span class="label">Figure 9-9. </span>In the first step of training CLIP, both images and text are embedded using an image and text encoder, respectively.</h6>
+</div></figure>
+<p>The pair of embeddings that are generated are compared through cosine similarity. As we saw in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, cosine similarity is the cosine of the angle between vectors, which is calculated through the dot product of the embeddings and divided by the product of their lengths.</p>
+<p>When we start training, the similarity between the image embedding and text embedding will be low as they are not yet optimized to be within the same vector space. During training, we optimize for the similarity between the embeddings and want to maximize them for similar image/caption pairs and minimize them for dissimilar image/caption pairs (<a data-type="xref" href="#in_the_second_step_of_training_clipcomm">Figure 9-10</a>).</p>
+<p>After calculating their similarity, the model is updated and the process starts again with new batches of data and updated representations (<a data-type="xref" href="#in_the_third_step_of_training_clipcomma">Figure 9-11</a>). This method is called <em>contrastive learning</em>, and we will go in depth into its inner workings in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a> where we will create our own embedding model.</p>
+<figure><div class="figure" id="in_the_second_step_of_training_clipcomm"><img alt="Figure 9-10. In the second step of training CLIP, the similarity between the sentence and image embedding is calculated using cosine similarity." decoding="async" loading="lazy" src="img/holl_0910.webp"/>
+<h6><span class="label">Figure 9-10. </span>In the second step of training CLIP, the similarity between the sentence and image embedding is calculated using cosine similarity.</h6>
+</div></figure>
+<figure><div class="figure" id="in_the_third_step_of_training_clipcomma"><img alt="Figure 9-11. In the third step of training CLIP, the text and image encoders are updated to match what the intended similarity should be. This updates the embeddings such that they are closer in vecto" decoding="async" loading="lazy" src="img/holl_0911.webp"/>
+<h6><span class="label">Figure 9-11. </span>In the third step of training CLIP, the text and image encoders are updated to match what the intended similarity should be. This updates the embeddings such that they are closer in vector space if the inputs are similar.</h6>
+</div></figure>
+<p>Eventually, we expect the embedding of an image of a cat would be similar to the embedding of the phrase “a picture of a cat.” As we will see in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>, to make sure the representations are as accurate as possible, negative examples of images and captions that are not related should also be included in the training process. Modeling similarity is not only knowing what makes things similar to one another, but also what makes them different and dissimilar.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="openclip">
+<h3 id="openclip">OpenCLIP</h3>
+<p>For our next example, we are going to be using models from the open source variant of CLIP, namely <a href="https://oreil.ly/op9BP" rel="noopener" target="_blank">OpenCLIP</a>. Using OpenCLIP, or any CLIP model, boils down to two things: processing the textual and image inputs before passing them to the main model.</p>
+<p>Before doing so, let’s take a look at a small example where we will be using one of the images we have seen before, namely, an AI-generated image (through stable diffusion) of a puppy playing in the snow, as illustrated in <a data-type="xref" href="#an_ai_generated_image_of_a_puppy_playin">Figure 9-12</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">urllib.request</code> <code class="kn">import</code> <code class="n">urlopen</code>
+<code class="kn">from</code> <code class="nn">PIL</code> <code class="kn">import</code> <code class="n">Image</code>
+
+<code class="c1"># Load an AI-generated image of a puppy playing in the snow</code>
+<code class="n">puppy_path</code> <code class="o">=</code> <code class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/puppy.png"</code>
+<code class="n">image</code> <code class="o">=</code> <code class="n">Image</code><code class="o">.</code><code class="n">open</code><code class="p">(</code><code class="n">urlopen</code><code class="p">(</code><code class="n">puppy_path</code><code class="p">))</code><code class="o">.</code><code class="n">convert</code><code class="p">(</code><code class="s2">"RGB"</code><code class="p">)</code>
+
+<code class="n">caption</code> <code class="o">=</code> <code class="s2">"a puppy playing in the snow"</code></pre></div>
+<figure><div class="figure" id="an_ai_generated_image_of_a_puppy_playin"><img alt="Figure 9-12. An AI-generated image of a puppy playing in the snow." decoding="async" loading="lazy" src="img/holl_0912.webp"/>
+<h6><span class="label">Figure 9-12. </span>An AI-generated image of a puppy playing in the snow.</h6>
+</div></figure>
+<p>Since we have a caption for this image, we can use OpenCLIP to generate embeddings for both.</p>
+<p>To do so, we load in three models:</p>
+<ul>
+<li>
+<p>A tokenizer for tokenizing the textual input</p>
+</li>
+<li>
+<p>A preprocessor to preprocess and resize the image</p>
+</li>
+<li>
+<p>The main model that converts the previous outputs to embeddings</p>
+</li>
+</ul>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">CLIPTokenizerFast</code><code class="p">,</code><code> </code><code class="n">CLIPProcessor</code><code class="p">,</code><code> </code><code class="n">CLIPModel</code><code>
+</code><code>
+</code><code class="n">model_id</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">openai/clip-vit-base-patch32</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># Load a tokenizer to preprocess the text</code><code>
+</code><code class="n">clip_tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">CLIPTokenizerFast</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Load a processor to preprocess the images</code><code>
+</code><code class="n">clip_processor</code><code> </code><code class="o">=</code><code> </code><code class="n">CLIPProcessor</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Main model for generating text and image embeddings</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">CLIPModel</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code></pre></div>
+<p>After having loaded in the models, preprocessing our input is straightforward. Let’s start with the tokenizer and see what happens if we preprocess our input:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Tokenize our input</code>
+<code class="n">inputs</code> <code class="o">=</code> <code class="n">clip_tokenizer</code><code class="p">(</code><code class="n">caption</code><code class="p">,</code> <code class="n">return_tensors</code><code class="o">=</code><code class="s2">"pt"</code><code class="p">)</code>
+<code class="n">inputs</code></pre></div>
+<p>This outputs a dictionary that contains the IDs of the input:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'input_ids': tensor([[49406, 320, 6829, 1629, 530, 518, 2583, 49407]]), 'attention_mask': tensor([[1, 1, 1, 1, 1, 1, 1, 1]])}</pre></div>
+<p>To see what those IDs represent, we can convert them to tokens using the aptly named <code>convert_ids_to_tokens</code> function:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Convert our input back to tokens</code>
+<code class="n">clip_tokenizer</code><code class="o">.</code><code class="n">convert_ids_to_tokens</code><code class="p">(</code><code class="n">inputs</code><code class="p">[</code><code class="s2">"input_ids"</code><code class="p">][</code><code class="mi">0</code><code class="p">])</code></pre></div>
+<p>This gives us the following output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+['&lt;|startoftext|&gt;',
+ 'a&lt;/w&gt;',
+ 'puppy&lt;/w&gt;',
+ 'playing&lt;/w&gt;',
+ 'in&lt;/w&gt;',
+ 'the&lt;/w&gt;',
+ 'snow&lt;/w&gt;',
+ '&lt;|endoftext|&gt;']</pre></div>
+<p>As we often have seen before, the text is split up into tokens. Additionally, we now also see that the start and end of the text is indicated to separate it from a potential image embedding. You might also notice that the <code>[CLS]</code> token is missing. In CLIP, the <code>[CLS]</code> token is actually used to represent the image embedding.</p>
+<p>Now that we have preprocessed our caption, we can create the embedding:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create a text embedding</code>
+<code class="n">text_embedding</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">get_text_features</code><code class="p">(</code><code class="o">**</code><code class="n">inputs</code><code class="p">)</code>
+<code class="n">text_embedding</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<p>This results in an embedding that has 512 values for this single string:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+    torch.Size([1, 512])</pre></div>
+<p>Before we can create our image embedding, like the text embedding, we will need to preprocess it as the model expects the input image to have certain characteristics, like its size and shape.</p>
+<p>To do so, we can use the <code>processor</code> that we created before:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Preprocess image</code><code>
+</code><code class="n">processed_image</code><code> </code><code class="o">=</code><code> </code><code class="n">clip_processor</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">text</code><code class="o">=</code><strong><code class="kc">None</code></strong><code class="p">,</code><code> </code><code class="n">images</code><code class="o">=</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code>
+</code><code class="p">)</code><code class="p">[</code><code class="s2">"</code><code class="s2">pixel_values</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>
+</code><code class="n">processed_image</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<p>The original image was 512 × 512 pixels. Notice that the preprocessing of this image reduced its size to 224 × 224 pixels as that is its expected size:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+    torch.Size([1, 3, 224, 224])</pre></div>
+<p>Let’s visualize the results of this preprocessing as shown in <a data-type="xref" href="#the_preprocessed_input_image_by_clipdot">Figure 9-13</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">torch</code>
+<code class="kn">import</code> <code class="nn">numpy</code> <code class="k">as</code> <code class="nn">np</code>
+<code class="kn">import</code> <code class="nn">matplotlib.pyplot</code> <code class="k">as</code> <code class="nn">plt</code>
+
+<code class="c1"># Prepare image for visualization</code>
+<code class="n">img</code> <code class="o">=</code> <code class="n">processed_image</code><code class="o">.</code><code class="n">squeeze</code><code class="p">(</code><code class="mi">0</code><code class="p">)</code>
+<code class="n">img</code> <code class="o">=</code> <code class="n">img</code><code class="o">.</code><code class="n">permute</code><code class="p">(</code><code class="o">*</code><code class="n">torch</code><code class="o">.</code><code class="n">arange</code><code class="p">(</code><code class="n">img</code><code class="o">.</code><code class="n">ndim</code> <code class="o">-</code> <code class="mi">1</code><code class="p">,</code> <code class="o">-</code><code class="mi">1</code><code class="p">,</code> <code class="o">-</code><code class="mi">1</code><code class="p">))</code>
+<code class="n">img</code> <code class="o">=</code> <code class="n">np</code><code class="o">.</code><code class="n">einsum</code><code class="p">(</code><code class="s2">"ijk-&gt;jik"</code><code class="p">,</code> <code class="n">img</code><code class="p">)</code>
+
+<code class="c1"># Visualize preprocessed image</code>
+<code class="n">plt</code><code class="o">.</code><code class="n">imshow</code><code class="p">(</code><code class="n">img</code><code class="p">)</code>
+<code class="n">plt</code><code class="o">.</code><code class="n">axis</code><code class="p">(</code><code class="s2">"off"</code><code class="p">)</code></pre></div>
+<figure><div class="figure" id="the_preprocessed_input_image_by_clipdot"><img alt="Figure 9-13. The preprocessed input image by CLIP." decoding="async" loading="lazy" src="img/holl_0913.webp"/>
+<h6><span class="label">Figure 9-13. </span>The preprocessed input image by CLIP.</h6>
+</div></figure>
+<p>To convert this preprocessed image into embeddings, we can call the model as we did before and explore what shape it returns:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create the image embedding</code>
+<code class="n">image_embedding</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">get_image_features</code><code class="p">(</code><code class="n">processed_image</code><code class="p">)</code>
+<code class="n">image_embedding</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<p>This gives us the following shape:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+    torch.Size([1, 512])</pre></div>
+<p>Notice that the shape of the resulting image embedding is the same as that of the text embedding. This is important as it allows us to compare their embeddings and see if they are similar.</p>
+<p>We can use these embeddings to calculate how similar they are. To do so, we normalize the embeddings first before calculating the dot product to give us a similarity score:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Normalize the embeddings</code><code>
+</code><code class="n">text_embedding</code><code> </code><code class="o">/</code><code class="o">=</code><code> </code><code class="n">text_embedding</code><code class="o">.</code><code class="n">norm</code><code class="p">(</code><code class="n">dim</code><code class="o">=</code><code class="o">-</code><code class="mi">1</code><code class="p">,</code><code> </code><code class="n">keepdim</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">image_embedding</code><code> </code><code class="o">/</code><code class="o">=</code><code> </code><code class="n">image_embedding</code><code class="o">.</code><code class="n">norm</code><code class="p">(</code><code class="n">dim</code><code class="o">=</code><code class="o">-</code><code class="mi">1</code><code class="p">,</code><code> </code><code class="n">keepdim</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Calculate their similarity</code><code>
+</code><code class="n">text_embedding</code><code> </code><code class="o">=</code><code> </code><code class="n">text_embedding</code><code class="o">.</code><code class="n">detach</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">cpu</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">numpy</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">image_embedding</code><code> </code><code class="o">=</code><code> </code><code class="n">image_embedding</code><code class="o">.</code><code class="n">detach</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">cpu</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">numpy</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">score</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">dot</code><code class="p">(</code><code class="n">text_embedding</code><code class="p">,</code><code> </code><code class="n">image_embedding</code><code class="o">.</code><code class="n">T</code><code class="p">)</code><code>
+</code><code class="n">score</code></pre></div>
+<p>This gives us the following score:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+array([[0.33149648]], dtype=float32)</pre></div>
+<p>We get a similarity score of 0.33, which is difficult to interpret considering we don’t know what the model considers a low versus a high similarity score. Instead, let’s extend the example with more images and captions as illustrated in <a data-type="xref" href="#the_similarity_matrix_between_three_ima">Figure 9-14</a>.</p>
+<figure><div class="figure" id="the_similarity_matrix_between_three_ima"><img alt="Figure 9-14. The similarity matrix between three images and three captions." decoding="async" loading="lazy" src="img/holl_0914.webp"/>
+<h6><span class="label">Figure 9-14. </span>The similarity matrix between three images and three captions.</h6>
+</div></figure>
+<p>It seems that a score of 0.33 is indeed high considering the similarities with other images are quite a bit lower.</p>
+<aside class="callout callout-sidebar" data-type="sidebar"><div class="sidebar" id="id1346">
+<h3 id="using-sentence-transformers-to-load-clip">Using sentence-transformers to Load CLIP</h3>
+<p><code>sentence-transformers</code> implements a few CLIP-based models that make it much easier to create embeddings. It only takes a few lines of code:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">sentence_transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">SentenceTransformer</code><code class="p">,</code><code> </code><code class="n">util</code><code>
+</code><code>
+</code><em><code class="c1"># Load SBERT-compatible CLIP model</code></em><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">SentenceTransformer</code><code class="p">(</code><code class="s2">"</code><code class="s2">clip-ViT-B-32</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><em><code class="c1"># Encode the images</code></em><code>
+</code><code class="n">image_embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="n">images</code><code class="p">)</code><code>
+</code><code>
+</code><em><code class="c1"># Encode the captions</code></em><code>
+</code><code class="n">text_embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="n">captions</code><code class="p">)</code><code>
+</code><code>
+</code><em><code class="c1">#Compute cosine similarities</code></em><code>
+</code><code class="n">sim_matrix</code><code> </code><code class="o">=</code><code> </code><code class="n">util</code><code class="o">.</code><code class="n">cos_sim</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">image_embeddings</code><code class="p">,</code><code> </code><code class="n">text_embeddings</code><code>
+</code><code class="p">)</code></pre></div>
+</div></aside>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="making_text_generation_models_multimoda">
+<h2 id="making-text-generation-models-multimodal">Making Text Generation Models Multimodal</h2>
+<p>Traditionally, text generation models have been, as you might expect, models that interpret textual representations. Models like Llama 2 and ChatGPT excel at reasoning about textual information and responding with natural language.</p>
+<p>They are, however, limited to the modality they were trained in, namely text. As we have seen before with multimodal embedding models, the addition of vision can enhance the capabilities of a model.</p>
+<p>In the case of text generation models, we would like it to reason about certain input images. For example, we could give it an image of a pizza and ask it what ingredients it contains. You could show it a picture of the Eiffel Tower and ask when it was built or where it is located. This conversational ability is further illustrated in <a data-type="xref" href="#an_example_of_a_multimodal_text_generat">Figure 9-15</a>.</p>
+<figure><div class="figure" id="an_example_of_a_multimodal_text_generat"><img alt="Figure 9-15. An example of a multimodal text generation model (BLIP-2) that can reason about input images." decoding="async" loading="lazy" src="img/holl_0915.webp"/>
+<h6><span class="label">Figure 9-15. </span>An example of a multimodal text generation model (BLIP-2) that can reason about input images.</h6>
+</div></figure>
+<p>To bridge the gap between these two domains, attempts have been made to introduce a form of multimodality to existing models. One such method is called <em>BLIP-2: Bootstrapping Language-Image Pre-training for Unified Vision-Language Understanding and Generation 2</em>. BLIP-2 is an easy-to-use and modular technique that allows for introducing vision capabilities to existing language models.</p>
+<section data-type="sect2"><div class="sect2" id="blip_two_bridging_the_modality_gap">
+<h3 id="blip-2-bridging-the-modality-gap">BLIP-2: Bridging the Modality Gap</h3>
+<p>Creating a multimodal language model from scratch requires significant computing power and data. We would have to use billions of images, text, and image-text pairs to create such a model. As you can imagine, this is not easily feasible!</p>
+<p>Instead of building the architecture from scratch, BLIP-2 bridges the vision-language gap by building a bridge, named the Querying Transformer (Q-Former), that connects a pretrained image encoder and a pretrained LLM.<sup><a data-type="noteref" href="ch09.html#ch01fn52" id="ch01fn52-marker">5</a></sup></p>
+<p>By leveraging pretrained models, BLIP-2 only needs to train the bridge without needing to train the image encoder and LLM from scratch. It makes great use of the technology and models that are already out there! This bridge is illustrated in <a data-type="xref" href="#the_querying_transformer_is_the_bridge">Figure 9-16</a>.</p>
+<figure><div class="figure" id="the_querying_transformer_is_the_bridge"><img alt="Figure 9-16. The Querying Transformer is the bridge between vision (ViT) and text (LLM) that is the only trainable component of the pipeline." decoding="async" loading="lazy" src="img/holl_0916.webp"/>
+<h6><span class="label">Figure 9-16. </span>The Querying Transformer is the bridge between vision (ViT) and text (LLM) that is the only trainable component of the pipeline.</h6>
+</div></figure>
+<p>To connect the two pretrained models, the Q-Former mimics their architectures. It has two modules that share their attention layers:</p>
+<ul>
+<li>
+<p>An Image Transformer to interact with the frozen Vision Transformer for feature extraction</p>
+</li>
+<li>
+<p>A Text Transformer that can interact with the LLM</p>
+</li>
+</ul>
+<p>The Q-Former is trained in two stages, one for each modality, as illustrated in <a data-type="xref" href="#in_step_onecomma_representation_learnin">Figure 9-17</a>.</p>
+<p>In step 1, image-document pairs are used to train the Q-Former to represent both images and text. These pairs are generally captions of images, as we have seen before when training CLIP.</p>
+<p>The images are fed to the frozen ViT to extract vision embeddings. These embeddings are used as the input of Q-Former’s ViT. The captions are used as the input of Q-Former’s Text Transformer.</p>
+<figure><div class="figure" id="in_step_onecomma_representation_learnin"><img alt="Figure 9-17. In step 1, representation learning is applied to learn representations for vision and language simultaneously. In step 2, these representations are converted to soft visual prompts to fee" decoding="async" loading="lazy" src="img/holl_0917.webp"/>
+<h6><span class="label">Figure 9-17. </span>In step 1, representation learning is applied to learn representations for vision and language simultaneously. In step 2, these representations are converted to soft visual prompts to feed the LLM.</h6>
+</div></figure>
+<p>With these inputs, the Q-Former is then trained on three tasks:</p>
+<dl>
+<dt>Image-text contrastive learning</dt>
+<dd>This task attempts to align pairs of image and text embeddings such that they maximize their mutual information.</dd>
+<dt>Image-text matching</dt>
+<dd>A classification task to predict whether an image and text pair is positive (matched) or negative (unmatched).</dd>
+<dt>Image-grounded text generation</dt>
+<dd>Trains the model to generate text based on information extracted from the input image.</dd>
+</dl>
+<p>These three objectives are jointly optimized to improve the visual representations that are extracted from the frozen ViT. In a way, we are trying to inject textual information into the embeddings of the frozen ViT so that we can use them in the LLM. This first step of BLIP-2 is illustrated in <a data-type="xref" href="#in_step_onecomma_the_output_of_the_froz">Figure 9-18</a>.</p>
+<figure><div class="figure" id="in_step_onecomma_the_output_of_the_froz"><img alt="Figure 9-18. In step 1, the output of the frozen ViT is used together with its caption and trained on three contrastive-like tasks to learn visual-text representations." decoding="async" loading="lazy" src="img/holl_0918.webp"/>
+<h6><span class="label">Figure 9-18. </span>In step 1, the output of the frozen ViT is used together with its caption and trained on three contrastive-like tasks to learn visual-text representations.</h6>
+</div></figure>
+<p>In step 2, the learnable embeddings derived from step 1 now contain visual information in the same dimensional space as the corresponding textual information. The learnable embeddings are then passed to the LLM. In a way, these embeddings serve as soft visual prompts that condition the LLM on the visual representations that were extracted by the Q-Former.</p>
+<p>There is also a fully connected linear layer in between them to make sure that the learnable embeddings have the same shape as the LLM expects. This second step of converting vision to language is represented in <a data-type="xref" href="#in_step_twocomma_the_learned_embeddings">Figure 9-19</a>.</p>
+<figure><div class="figure" id="in_step_twocomma_the_learned_embeddings"><img alt="Figure 9-19. In step 2, the learned embeddings from the Q-Former are passed to the LLM through a projection layer. The projected embeddings serve as a soft visual prompt." decoding="async" loading="lazy" src="img/holl_0919.webp"/>
+<h6><span class="label">Figure 9-19. </span>In step 2, the learned embeddings from the Q-Former are passed to the LLM through a projection layer. The projected embeddings serve as a soft visual prompt.</h6>
+</div></figure>
+<p>When we put these steps together, they make it possible for the Q-Former to learn visual and textual representations in the same dimensional space, which can be used as a soft prompt to the LLM. As a result, the LLM will be given information about the image in a similar manner to the context you would provide an LLM when prompting. The full in-depth process is illustrated in <a data-type="xref" href="#the_full_blip_two_proceduredot">Figure 9-20</a>.</p>
+<figure><div class="figure" id="the_full_blip_two_proceduredot"><img alt="Figure 9-20. The full BLIP-2 procedure." decoding="async" loading="lazy" src="img/holl_0920.webp"/>
+<h6><span class="label">Figure 9-20. </span>The full BLIP-2 procedure.</h6>
+</div></figure>
+<p>Since BLIP-2, many other visual LLMs have been released that have similar processes, like <a href="https://oreil.ly/_Gf9D" rel="noopener" target="_blank">LLaVA</a>, a framework for making textual LLMs multimodal<sup><a data-type="noteref" href="ch09.html#ch01fn53" id="ch01fn53-marker">6</a></sup> or <a href="https://oreil.ly/xbIuQ" rel="noopener" target="_blank">Idefics 2</a>, an efficient visual LLM based on the <a href="https://oreil.ly/6PQ8E" rel="noopener" target="_blank">Mistral 7B LLM</a>.<sup><a data-type="noteref" href="ch09.html#ch01fn54" id="ch01fn54-marker">7</a></sup> Both visual LLMs, although having different architectures, connect pretrained CLIP-like visual encoders with textual LLMs. The goal of these architectures is to project visual features from the input images to language embeddings such that they can be used as the input for an LLM. Similar to the Q-Former, they attempt to bridge the gap between images and text.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="preprocessing_multimodal_inputs">
+<h3 id="preprocessing-multimodal-inputs">Preprocessing Multimodal Inputs</h3>
+<p>Now that we know how BLIP-2 is created, there are a number of interesting use cases for such a model, not limited to captioning images, answering visual questions, and even performing prompting.</p>
+<p>Before we go through some use cases, let’s first load the model and explore how you can use it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoProcessor</code><code class="p">,</code><code> </code><code class="n">Blip2ForConditionalGeneration</code><code>
+</code><code class="kn">import</code><code> </code><code class="nn">torch</code><code>
+</code><code>
+</code><code class="c1"># Load processor and main model</code><code>
+</code><code class="n">blip_processor</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoProcessor</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">Salesforce/blip2-opt-2.7b</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">Blip2ForConditionalGeneration</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">Salesforce/blip2-opt-2.7b</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">torch_dtype</code><code class="o">=</code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Send the model to GPU to speed up inference</code><code>
+</code><code class="n">device</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">cuda</code><code class="s2">"</code><code> </code><strong><code class="k">if</code></strong><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">cuda</code><code class="o">.</code><code class="n">is_available</code><code class="p">(</code><code class="p">)</code><code> </code><strong><code class="k">else</code></strong><code> </code><code class="s2">"</code><code class="s2">cpu</code><code class="s2">"</code><code>
+</code><code class="n">model</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">)</code></pre></div>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Using <code>model.vision_model</code> and <code>model.language_model</code>, we can see which ViT and generative model are used, respectively, in the BLIP-2 model we loaded.</p>
+</div>
+<p>We loaded two components that make up our full pipeline: a processor and a model. The processor can be compared to the tokenizer of language models. It converts unstructured input, such as images and text, to representations that the model generally expects.</p>
+<section data-type="sect3"><div class="sect3" id="preprocessing_images">
+<h4 id="preprocessing-images">Preprocessing images</h4>
+<p>Let’s start by exploring what the processor does to images. We start by loading the picture of a very wide image for illustration purposes:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load image of a supercar</code>
+<code class="n">car_path</code> <code class="o">=</code> <code class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/car.png"</code>
+<code class="n">image</code> <code class="o">=</code> <code class="n">Image</code><code class="o">.</code><code class="n">open</code><code class="p">(</code><code class="n">urlopen</code><code class="p">(</code><code class="n">car_path</code><code class="p">))</code><code class="o">.</code><code class="n">convert</code><code class="p">(</code><code class="s2">"RGB"</code><code class="p">)</code>
+
+<code class="n">image</code></pre></div>
+<figure class="informal"><div class="figure"><img alt="" decoding="async" loading="lazy" src="img/holl_09in01.webp"/></div></figure>
+<p>The image has 520 × 492 pixels, which is generally an unusual format. So let’s see what our processor does to it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Preprocess the image</code>
+<code class="n">inputs</code> <code class="o">=</code> <code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code> <code class="n">return_tensors</code><code class="o">=</code><code class="s2">"pt"</code><code class="p">)</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code> <code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code>
+<code class="n">inputs</code><code class="p">[</code><code class="s2">"pixel_values"</code><code class="p">]</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<p>This gives us the following shape:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+torch.Size([1, 3, 224, 224])</pre></div>
+<p>The result is a 224 × 224-sized image. Quite a bit smaller than we initially had! This also means that all the original different shapes of the image will be processed into squares. So be careful inputting very wide or tall images as they might get distorted.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="preprocessing_text">
+<h4 id="preprocessing-text">Preprocessing text</h4>
+<p>Let’s continue this exploration of the processor with text instead. First, we can access the tokenizer used to tokenize the input text:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">blip_processor</code><code class="o">.</code><code class="n">tokenizer</code></pre></div>
+<p>This gives us the following output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+GPT2TokenizerFast(name_or_path='Salesforce/blip2-opt-2.7b', vocab_size=50265, model_max_length=1000000000000000019884624838656, is_fast=True, padding_side='right', truncation_side='right', special_tokens={'bos_token': '&lt;/s&gt;', 'eos_token': '&lt;/s&gt;', 'unk_token': '&lt;/s&gt;', 'pad_token': '&lt;pad&gt;'}, clean_up_tokenization_spaces=True), added_tokens_decoder={
+1: AddedToken("&lt;pad&gt;", rstrip=False, lstrip=False, single_word=False, normalized=True, special=True),
+2: AddedToken("&lt;/s&gt;", rstrip=False, lstrip=False, single_word=False, normalized=True, special=True),
+}</pre></div>
+<p>The BLIP-2 model here uses a <code>GPT2Tokenizer</code>. As we explored in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>, how tokenizers deal with input text can differ greatly.</p>
+<p>To explore how <code>GPT2Tokenizer</code> works, we can try it out with a small sentence. We start by converting the sentence to token IDs before converting them back to tokens:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<em><code class="c1"># Preprocess the text</code></em><code>
+</code><code class="n">text</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Her vocalization was remarkably melodic</code><code class="s2">"</code><code>
+</code><code class="n">token_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">text</code><code class="o">=</code><code class="n">text</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">token_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">token_ids</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code><code class="p">[</code><code class="s2">"</code><code class="s2">input_ids</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code>
+</code><code>
+</code><code class="c1"># Convert input ids back to tokens</code><code>
+</code><code class="n">tokens</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">convert_ids_to_tokens</code><code class="p">(</code><code class="n">token_ids</code><code class="p">)</code><code>
+</code><code class="n">tokens</code></pre></div>
+<p>This gives us the following tokens:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+['&lt;/s&gt;', 'Her', 'Ġvocal', 'ization', 'Ġwas', 'Ġremarkably', 'Ġmel', 'odic']</pre></div>
+<p>When we inspect the tokens, you might notice a strange symbol at the beginning of some tokens, namely, the Ġ symbol. This is actually supposed to be a space. However, an internal function takes characters in certain code points and moves them up by 256 to make them printable. As a result, the space (code point 32) becomes Ġ (code point 288).</p>
+<p>We will convert them to underscores for illustrative purposes:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Replace the space token with an underscore</code><code>
+</code><code class="n">tokens</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="n">token</code><code class="o">.</code><code class="n">replace</code><code class="p">(</code><code class="s2">"</code><code class="s2">Ġ</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">_</code><code class="s2">"</code><code class="p">)</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">token</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">tokens</code><code class="p">]</code><code>
+</code><code class="n">tokens</code></pre></div>
+<p>This gives us a nicer output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+['&lt;/s&gt;', 'Her', '_vocal', 'ization', '_was', '_remarkably', '_mel', 'odic']</pre></div>
+<p>The output shows that the underscore indicates the beginning of a word. That way, words that are made up of multiple tokens can be recognized.</p>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="use_case_one_image_captioning">
+<h3 id="use-case-1-image-captioning">Use Case 1: Image Captioning</h3>
+<p>The most straightforward usage of a model like BLIP-2 is to create captions of images that you have in your data. You might be a store that wants to create descriptions of its clothing or perhaps you are a photographer that does not have the time to manually label the 1,000+ pictures of a wedding.</p>
+<p>The process of captioning an image closely follows the processing. An image is converted to pixel values that the model can read. These pixel values are passed to BLIP-2 to be converted into soft visual prompts that the LLM can use to decide on a proper caption.</p>
+<p>Let’s take the image of a supercar and use the processor to derive pixels in the expected shape:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load an AI-generated image of a supercar</code>
+<code class="n">image</code> <code class="o">=</code> <code class="n">Image</code><code class="o">.</code><code class="n">open</code><code class="p">(</code><code class="n">urlopen</code><code class="p">(</code><code class="n">car_path</code><code class="p">))</code><code class="o">.</code><code class="n">convert</code><code class="p">(</code><code class="s2">"RGB"</code><code class="p">)</code>
+
+
+<code class="c1"># Convert an image into inputs and preprocess it</code>
+<code class="n">inputs</code> <code class="o">=</code> <code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code> <code class="n">return_tensors</code><code class="o">=</code><code class="s2">"pt"</code><code class="p">)</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code> <code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code>
+<code class="n">image</code></pre></div>
+<figure class="informal"><div class="figure"><img alt="" decoding="async" loading="lazy" src="img/holl_09in01.webp"/></div></figure>
+<p>The next step is converting the image into token IDs using the BLIP-2 model. After doing so, we can convert the IDs into text (the generated caption):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Generate image ids to be passed to the decoder (LLM)</code><code>
+</code><code class="n">generated_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code><code class="o">*</code><code class="o">*</code><code class="n">inputs</code><code class="p">,</code><code> </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">20</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Generate text from the image ids</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">batch_decode</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">generated_ids</code><code class="p">,</code><code> </code><code class="n">skip_special_tokens</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">generated_text</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code></pre></div>
+<p><code>generated_text</code> contains the caption:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+an orange supercar driving on the road at sunset</pre></div>
+<p>This seems like a perfect description for this image!</p>
+<p>Image captioning is a great way to get to learn this model before stepping into more complex use cases. Try it out with a few images yourself and see where it performs well and where it performs poorly. Domain-specific images, like pictures of specific cartoon characters or imaginary creations, may fail as the model was trained on largely public data.</p>
+<p>Let’s end this use case with a fun example, namely an image from the Rorschach test, which is illustrated in <a data-type="xref" href="#an_image_from_the_rorschach_testdot_wha">Figure 9-21</a>. It is part of an old psychological experiment that tests the individual’s perception of inkblots.<sup><a data-type="noteref" href="ch09.html#ch01fn55" id="ch01fn55-marker">8</a></sup> What someone sees in such an inkblot supposedly tells you something about a person’s personality characteristics. It is quite a subjective test but that just makes it more fun!</p>
+<figure><div class="figure" id="an_image_from_the_rorschach_testdot_wha"><img alt="Figure 9-21. An image from the Rorschach test. What do you see in it?" decoding="async" loading="lazy" src="img/holl_0921.webp"/>
+<h6><span class="label">Figure 9-21. </span>An image from the Rorschach test. What do you see in it?</h6>
+</div></figure>
+<p>Let’s take the image illustrated in <a data-type="xref" href="#an_image_from_the_rorschach_testdot_wha">Figure 9-21</a> and use that as our input:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load Rorschach image</code><code>
+</code><code class="n">url</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">https://upload.wikimedia.org/wikipedia/commons/7/70/Rorschach_blot_01.jpg</code><code class="s2">"</code><code>
+</code><code class="n">image</code><code> </code><code class="o">=</code><code> </code><code class="n">Image</code><code class="o">.</code><code class="n">open</code><code class="p">(</code><code class="n">urlopen</code><code class="p">(</code><code class="n">url</code><code class="p">)</code><code class="p">)</code><code class="o">.</code><code class="n">convert</code><code class="p">(</code><code class="s2">"</code><code class="s2">RGB</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Generate caption</code><code>
+</code><code class="n">inputs</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code class="p">)</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code><code>
+</code><code class="n">generated_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code><code class="o">*</code><code class="o">*</code><code class="n">inputs</code><code class="p">,</code><code> </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">20</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">batch_decode</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">generated_ids</code><code class="p">,</code><code> </code><code class="n">skip_special_tokens</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">generated_text</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code></pre></div>
+<p>As before, when we inspect the <code>generated_text</code> variable, we can take a look at the caption:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+a black and white ink drawing of a bat</pre></div>
+<p>I can definitely see how the model would caption this image using such a description. Since this is a Rorschach test, what do you think it says about the model?</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="use_case_two_multimodal_chat_based_prom">
+<h3 id="use-case-2-multimodal-chat-based-prompting">Use Case 2: Multimodal Chat-Based Prompting</h3>
+<p>Although captioning is an important task, we can extend its use case even further. In the previous example, we showed going from one modality, vision (image), to another, text (caption).</p>
+<p>Instead of following this linear structure, we can try to present both modalities simultaneously by performing what is called visual question answering. In this particular use case, we give the model an image along with a question about that specific image for it to answer. The model needs to process both the image as well as the question at once.</p>
+<p>To demonstrate, let’s start with the picture of a car and ask BLIP-2 to describe the image. To do so, we first need to preprocess the image as we did a few times before:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load an AI-generated image of a supercar</code>
+<code class="n">image</code> <code class="o">=</code> <code class="n">Image</code><code class="o">.</code><code class="n">open</code><code class="p">(</code><code class="n">urlopen</code><code class="p">(</code><code class="n">car_path</code><code class="p">))</code><code class="o">.</code><code class="n">convert</code><code class="p">(</code><code class="s2">"RGB"</code><code class="p">)</code></pre></div>
+<p>To perform our visual question answering we need to give BLIP-2 more than just the image, namely the prompt. Without it, the model would generate a caption as it did before. We will ask the model to describe the image we just processed:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Visual question answering</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Question: Write down what you see in this picture. Answer:</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># Process both the image and the prompt</code><code>
+</code><code class="n">inputs</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">text</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code class="p">)</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Generate text</code><code>
+</code><code class="n">generated_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code><code class="o">*</code><code class="o">*</code><code class="n">inputs</code><code class="p">,</code><code> </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">30</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">batch_decode</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">generated_ids</code><code class="p">,</code><code> </code><code class="n">skip_special_tokens</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">generated_text</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code></pre></div>
+<p>This gives us the following output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+A sports car driving on the road at sunset</pre></div>
+<p>It correctly describes the image. However, this is a rather simple example since our question is essentially asking the model to create a caption. Instead, we can ask follow-up questions in a chat-based manner.</p>
+<p>To do so, we can give the model our previous conversation, including its answer to our question. We then ask it a follow-up question:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Chat-like prompting</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Question: Write down what you see in this picture. Answer: A sports car driving on the road at sunset. Question: What would it cost me to drive that car? Answer:</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># Generate output</code><code>
+</code><code class="n">inputs</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">text</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code class="p">)</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code><code>
+</code><code class="n">generated_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code><code class="o">*</code><code class="o">*</code><code class="n">inputs</code><code class="p">,</code><code> </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">30</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">batch_decode</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">generated_ids</code><code class="p">,</code><code> </code><code class="n">skip_special_tokens</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">generated_text</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">generated_text</code></pre></div>
+<p>This gives us the following answer:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+$1,000,000</pre></div>
+<p>$1,000,000 is highly specific! This shows more chat-like behavior from BLIP-2, which allows for some interesting conversations.</p>
+<p>Finally, we can make this process a bit smoother by creating an interactive chatbot using <code>ipywidgets</code>, an extension for Jupyter notebooks that allows us to make interactive buttons, input text, etc:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">IPython</code><code class="nn">.</code><code class="nn">display</code><code> </code><code class="kn">import</code><code> </code><code class="n">HTML</code><code class="p">,</code><code> </code><code class="n">display</code><code>
+</code><code class="kn">import</code><code> </code><code class="nn">ipywidgets</code><code> </code><code class="k">as</code><code> </code><code class="nn">widgets</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">text_eventhandler</code><code class="p">(</code><code class="o">*</code><code class="n">args</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>  </code><code class="n">question</code><code> </code><code class="o">=</code><code> </code><code class="n">args</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">new</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>  </code><strong><code class="k">if</code></strong><code> </code><code class="n">question</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">args</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">owner</code><code class="s2">"</code><code class="p">]</code><code class="o">.</code><code class="n">value</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">"</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Create prompt</code><code>
+</code><code>    </code><strong><code class="k">if</code><code> </code><code class="ow">not</code></strong><code> </code><code class="n">memory</code><code class="p">:</code><code>
+</code><code>      </code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2"> Question: </code><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">question</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2"> Answer:</code><code class="s2">"</code><code>
+</code><code>    </code><strong><code class="k">else</code></strong><code class="p">:</code><code>
+</code><code>      </code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Question: </code><strong><code class="si">{}</code></strong><code class="s2"> Answer: </code><strong><code class="si">{}</code></strong><code class="s2">.</code><code class="s2">"</code><code>
+</code><code>      </code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2"> </code><code class="s2">"</code><code class="o">.</code><code class="n">join</code><code class="p">(</code><code>
+</code><code>          </code><code class="p">[</code><code>
+</code><code>              </code><code class="n">template</code><code class="o">.</code><code class="n">format</code><code class="p">(</code><code class="n">memory</code><code class="p">[</code><code class="n">i</code><code class="p">]</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">memory</code><code class="p">[</code><code class="n">i</code><code class="p">]</code><code class="p">[</code><code class="mi">1</code><code class="p">]</code><code class="p">)</code><code> </code><code>
+</code><code>              </code><strong><code class="k">for</code></strong><code> </code><code class="n">i</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">range</code><code class="p">(</code><code class="nb">len</code><code class="p">(</code><code class="n">memory</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>          </code><code class="p">]</code><code>
+</code><code>      </code><code class="p">)</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2"> Question: </code><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">question</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2"> Answer:</code><code class="s2">"</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Generate text</code><code>
+</code><code>    </code><code class="n">inputs</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="p">(</code><code class="n">image</code><code class="p">,</code><code> </code><code class="n">text</code><code class="o">=</code><code class="n">prompt</code><code class="p">,</code><code> </code><code class="n">return_tensors</code><code class="o">=</code><code class="s2">"</code><code class="s2">pt</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">inputs</code><code> </code><code class="o">=</code><code> </code><code class="n">inputs</code><code class="o">.</code><code class="n">to</code><code class="p">(</code><code class="n">device</code><code class="p">,</code><code> </code><code class="n">torch</code><code class="o">.</code><code class="n">float16</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">generated_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">generate</code><code class="p">(</code><code class="o">*</code><code class="o">*</code><code class="n">inputs</code><code class="p">,</code><code> </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">100</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">blip_processor</code><code class="o">.</code><code class="n">batch_decode</code><code class="p">(</code><code>
+</code><code>        </code><code class="n">generated_ids</code><code class="p">,</code><code> </code><code>
+</code><code>        </code><code class="n">skip_special_tokens</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code>    </code><code class="p">)</code><code>
+</code><code>    </code><code class="n">generated_text</code><code> </code><code class="o">=</code><code> </code><code class="n">generated_text</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="s2">"</code><code class="s2">Question</code><code class="s2">"</code><code class="p">)</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Update memory</code><code>
+</code><code>    </code><code class="n">memory</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="p">(</code><code class="n">question</code><code class="p">,</code><code> </code><code class="n">generated_text</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Assign to output</code><code>
+</code><code>    </code><code class="n">output</code><code class="o">.</code><code class="n">append_display_data</code><code class="p">(</code><code class="n">HTML</code><code class="p">(</code><code class="s2">"</code><code class="s2">&lt;b&gt;USER:&lt;/b&gt; </code><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">question</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">output</code><code class="o">.</code><code class="n">append_display_data</code><code class="p">(</code><code class="n">HTML</code><code class="p">(</code><code class="s2">"</code><code class="s2">&lt;b&gt;BLIP-2:&lt;/b&gt; </code><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">generated_text</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">output</code><code class="o">.</code><code class="n">append_display_data</code><code class="p">(</code><code class="n">HTML</code><code class="p">(</code><code class="s2">"</code><code class="s2">&lt;br&gt;</code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Prepare widgets</code><code>
+</code><code class="n">in_text</code><code> </code><code class="o">=</code><code> </code><code class="n">widgets</code><code class="o">.</code><code class="n">Text</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">in_text</code><code class="o">.</code><code class="n">continuous_update</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">False</code></strong><code>
+</code><code class="n">in_text</code><code class="o">.</code><code class="n">observe</code><code class="p">(</code><code class="n">text_eventhandler</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">value</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">output</code><code> </code><code class="o">=</code><code> </code><code class="n">widgets</code><code class="o">.</code><code class="n">Output</code><code class="p">(</code><code class="p">)</code><code>
+</code><code class="n">memory</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>
+</code><code class="c1"># Display chat box</code><code>
+</code><code class="n">display</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">widgets</code><code class="o">.</code><code class="n">VBox</code><code class="p">(</code><code>
+</code><code>        </code><code class="n">children</code><code class="o">=</code><code class="p">[</code><code class="n">output</code><code class="p">,</code><code> </code><code class="n">in_text</code><code class="p">]</code><code class="p">,</code><code>
+</code><code>        </code><code class="n">layout</code><code class="o">=</code><code class="n">widgets</code><code class="o">.</code><code class="n">Layout</code><code class="p">(</code><code class="n">display</code><code class="o">=</code><code class="s2">"</code><code class="s2">inline-flex</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">flex_flow</code><code class="o">=</code><code class="s2">"</code><code class="s2">column-reverse</code><code class="s2">"</code><code class="p">)</code><code class="p">,</code><code>
+</code><code>    </code><code class="p">)</code><code>
+</code><code class="p">)</code></pre></div>
+<figure class="informal"><div class="figure"><img alt="" decoding="async" loading="lazy" src="img/holl_09in03.webp"/></div></figure>
+<p>It seems that we can continue the conversation and ask a bunch of questions. Using this chat-based approach, we essentially created a chatbot that can reason about images!</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00014">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored various methods for making LLMs multimodal by bridging the gap between textual and visual representations. We started by discussing Transformers for vision, which are models that convert images into numerical representations. This was achieved through the use of image encoders and patch embeddings, which allow the model to process images at various scales.</p>
+<p>We then explored the creation of embedding models that can convert both images and text to numerical representations using CLIP. We saw how CLIP uses contrastive learning to align image and text embeddings in a shared space, allowing for tasks like zero-shot classification, clustering, and search. The chapter also introduced OpenCLIP, an open source variant of CLIP that is easy to use for multimodal embedding tasks.</p>
+<p>Finally, we explored how text generation models could be made multimodal and dived into the BLIP-2 model. The core idea of these multimodal text generation models involves projecting visual features from input images to text embeddings that can be used by LLMs. We saw how this model could be used for image captioning and multimodal chat-based prompting, where both modalities are combined to generate responses. Overall, this chapter highlighted the power of multimodality in LLMs and demonstrated its applications in various areas such as image captioning, search, and chat-based prompting.</p>
+<p>In Part III of the book, we will cover training and fine-tuning techniques. In <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>, we will explore how to create and fine-tune a text embedding model, which is a core technology that drives many language modeling applications. This next chapter serves as an introduction into both training and fine-tuning language models.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn48"><sup><a href="ch09.html#ch01fn48-marker">1</a></sup> Jason Wei et al. “Emergent abilities of large language models.” <em>arXiv preprint arXiv:2206.07682</em> (2022).</p><p data-type="footnote" id="ch01fn49"><sup><a href="ch09.html#ch01fn49-marker">2</a></sup> Alexey Dosovitskiy et al. “An image is worth 16x16 words: Transformers for image recognition at scale.” <em>arXiv preprint arXiv:2010.11929</em> (2020).</p><p data-type="footnote" id="ch01fn50"><sup><a href="ch09.html#ch01fn50-marker">3</a></sup> Alec Radford et al. “Learning transferable visual models from natural language supervision.” <em>International Conference on Machine Learning</em>. PMLR, 2021.</p><p data-type="footnote" id="ch01fn51"><sup><a href="ch09.html#ch01fn51-marker">4</a></sup> Robin Rombach et al. “High-resolution image synthesis with latent diffusion models.” <em>Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition</em>, 2022.</p><p data-type="footnote" id="ch01fn52"><sup><a href="ch09.html#ch01fn52-marker">5</a></sup> Junnan Li et al. “BLIP-2: Bootstrapping language-image pretraining with frozen image encoders and large language models.” <em>International Conference on Machine Learning</em>. PMLR, 2023.</p><p data-type="footnote" id="ch01fn53"><sup><a href="ch09.html#ch01fn53-marker">6</a></sup> Haotian Liu et al. “Visual instruction tuning.” <em>Advances in Neural Information Processing Systems</em> 36 (2024).</p><p data-type="footnote" id="ch01fn54"><sup><a href="ch09.html#ch01fn54-marker">7</a></sup> Hugo Laurençon et al. “What matters when building vision-language models?” <em>arXiv preprint arXiv:2405.02246</em> (2024).</p><p data-type="footnote" id="ch01fn55"><sup><a href="ch09.html#ch01fn55-marker">8</a></sup> Roy Schafer. <em>Psychoanalytic Interpretation in Rorschach Testing: Theory and Application</em> (1954).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch09"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

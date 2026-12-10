@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 8: Semantic Search and Retrieval-Augmented Generation · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">8</span>Part II · Chapter 8</div>
+    <h1>Semantic Search and Retrieval-Augmented Generation</h1>
+    <div class="meta-row"><span class="pill">⏱ 35 min read</span><span class="pill">6,550 words</span><span class="pill">26 figures</span><a class="pill" href="#summary">Jump to summary ↓</a><a class="pill explainer" href="../explainers/x07.html">▶ Explainer 7: RAG, end to end</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="semantic_search_and_retrieval_augmented">
+<h1 class="chapter-title">Semantic Search and <span>Retrieval-Augmented Generation</span></h1>
+<p>Search was one of the first language model applications to see broad industry adoption. Months after the release of the seminal <a href="https://oreil.ly/5NRQi" rel="noopener" target="_blank">“BERT: Pre-training of deep bidirectional transformers for language understanding”</a> (2018) paper, Google announced it was using it to power Google Search and that it <a href="https://oreil.ly/Bbnrd" rel="noopener" target="_blank">represented</a> “one of the biggest leaps forward in the history of Search.” Not to be outdone, Microsoft Bing also <a href="https://oreil.ly/Tpylo" rel="noopener" target="_blank">stated</a> that “Starting from April of this year, we used large transformer models to deliver the largest quality improvements to our Bing customers in the past year.”</p>
+<p>This is a clear testament to the power and usefulness of these models. Their addition instantly and dramatically improves some of the most mature, well-maintained systems that billions of people around the planet rely on. The ability they add is called <em>semantic search</em>, which enables searching by meaning, and not simply keyword matching.</p>
+<p>On a separate track, the fast adoption of text generation models led many users to ask the models questions and expect factual answers. And while the models were able to answer fluently and confidently, their answers were not always correct or up-to-date. This problem grew to be known as model “hallucinations,” and one of the leading ways to reduce it is to build systems that can retrieve relevant information and provide it to the LLM to aid it in generating more factual answers. This method, called RAG, is one of the most popular applications of LLMs.</p>
+<section data-type="sect1"><div class="sect1" id="overview_of_semantic_search_and_retriev">
+<h2 id="overview-of-semantic-search-and-rag">Overview of Semantic Search and RAG</h2>
+<p>There’s a lot of research on how to best use language models for search. Three broad categories of these models are dense retrieval, reranking, and RAG. Here is an overview of these three categories that the rest of the chapter will then explain in more detail:</p>
+<dl>
+<dt>Dense retrieval</dt>
+<dd>
+<p>Dense retrieval systems rely on the concept of embeddings, the same concept we’ve encountered in the previous chapters, and turn the search problem into retrieving the nearest neighbors of the search query (after both the query and the documents are converted into embeddings). <a data-type="xref" href="#dense_retrieval_is_one_of_the_key_types">Figure 8-1</a> shows how dense retrieval takes a search query, consults its archive of texts, and outputs a set of relevant results.</p>
+<figure><div class="figure" id="dense_retrieval_is_one_of_the_key_types"><img alt="Figure 8-1. Dense retrieval is one of the key types of semantic search, relying on the similarity of text embeddings to retrieve relevant results." decoding="async" loading="lazy" src="img/holl_0801.webp"/>
+<h6><span class="label">Figure 8-1. </span>Dense retrieval is one of the key types of semantic search, relying on the similarity of text embeddings to retrieve relevant results.</h6>
+</div></figure>
+</dd>
+<dt>Reranking</dt>
+<dd>
+<p>Search systems are often pipelines of multiple steps. A reranking language model is one of these steps and is tasked with scoring the relevance of a subset of results against the query; the order of results is then changed based on these scores. <a data-type="xref" href="#rerankerscomma_the_second_key_type_of_s">Figure 8-2</a> shows how rerankers are different from dense retrieval in that they take an additional input: a set of search results from a previous step in the search pipeline.</p>
+<figure><div class="figure" id="rerankerscomma_the_second_key_type_of_s"><img alt="Figure 8-2. Rerankers, the second key type of semantic search, take a search query and a collection of results, and reorder them by relevance, often resulting in vastly improved results." decoding="async" loading="lazy" src="img/holl_0802.webp"/>
+<h6><span class="label">Figure 8-2. </span>Rerankers, the second key type of semantic search, take a search query and a collection of results, and reorder them by relevance, often resulting in vastly improved results.</h6>
+</div></figure>
+</dd>
+<dt>RAG</dt>
+<dd><p>The growing LLM capability of text generation led to a new type of search systems that include a model that generates an answer in response to a query. <a data-type="xref" href="#a_retrieval_augmented_generation_left_p">Figure 8-3</a> shows an example of such a generative search system.</p>
+<p>Generative search is a subset of a broader type of category of systems better called RAG systems. These are text generation systems that incorporate search capabilities to reduce hallucinations, increase factuality, and/or ground the generation model on a specific dataset.</p></dd>
+</dl>
+<figure><div class="figure" id="a_retrieval_augmented_generation_left_p"><img alt="Figure 8-3. A RAG system formulates an answer to a question and (preferably) cites its information sources." decoding="async" loading="lazy" src="img/holl_0803.webp"/>
+<h6><span class="label">Figure 8-3. </span>A RAG system formulates an answer to a question and (preferably) cites its information sources.</h6>
+</div></figure>
+<p>The rest of the chapter covers these three types of systems in more detail. While these are the major categories, they are not the only LLM applications in the domain of search.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="semantic_search_with_language_models">
+<h2 id="semantic-search-with-language-models">Semantic Search with Language Models</h2>
+<p>Let’s now dive into more detail on the major categories of systems that can upgrade the search capabilities of our language models. We’ll start with dense retrieval and then move on through reranking and RAG.</p>
+<section data-type="sect2"><div class="sect2" id="dense_retrieval">
+<h3 id="dense-retrieval">Dense Retrieval</h3>
+<p>Recall that embeddings turn text into numeric representations. Those can be thought of as points in space, as we can see in <a data-type="xref" href="#the_intuition_of_embeddings_each_text_i">Figure 8-4</a>. Points that are close together mean that the text they represent is similar. So in this example, text 1 and text 2 are more similar to each other (because they are near each other) than text 3 (because it’s farther away).</p>
+<figure><div class="figure" id="the_intuition_of_embeddings_each_text_i"><img alt="Figure 8-4. The intuition of embeddings: each text is a point and texts with similar meaning are close to each other." decoding="async" loading="lazy" src="img/holl_0804.webp"/>
+<h6><span class="label">Figure 8-4. </span>The intuition of embeddings: each text is a point and texts with similar meaning are close to each other.</h6>
+</div></figure>
+<p>This is the property that is used to build search systems. In this scenario, when a user enters a search query, we embed the query, thus projecting it into the same space as our text archive. Then we simply find the nearest documents to the query in that space, and those would be the search results (<a data-type="xref" href="#dense_retrieval_relies_on_the_property">Figure 8-5</a>).</p>
+<figure><div class="figure" id="dense_retrieval_relies_on_the_property"><img alt="Figure 8-5. Dense retrieval relies on the property that search queries will be close to their relevant results." decoding="async" loading="lazy" src="img/holl_0805.webp"/>
+<h6><span class="label">Figure 8-5. </span>Dense retrieval relies on the property that search queries will be close to their relevant results.</h6>
+</div></figure>
+<p>Judging by the distances in <a data-type="xref" href="#dense_retrieval_relies_on_the_property">Figure 8-5</a>, “text 2” is the best result for this query, followed by “text 1.” Two questions could arise here, however:</p>
+<ul>
+<li><p>Should text 3 even be returned as a result? That’s a decision for you, the system designer. It’s sometimes desirable to have a max threshold of similarity score to filter out irrelevant results (in case the corpus has no relevant results for the query).</p></li>
+<li><p>Are a query and its best result semantically similar? Not always. This is why language models need to be trained on question-answer pairs to become better at retrieval. This process is explained in more detail in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>.</p></li>
+</ul>
+<p><a data-type="xref" href="#convert_some_external_knowledge_base_to">Figure 8-6</a> shows how we chunk a document before proceeding to embed each chunk. Those embedding vectors are then stored in the vector database and are ready for retrieval.</p>
+<figure><div class="figure" id="convert_some_external_knowledge_base_to"><img alt="Figure 8-6. Convert some external knowledge base to a vector database. We can then query this vector database for information about the knowledge base." decoding="async" loading="lazy" src="img/holl_0806.webp"/>
+<h6><span class="label">Figure 8-6. </span>Convert some external knowledge base to a vector database. We can then query this vector database for information about the knowledge base.</h6>
+</div></figure>
+<section data-type="sect3"><div class="sect3" id="dense_retrieval_example">
+<h4 id="dense-retrieval-example">Dense retrieval example</h4>
+<p>Let’s take a look at a dense retrieval example by using Cohere to search the Wikipedia page for the film <em>Interstellar</em>. In this example, we will do the following:</p>
+<ol>
+<li>
+<p>Get the text we want to make searchable and apply some light processing to chunk it into sentences.</p>
+</li>
+<li>
+<p>Embed the sentences.</p>
+</li>
+<li>
+<p>Build the search index.</p>
+</li>
+<li>
+<p>Search and see the results.</p>
+</li>
+</ol>
+<p>Get your Cohere API key by signing up at <em><a href="https://oreil.ly/GxrQ1" rel="noopener" target="_blank"><em class="hyperlink">https://oreil.ly/GxrQ1</em></a></em>. Paste it in the following code. You will not have to pay anything to run through this example.</p>
+<p>Let’s import the libraries we’ll need:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">cohere</code>
+<code class="kn">import</code> <code class="nn">numpy</code> <code class="k">as</code> <code class="nn">np</code>
+<code class="kn">import</code> <code class="nn">pandas</code> <code class="k">as</code> <code class="nn">pd</code>
+<code class="kn">from</code> <code class="nn">tqdm</code> <code class="kn">import</code> <code class="n">tqdm</code>
+
+<code class="c1"># Paste your API key here. Remember to not share publicly</code>
+<code class="n">api_key</code> <code class="o">=</code> <code class="s1">''</code>
+
+<code class="c1"># Create and retrieve a Cohere API key from os.cohere.ai</code>
+<code class="n">co</code> <code class="o">=</code> <code class="n">cohere</code><code class="o">.</code><code class="n">Client</code><code class="p">(</code><code class="n">api_key</code><code class="p">)</code></pre></div>
+<section data-type="sect4"><div class="sect4" id="getting_the_text_archive_and_chunking_it">
+<h5 id="getting-the-text-archive-and-chunking-it">Getting the text archive and chunking it</h5>
+<p>Let’s use the first section of the <a href="https://oreil.ly/g4F8w" rel="noopener" target="_blank">Wikipedia article on the film <em>Interstellar</em></a>. We’ll get the text, then break it into sentences:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">text</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">
+</code><code class="s2">Interstellar is a 2014 epic science fiction film co-written, directed, and produced by Christopher Nolan. </code><code class="s2">
+</code><code class="s2">It stars Matthew McConaughey, Anne Hathaway, Jessica Chastain, Bill Irwin, Ellen Burstyn, Matt Damon, and Michael Caine. </code><code class="s2">
+</code><code class="s2">Set in a dystopian future where humanity is struggling to survive, the film follows a group of astronauts who travel through a wormhole near Saturn in search of a new home for mankind.</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Brothers Christopher and Jonathan Nolan wrote the screenplay, which had its origins in a script Jonathan developed in 2007. </code><code class="s2">
+</code><code class="s2">Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar. </code><code class="s2">
+</code><code class="s2">Cinematographer Hoyte van Hoytema shot it on 35 mm movie film in the Panavision anamorphic format and IMAX 70 mm. </code><code class="s2">
+</code><code class="s2">Principal photography began in late 2013 and took place in Alberta, Iceland, and Los Angeles. </code><code class="s2">
+</code><code class="s2">Interstellar uses extensive practical and miniature effects and the company Double Negative created additional digital effects.</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Interstellar premiered on October 26, 2014, in Los Angeles. </code><code class="s2">
+</code><code class="s2">In the United States, it was first released on film stock, expanding to venues using digital projectors. </code><code class="s2">
+</code><code class="s2">The film had a worldwide gross over $677 million (and $773 million with subsequent re-releases), making it the tenth-highest grossing film of 2014. </code><code class="s2">
+</code><code class="s2">It received acclaim for its performances, direction, screenplay, musical score, visual effects, ambition, themes, and emotional weight. </code><code class="s2">
+</code><code class="s2">It has also received praise from many astronomers for its scientific accuracy and portrayal of theoretical astrophysics. Since its premiere, Interstellar gained a cult following,[5] and now is regarded by many sci-fi experts as one of the best science-fiction films of all time.</code><code class="s2">
+</code><code class="s2">Interstellar was nominated for five awards at the 87th Academy Awards, winning Best Visual Effects, and received numerous other accolades</code><code class="s2">"""</code><code>
+</code><code>
+</code><code class="c1"># Split into a list of sentences</code><code>
+</code><code class="n">texts</code><code> </code><code class="o">=</code><code> </code><code class="n">text</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="s1">'</code><code class="s1">.</code><code class="s1">'</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Clean up to remove empty spaces and new lines</code><code>
+</code><code class="n">texts</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="n">t</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="s1">'</code><code class="s1"> </code><strong><code class="se">\n</code></strong><code class="s1">'</code><code class="p">)</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">t</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">texts</code><code class="p">]</code></pre></div>
+</div></section>
+<section data-type="sect4"><div class="sect4" id="embedding_the_text_chunks">
+<h5 id="embedding-the-text-chunks">Embedding the text chunks</h5>
+<p>Let’s now embed the texts. We’ll send them to the Cohere API, and get back a vector for each text:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Get the embeddings</code>
+<code class="n">response</code> <code class="o">=</code> <code class="n">co</code><code class="o">.</code><code class="n">embed</code><code class="p">(</code>
+  <code class="n">texts</code><code class="o">=</code><code class="n">texts</code><code class="p">,</code>
+  <code class="n">input_type</code><code class="o">=</code><code class="s2">"search_document"</code><code class="p">,</code>
+<code class="p">)</code><code class="o">.</code><code class="n">embeddings</code>
+
+<code class="n">embeds</code> <code class="o">=</code> <code class="n">np</code><code class="o">.</code><code class="n">array</code><code class="p">(</code><code class="n">response</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">embeds</code><code class="o">.</code><code class="n">shape</code><code class="p">)</code></pre></div>
+<p>This outputs <code>(15, 4096)</code>, which indicates that we have 15 vectors, each one of size 4,096.</p>
+</div></section>
+<section data-type="sect4"><div class="sect4" id="building_the_search_index">
+<h5 id="building-the-search-index">Building the search index</h5>
+<p>Before we can search, we need to build a search index. An index stores the embeddings and is optimized to quickly retrieve the nearest neighbors even if we have a very large number of points:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">faiss</code>
+<code class="n">dim</code> <code class="o">=</code> <code class="n">embeds</code><code class="o">.</code><code class="n">shape</code><code class="p">[</code><code class="mi">1</code><code class="p">]</code>
+<code class="n">index</code> <code class="o">=</code> <code class="n">faiss</code><code class="o">.</code><code class="n">IndexFlatL2</code><code class="p">(</code><code class="n">dim</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">index</code><code class="o">.</code><code class="n">is_trained</code><code class="p">)</code>
+<code class="n">index</code><code class="o">.</code><code class="n">add</code><code class="p">(</code><code class="n">np</code><code class="o">.</code><code class="n">float32</code><code class="p">(</code><code class="n">embeds</code><code class="p">))</code></pre></div>
+</div></section>
+<section data-type="sect4"><div class="sect4" id="search_the_index">
+<h5 id="search-the-index">Search the index</h5>
+<p>We can now search the dataset using any query we want. We simply embed the query and present its embedding to the index, which will retrieve the most similar sentence from the Wikipedia article.</p>
+<p>Let’s define our search function:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">search</code><code class="p">(</code><code class="n">query</code><code class="p">,</code><code> </code><code class="n">number_of_results</code><code class="o">=</code><code class="mi">3</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>  </code><code>
+</code><code>  </code><code class="c1"># 1. Get the query's embedding</code><code>
+</code><code>  </code><code class="n">query_embed</code><code> </code><code class="o">=</code><code> </code><code class="n">co</code><code class="o">.</code><code class="n">embed</code><code class="p">(</code><code class="n">texts</code><code class="o">=</code><code class="p">[</code><code class="n">query</code><code class="p">]</code><code class="p">,</code><code> </code><code>
+</code><code>                </code><code class="n">input_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">search_query</code><code class="s2">"</code><code class="p">,</code><code class="p">)</code><code class="o">.</code><code class="n">embeddings</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code>
+</code><code>
+</code><code>  </code><code class="c1"># 2. Retrieve the nearest neighbors</code><code>
+</code><code>  </code><code class="n">distances</code><code> </code><code class="p">,</code><code> </code><code class="n">similar_item_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">index</code><code class="o">.</code><code class="n">search</code><code class="p">(</code><code class="n">np</code><code class="o">.</code><code class="n">float32</code><code class="p">(</code><code class="p">[</code><code class="n">query_embed</code><code class="p">]</code><code class="p">)</code><code class="p">,</code><code> </code><code class="n">number_of_results</code><code class="p">)</code><code> </code><code>
+</code><code>
+</code><code>  </code><code class="c1"># 3. Format the results</code><code>
+</code><code>  </code><code class="n">texts_np</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">array</code><code class="p">(</code><code class="n">texts</code><code class="p">)</code><code> </code><code class="c1"># Convert texts list to numpy for easier indexing</code><code>
+</code><code>  </code><code class="n">results</code><code> </code><code class="o">=</code><code> </code><code class="n">pd</code><code class="o">.</code><code class="n">DataFrame</code><code class="p">(</code><code class="n">data</code><code class="o">=</code><code class="p">{</code><code class="s1">'</code><code class="s1">texts</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">texts_np</code><code class="p">[</code><code class="n">similar_item_ids</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">]</code><code class="p">,</code><code> </code><code>
+</code><code>                              </code><code class="s1">'</code><code class="s1">distance</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">distances</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">}</code><code class="p">)</code><code>
+</code><code>  </code><code>
+</code><code>  </code><code class="c1"># 4. Print and return the results</code><code>
+</code><code>  </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">Query:</code><code class="s2">'</code><strong><code class="si">{</code></strong><code class="n">query</code><strong><code class="si">}</code></strong><code class="s2">'</code><strong><code class="se">\n</code></strong><code class="s2">Nearest neighbors:</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>  </code><strong><code class="k">return</code></strong><code> </code><code class="n">results</code></pre></div>
+<p>We are now ready to write a query and search the texts!</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">query</code> <code class="o">=</code> <code class="s2">"how precise was the science"</code>
+<code class="n">results</code> <code class="o">=</code> <code class="n">search</code><code class="p">(</code><code class="n">query</code><code class="p">)</code>
+<code class="n">results</code></pre></div>
+<p class="pagebreak-after">This produces the following output:</p>
+<div class="output">
+<div class="codeblock codeblock-code"><pre data-type="programlisting">
+Query: 'how precise was the science'
+Nearest neighbors:</pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th> </th>
+<th>texts</th>
+<th>distance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>It has also received praise from many astronomers for its scientific accuracy and portrayal of theoretical astrophysics</td>
+<td>10757.379883</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar</td>
+<td>11566.131836</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Interstellar uses extensive practical and miniature effects and the company Double Negative created additional digital effects</td>
+<td>11922.833008</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<p>The first result has the least distance, and so is the most similar to the query. Looking at it, it answers the question perfectly. Notice that this wouldn’t have been possible if we were only doing keyword search because the top result did not include the same keywords in the query.</p>
+<p>We can actually verify that by defining a keyword search function to compare the two. We’ll use the BM25 algorithm, which is one of the leading lexical search methods. See this <a href="https://oreil.ly/M0Jwk" rel="noopener" target="_blank">notebook</a> for the source of these code snippets:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">rank_bm25</code><code> </code><code class="kn">import</code><code> </code><code class="n">BM25Okapi</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">sklearn</code><code class="nn">.</code><code class="nn">feature_extraction</code><code> </code><code class="kn">import</code><code> </code><code class="n">_stop_words</code><code>
+</code><code class="kn">import</code><code> </code><code class="nn">string</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">bm25_tokenizer</code><code class="p">(</code><code class="n">text</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">tokenized_doc</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">token</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">text</code><code class="o">.</code><code class="n">lower</code><code class="p">(</code><code class="p">)</code><code class="o">.</code><code class="n">split</code><code class="p">(</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>        </code><code class="n">token</code><code> </code><code class="o">=</code><code> </code><code class="n">token</code><code class="o">.</code><code class="n">strip</code><code class="p">(</code><code class="n">string</code><code class="o">.</code><code class="n">punctuation</code><code class="p">)</code><code>
+</code><code>
+</code><code>        </code><strong><code class="k">if</code></strong><code> </code><code class="nb">len</code><code class="p">(</code><code class="n">token</code><code class="p">)</code><code> </code><code class="o">&gt;</code><code> </code><code class="mi">0</code><code> </code><strong><code class="ow">and</code></strong><code> </code><code class="n">token</code><code> </code><strong><code class="ow">not</code><code> </code><code class="ow">in</code></strong><code> </code><code class="n">_stop_words</code><code class="o">.</code><code class="n">ENGLISH_STOP_WORDS</code><code class="p">:</code><code>
+</code><code>            </code><code class="n">tokenized_doc</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">token</code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="n">tokenized_doc</code><code>
+</code><code>
+</code><code>
+</code><code class="n">tokenized_corpus</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">passage</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">tqdm</code><code class="p">(</code><code class="n">texts</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">tokenized_corpus</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">bm25_tokenizer</code><code class="p">(</code><code class="n">passage</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>
+</code><code class="n">bm25</code><code> </code><code class="o">=</code><code> </code><code class="n">BM25Okapi</code><code class="p">(</code><code class="n">tokenized_corpus</code><code class="p">)</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">keyword_search</code><code class="p">(</code><code class="n">query</code><code class="p">,</code><code> </code><code class="n">top_k</code><code class="o">=</code><code class="mi">3</code><code class="p">,</code><code> </code><code class="n">num_candidates</code><code class="o">=</code><code class="mi">15</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="s2">"</code><code class="s2">Input question:</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">query</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="c1">##### BM25 search (lexical search) #####</code><code>
+</code><code>    </code><code class="n">bm25_scores</code><code> </code><code class="o">=</code><code> </code><code class="n">bm25</code><code class="o">.</code><code class="n">get_scores</code><code class="p">(</code><code class="n">bm25_tokenizer</code><code class="p">(</code><code class="n">query</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">top_n</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">argpartition</code><code class="p">(</code><code class="n">bm25_scores</code><code class="p">,</code><code> </code><code class="o">-</code><code class="n">num_candidates</code><code class="p">)</code><code class="p">[</code><code class="o">-</code><code class="n">num_candidates</code><code class="p">:</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">bm25_hits</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">{</code><code class="s1">'</code><code class="s1">corpus_id</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">idx</code><code class="p">,</code><code> </code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">bm25_scores</code><code class="p">[</code><code class="n">idx</code><code class="p">]</code><code class="p">}</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">idx</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">top_n</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">bm25_hits</code><code> </code><code class="o">=</code><code> </code><code class="nb">sorted</code><code class="p">(</code><code class="n">bm25_hits</code><code class="p">,</code><code> </code><code class="n">key</code><code class="o">=</code><strong><code class="k">lambda</code></strong><code> </code><code class="n">x</code><code class="p">:</code><code> </code><code class="n">x</code><code class="p">[</code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">reverse</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>    </code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">Top-3 lexical search (BM25) hits</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">hit</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">bm25_hits</code><code class="p">[</code><code class="mi">0</code><code class="p">:</code><code class="n">top_k</code><code class="p">]</code><code class="p">:</code><code>
+</code><code>        </code><code class="nb">print</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\t</code><code class="si">{:.3f}</code><code class="se">\t</code><code class="si">{}</code></strong><code class="s2">"</code><code class="o">.</code><code class="n">format</code><code class="p">(</code><code class="n">hit</code><code class="p">[</code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">texts</code><code class="p">[</code><code class="n">hit</code><code class="p">[</code><code class="s1">'</code><code class="s1">corpus_id</code><code class="s1">'</code><code class="p">]</code><code class="p">]</code><code class="o">.</code><code class="n">replace</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2"> </code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code class="p">)</code></pre></div>
+<p>Now when we search for the same query, we get a different set of results from the dense retrieval search:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">keyword_search</code><code class="p">(</code><code class="n">query</code> <code class="o">=</code> <code class="s2">"how precise was the science"</code><code class="p">)</code></pre></div>
+<p>Results:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Input question: how precise was the science
+Top-3 lexical search (BM25) hits
+      1.789 Interstellar is a 2014 epic science fiction film co-written, directed, and produced by Christopher Nolan
+      1.373 Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar
+      0.000 It stars Matthew McConaughey, Anne Hathaway, Jessica Chastain, Bill Irwin, Ellen Burstyn, Matt Damon, and Michael Caine</pre></div>
+<p>Note that the first result does not really answer the question despite it sharing the word “science” with the query. In the next section, we’ll see how adding a reranker can improve this search system. But before that, let’s complete our overview of dense retrieval by looking at its caveats and go over some methods of breaking down texts into chunks.</p>
+</div></section>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="caveats_of_dense_retrieval">
+<h4 id="caveats-of-dense-retrieval">Caveats of dense retrieval</h4>
+<p>It’s useful to be aware of some of the drawbacks of dense retrieval and how to address them. What happens, for example, if the texts don’t contain the answer? We still get results and their distances. For example:</p>
+<div class="output">
+<div class="codeblock codeblock-code"><pre data-type="programlisting">
+Query:'What is the mass of the moon?'
+Nearest neighbors:</pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th> </th>
+<th>texts</th>
+<th>distance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>The film had a worldwide gross over $677 million (and $773 million with subsequent re-releases), making it the tenth-highest grossing film of 2014</td>
+<td>1.298275</td>
+</tr>
+<tr>
+<td>1</td>
+<td>It has also received praise from many astronomers for its scientific accuracy and portrayal of theoretical astrophysics</td>
+<td>1.324389</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Cinematographer Hoyte van Hoytema shot it on 35 mm movie film in the Panavision anamorphic format and IMAX 70 mm</td>
+<td>1.328375</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<p>In cases like this, one possible heuristic is to set a threshold level—a maximum distance for relevance, for example. A lot of search systems present the user with the best info they can get and leave it up to the user to decide if it’s relevant or not. Tracking the information of whether the user clicked on a result (and were satisfied by it) can improve future versions of the search system.</p>
+<p>Another caveat of dense retrieval is when a user wants to find an exact match for a specific phrase. That’s a case that’s perfect for keyword matching. That’s one reason why hybrid search, which includes both semantic search and keyword search, is advised instead of relying solely on dense retrieval.</p>
+<p>Dense retrieval systems also find it challenging to work properly in domains other than the ones that they were trained on. So, for example, if you train a retrieval model on internet and Wikipedia data, and then deploy it on legal texts (without having enough legal data as part of the training set), the model will not work as well in that legal domain.</p>
+<p>The final thing we’d like to point out is that this is a case where each sentence contained a piece of information, and we showed queries that specifically ask for that information. What about questions whose answers span multiple sentences? This highlights one of the important design parameters of dense retrieval systems: what is the best way to chunk long texts? And why do we need to chunk them in the first place?</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="chunking_long_texts">
+<h4 id="chunking-long-texts">Chunking long texts</h4>
+<p>One limitation of Transformer language models is that they are limited in context sizes, meaning we cannot feed them very long texts that go above the number of words or tokens that the model supports. So how do we embed long texts?</p>
+<p>There are several possible ways, and two possible approaches shown in <a data-type="xref" href="#itapostrophes_possible_to_create_one_ve">Figure 8-7</a> include indexing one vector per document and indexing multiple vectors per <span>document.</span></p>
+<figure><div class="figure" id="itapostrophes_possible_to_create_one_ve"><img alt="Figure 8-7. It’s possible to create one vector representing an entire document, but it’s better for longer documents to be split into smaller chunks that get their own embeddings." decoding="async" loading="lazy" src="img/holl_0807.webp"/>
+<h6><span class="label">Figure 8-7. </span>It’s possible to create one vector representing an entire document, but it’s better for longer documents to be split into smaller chunks that get their own embeddings.</h6>
+</div></figure>
+<section data-type="sect4"><div class="sect4" id="one_vector_per_document">
+<h5 id="one-vector-per-document">One vector per document</h5>
+<p>In this approach, we use a single vector to represent the whole document. The possibilities here include:</p>
+<ul>
+<li>
+<p>Embedding only a representative part of the document and ignoring the rest of the text. This may mean embedding only the title, or only the beginning of the document. This is useful to get quickly started with building a demo but it leaves a lot of information unindexed and therefore unsearchable. As an approach, it may work better for documents where the beginning captures the main points of a document (think: Wikipedia article). But it’s really not the best approach for a real system because a lot of information would be left out of the index and would be unsearchable.</p>
+</li>
+<li>
+<p>Embedding the document in chunks, embedding those chunks, and then aggregating those chunks into a single vector. The usual method of aggregation here is to average those vectors. A downside of this approach is that it results in a highly compressed vector that loses a lot of the information in the document.</p>
+</li>
+</ul>
+<p>This approach can satisfy some information needs, but not others. A lot of the time, a search is for a specific piece of information contained in an article, which is better captured if the concept had its own vector.</p>
+</div></section>
+<section data-type="sect4"><div class="sect4" id="multiple_vectors_per_document">
+<h5 id="multiple-vectors-per-document">Multiple vectors per document</h5>
+<p>In this approach, we chunk the document into smaller pieces, and embed those chunks. Our search index then becomes that of chunk embeddings, not entire document embeddings. <a data-type="xref" href="#several_chunking_methods_and_their_effe">Figure 8-8</a> shows a number of possible text chunking approaches.</p>
+<figure><div class="figure" id="several_chunking_methods_and_their_effe"><img alt="Figure 8-8. Several chunking methods and their effects on the input text. Overlapping chunks can be important to prevent the absence of context." decoding="async" loading="lazy" src="img/holl_0808.webp"/>
+<h6><span class="label">Figure 8-8. </span>Several chunking methods and their effects on the input text. Overlapping chunks can be important to prevent the absence of context.</h6>
+</div></figure>
+<p>The chunking approach is better because it has full coverage of the text and because the vectors tend to capture individual concepts inside the text. This leads to a more expressive search index. <a data-type="xref" href="#a_number_of_possible_options_for_chunki">Figure 8-9</a> shows a number of possible approaches.</p>
+<figure><div class="figure" id="a_number_of_possible_options_for_chunki"><img alt="Figure 8-9. A number of possible options for chunking a document for embedding." decoding="async" loading="lazy" src="img/holl_0809.webp"/>
+<h6><span class="label">Figure 8-9. </span>A number of possible options for chunking a document for embedding.</h6>
+</div></figure>
+<p>The best way of chunking a long text will depend on the types of texts and queries your system anticipates. Approaches include:</p>
+<ul>
+<li>
+<p>Each sentence is a chunk. The issue here is this could be too granular and the vectors don’t capture enough of the context.</p>
+</li>
+<li>
+<p>Each paragraph is a chunk. This is great if the text is made up of short paragraphs. Otherwise, it may be that every 3–8 sentences is a chunk.</p>
+</li>
+<li>
+<p>Some chunks derive a lot of their meaning from the text around them. So we can incorporate some context via:</p>
+<ul>
+<li>
+<p>Adding the title of the document to the chunk.</p>
+</li>
+<li>
+<p>Adding some of the text before and after them to the chunk. This way, the chunks can overlap so they include some surrounding text that also appears in adjacent chunks. This is what we can see in <a data-type="xref" href="#chunking_the_text_into_overlapping_segm">Figure 8-10</a>.</p>
+</li>
+</ul>
+</li>
+</ul>
+<p>Expect more chunking strategies to arise as the field develops—some of which may even use LLMs to dynamically split a text into meaningful chunks.</p>
+<figure><div class="figure" id="chunking_the_text_into_overlapping_segm"><img alt="Figure 8-10. Chunking the text into overlapping segments is one strategy to retain more of the context around different segments." decoding="async" loading="lazy" src="img/holl_0810.webp"/>
+<h6><span class="label">Figure 8-10. </span>Chunking the text into overlapping segments is one strategy to retain more of the context around different segments.</h6>
+</div></figure>
+</div></section>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="nearest_neighbor_search_versus_vector_d">
+<h4 id="nearest-neighbor-search-versus-vector-databases">Nearest neighbor search versus vector databases</h4>
+<p>Once the query is embedded, we need to find the nearest vectors to it from our text archive as we can see in <a data-type="xref" href="#as_we_saw_in_chapter_threecomma_we_can">Figure 8-11</a>. The most straightforward way to find the nearest neighbors is to calculate the distances between the query and the archive. That can easily be done with NumPy and is a reasonable approach if you have thousands or tens of thousands of vectors in your archive.</p>
+<figure><div class="figure" id="as_we_saw_in_chapter_threecomma_we_can"><img alt="Figure 8-11. As we saw in Chapter 3 , we can compare embeddings to quickly find the most similar documents to a query." decoding="async" loading="lazy" src="img/holl_0811.webp"/>
+<h6><span class="label">Figure 8-11. </span>As we saw in <a data-type="xref" href="ch03.html#looking_inside_large_language_models">Chapter 3</a>, we can compare embeddings to quickly find the most similar documents to a query.</h6>
+</div></figure>
+<p>As you scale beyond to the millions of vectors, an optimized approach for retrieval is to rely on approximate nearest neighbor search libraries like Annoy or FAISS. These allow you to retrieve results from massive indexes in milliseconds and some of them can improve their performance by utilizing GPUs and scaling to clusters of machines to serve very large indices.</p>
+<p>Another class of vector retrieval systems are vector databases like Weaviate or Pinecone. A vector database allows you to add or delete vectors without having to rebuild the index. They also provide ways to filter your search or customize it in ways beyond merely vector distances.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="fine_tuning_embedding_models_for_dense">
+<h4 id="fine-tuning-embedding-models-for-dense-retrieval">Fine-tuning embedding models for dense retrieval</h4>
+<p>Just as we discussed in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a> on text classification, we can improve the performance of an LLM on a task using fine-tuning. As in that case, retrieval needs to optimize text embeddings and not simply token embeddings. The process for this fine-tuning is to get training data composed of queries and relevant results.</p>
+<p>Let’s look at one example from our dataset, the sentence “Interstellar premiered on October 26, 2014, in Los Angeles.” Two possible queries where this is a relevant result are:</p>
+<ul class="list_style_type_none">
+<li>
+<p>Relevant query 1: “Interstellar release date”</p>
+</li>
+<li>
+<p>Relevant query 2: “When did Interstellar premier”</p>
+</li>
+</ul>
+<p>The fine-tuning process aims to make the embeddings of these queries close to the embedding of the resulting sentence. It also needs to see negative examples of queries that are not relevant to the sentence, for example:</p>
+<ul class="list_style_type_none">
+<li>
+<p>Irrelevant query: “Interstellar cast”</p>
+</li>
+</ul>
+<p>With these examples, we now have three pairs—two positive pairs and one negative pair. Let’s assume, as we can see in <a data-type="xref" href="#before_fine_tuningcomma_the_embeddings">Figure 8-12</a>, that before fine-tuning, all three queries have the same distance from the result document. That’s not far-fetched because they all talk about <em>Interstellar</em>.</p>
+<figure><div class="figure" id="before_fine_tuningcomma_the_embeddings"><img alt="Figure 8-12. Before fine-tuning, the embeddings of both relevant and irrelevant queries may be close to a particular document." decoding="async" loading="lazy" src="img/holl_0812.webp"/>
+<h6><span class="label">Figure 8-12. </span>Before fine-tuning, the embeddings of both relevant and irrelevant queries may be close to a particular document.</h6>
+</div></figure>
+<p>The fine-tuning step works to make the relevant queries closer to the document and at the same time make irrelevant queries farther from the document. We can see this effect in <a data-type="xref" href="#after_the_fine_tuning_processcomma_the">Figure 8-13</a>.</p>
+<figure><div class="figure" id="after_the_fine_tuning_processcomma_the"><img alt="Figure 8-13. After the fine-tuning process, the text embedding model becomes better at this search task by incorporating how we define relevance on our dataset using the examples we provided of releva" decoding="async" loading="lazy" src="img/holl_0813.webp"/>
+<h6><span class="label">Figure 8-13. </span>After the fine-tuning process, the text embedding model becomes better at this search task by incorporating how we define relevance on our dataset using the examples we provided of relevant and irrelevant documents.</h6>
+</div></figure>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="reranking">
+<h3 id="reranking">Reranking</h3>
+<p>A lot of organizations have already built search systems. For those organizations, an easier way to incorporate language models is as a final step inside their search pipeline. This step is tasked with changing the order of the search results based on relevance to the search query. This one step can vastly improve search results and it’s in fact what Microsoft Bing added to achieve the improvements to search results using BERT-like models. <a data-type="xref" href="#llm_rerankers_operate_as_part_of_a_sear">Figure 8-14</a> shows the structure of a rerank search system serving as the second stage in a two-stage search system.</p>
+<figure><div class="figure" id="llm_rerankers_operate_as_part_of_a_sear"><img alt="Figure 8-14. LLM rerankers operate as part of a search pipeline with the goal of reordering a number of shortlisted search results by relevance." decoding="async" loading="lazy" src="img/holl_0814.webp"/>
+<h6><span class="label">Figure 8-14. </span>LLM rerankers operate as part of a search pipeline with the goal of reordering a number of shortlisted search results by relevance.</h6>
+</div></figure>
+<section data-type="sect3"><div class="sect3" id="reranking_example">
+<h4 id="reranking-example">Reranking example</h4>
+<p>A reranker takes in the search query and a number of search results, and returns the optimal ordering of these documents so the most relevant ones to the query are higher in ranking. Cohere’s <a href="https://oreil.ly/PuCII" rel="noopener" target="_blank">Rerank endpoint</a> is a simple way to start using a first reranker. We simply pass it the query and texts and get the results back. We don’t need to train or tune it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">query</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">how precise was the science</code><code class="s2">"</code><code>
+</code><code class="n">results</code><code> </code><code class="o">=</code><code> </code><code class="n">co</code><code class="o">.</code><code class="n">rerank</code><code class="p">(</code><code class="n">query</code><code class="o">=</code><code class="n">query</code><code class="p">,</code><code> </code><code class="n">documents</code><code class="o">=</code><code class="n">texts</code><code class="p">,</code><code> </code><code class="n">top_n</code><code class="o">=</code><code class="mi">3</code><code class="p">,</code><code> </code><code class="n">return_documents</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">results</code><code class="o">.</code><code class="n">results</code></pre></div>
+<p>We can print these results:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">for</code></strong><code> </code><code class="n">idx</code><code class="p">,</code><code> </code><code class="n">result</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">enumerate</code><code class="p">(</code><code class="n">results</code><code class="o">.</code><code class="n">results</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>  </code><code class="nb">print</code><code class="p">(</code><code class="n">idx</code><code class="p">,</code><code> </code><code class="n">result</code><code class="o">.</code><code class="n">relevance_score</code><code> </code><code class="p">,</code><code> </code><code class="n">result</code><code class="o">.</code><code class="n">document</code><code class="o">.</code><code class="n">text</code><code class="p">)</code></pre></div>
+<p>Output:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+0 0.1698185 It has also received praise from many astronomers for its scientific accuracy and portrayal of theoretical astrophysics
+1 0.07004896 The film had a worldwide gross over $677 million (and $773 million with subsequent re-releases), making it the tenth-highest grossing film of 2014
+2 0.0043994132 Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar</pre></div>
+<p>This shows the reranker is much more confident about the first result, assigning it a relevance score of 0.16, while the other results are scored much lower in relevance.</p>
+<p>In this basic example, we passed our reranker all 15 of our documents. More often, however, our index would have thousands or millions of entries, and we need to shortlist, say one hundred or one thousand results and then present those to the reranker. This shortlisting step is called the <em>first stage</em> of the search pipeline.</p>
+<p>The first-stage retriever can be keyword search, dense retrieval, or better yet—hybrid search that uses both of them. We can revisit our previous example to see how adding a reranker after a keyword search system improves its performance.</p>
+<p>Let’s tweak our keyword search function so it retrieves a list of the top 10 results using keyword search, then use rerank to choose the top 3 results from those 10:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">keyword_and_reranking_search</code><code class="p">(</code><code class="n">query</code><code class="p">,</code><code> </code><code class="n">top_k</code><code class="o">=</code><code class="mi">3</code><code class="p">,</code><code> </code><code class="n">num_candidates</code><code class="o">=</code><code class="mi">10</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="s2">"</code><code class="s2">Input question:</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">query</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="c1">##### BM25 search (lexical search) #####</code><code>
+</code><code>    </code><code class="n">bm25_scores</code><code> </code><code class="o">=</code><code> </code><code class="n">bm25</code><code class="o">.</code><code class="n">get_scores</code><code class="p">(</code><code class="n">bm25_tokenizer</code><code class="p">(</code><code class="n">query</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">top_n</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">argpartition</code><code class="p">(</code><code class="n">bm25_scores</code><code class="p">,</code><code> </code><code class="o">-</code><code class="n">num_candidates</code><code class="p">)</code><code class="p">[</code><code class="o">-</code><code class="n">num_candidates</code><code class="p">:</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">bm25_hits</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">{</code><code class="s1">'</code><code class="s1">corpus_id</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">idx</code><code class="p">,</code><code> </code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">bm25_scores</code><code class="p">[</code><code class="n">idx</code><code class="p">]</code><code class="p">}</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">idx</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">top_n</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">bm25_hits</code><code> </code><code class="o">=</code><code> </code><code class="nb">sorted</code><code class="p">(</code><code class="n">bm25_hits</code><code class="p">,</code><code> </code><code class="n">key</code><code class="o">=</code><strong><code class="k">lambda</code></strong><code> </code><code class="n">x</code><code class="p">:</code><code> </code><code class="n">x</code><code class="p">[</code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">reverse</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>    </code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">Top-3 lexical search (BM25) hits</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">hit</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">bm25_hits</code><code class="p">[</code><code class="mi">0</code><code class="p">:</code><code class="n">top_k</code><code class="p">]</code><code class="p">:</code><code>
+</code><code>        </code><code class="nb">print</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\t</code><code class="si">{:.3f}</code><code class="se">\t</code><code class="si">{}</code></strong><code class="s2">"</code><code class="o">.</code><code class="n">format</code><code class="p">(</code><code class="n">hit</code><code class="p">[</code><code class="s1">'</code><code class="s1">score</code><code class="s1">'</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">texts</code><code class="p">[</code><code class="n">hit</code><code class="p">[</code><code class="s1">'</code><code class="s1">corpus_id</code><code class="s1">'</code><code class="p">]</code><code class="p">]</code><code class="o">.</code><code class="n">replace</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2"> </code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code class="p">)</code><code>
+</code><code>
+</code><code>   </code><code>
+</code><code>    </code><code class="c1">#Add re-ranking</code><code>
+</code><code>    </code><code class="n">docs</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="n">texts</code><code class="p">[</code><code class="n">hit</code><code class="p">[</code><code class="s1">'</code><code class="s1">corpus_id</code><code class="s1">'</code><code class="p">]</code><code class="p">]</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">hit</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">bm25_hits</code><code class="p">]</code><code>
+</code><code>    </code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><strong><code class="se">\n</code></strong><code class="s2">Top-3 hits by rank-API (</code><strong><code class="si">{</code></strong><code class="nb">len</code><code class="p">(</code><code class="n">bm25_hits</code><code class="p">)</code><strong><code class="si">}</code></strong><code class="s2"> BM25 hits re-ranked)</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">results</code><code> </code><code class="o">=</code><code> </code><code class="n">co</code><code class="o">.</code><code class="n">rerank</code><code class="p">(</code><code class="n">query</code><code class="o">=</code><code class="n">query</code><code class="p">,</code><code> </code><code class="n">documents</code><code class="o">=</code><code class="n">docs</code><code class="p">,</code><code> </code><code class="n">top_n</code><code class="o">=</code><code class="n">top_k</code><code class="p">,</code><code> </code><code class="n">return_documents</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>    </code><code class="c1"># print(results.results)</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">hit</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">results</code><code class="o">.</code><code class="n">results</code><code class="p">:</code><code>
+</code><code>        </code><code class="c1"># print(hit)</code><code>
+</code><code>        </code><code class="nb">print</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\t</code><code class="si">{:.3f}</code><code class="se">\t</code><code class="si">{}</code></strong><code class="s2">"</code><code class="o">.</code><code class="n">format</code><code class="p">(</code><code class="n">hit</code><code class="o">.</code><code class="n">relevance_score</code><code class="p">,</code><code> </code><code class="n">hit</code><code class="o">.</code><code class="n">document</code><code class="o">.</code><code class="n">text</code><code class="o">.</code><code class="n">replace</code><code class="p">(</code><code class="s2">"</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2"> </code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code class="p">)</code></pre></div>
+<p>Now we can send our query and check the results of keyword search and then the result of keyword search shortlisting its top 10 results, then pass them on to the reranker:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">keyword_and_reranking_search</code><code class="p">(</code><code class="n">query</code> <code class="o">=</code> <code class="s2">"how precise was the science"</code><code class="p">)</code></pre></div>
+<p>Results:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Input question: how precise was the science
+Top-3 lexical search (BM25) hits
+1.789 Interstellar is a 2014 epic science fiction film co-written, directed, and produced by Christopher Nolan
+1.373 Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar
+0.000 Interstellar uses extensive practical and miniature effects and the company Double Negative created additional digital effects
+
+Top-3 hits by rank-API (10 BM25 hits re-ranked)
+0.004 Caltech theoretical physicist and 2017 Nobel laureate in Physics[4] Kip Thorne was an executive producer, acted as a scientific consultant, and wrote a tie-in book, The Science of Interstellar
+0.004 Set in a dystopian future where humanity is struggling to survive, the film follows a group of astronauts who travel through a wormhole near Saturn in search of a new home for mankind
+0.003 Brothers Christopher and Jonathan Nolan wrote the screenplay, which had its origins in a script Jonathan developed in 2007</pre></div>
+<p>We see that keyword search assigns scores to only two results that share some of the keywords. In the second set of results, the reranker elevates the second result appropriately as the most relevant result for the query. This is a toy example that gives us a glimpse of the effect, but in practice, such a pipeline significantly improves search quality. On a multilingual benchmark like MIRACL, a reranker can <a href="https://oreil.ly/Kq3nA" rel="noopener" target="_blank">boost</a> performance from 36.5 to 62.8, measured as nDCG@10 (more on evaluation later in this chapter).</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="open_source_retrieval_and_reranking_wit">
+<h4 id="open-source-retrieval-and-reranking-with-sentence-transforme">Open source retrieval and reranking with sentence transformers</h4>
+<p>If you want to locally set up retrieval and reranking on your own machine, then you can use the Sentence Transformers library. Refer to the documentation at <a href="https://oreil.ly/jJOhV" rel="noopener" target="_blank"><em class="hyperlink">https://oreil.ly/jJOhV</em></a> for setup. Check the <a href="https://oreil.ly/mDglU" rel="noopener" target="_blank">“Retrieve &amp; Re-Rank” section</a> for instructions and code examples for how to conduct these steps in the library.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="how_reranking_models_work">
+<h4 id="how-reranking-models-work">How reranking models work</h4>
+<p>One popular way of building LLM search rerankers is to present the query and each result to an LLM working as a <em>cross-encoder</em>. This means that a query and possible result are presented to the model at the same time allowing the model to view both these texts before it assigns a relevance score, as we can see in <a data-type="xref" href="#a_reranker_assigns_a_relevance_score_to">Figure 8-15</a>. All of the documents are processed simultaneously as a batch yet each document is evaluated against the query independently. The scores then determine the new order of the results. This method is described in more detail in a paper titled <a href="https://oreil.ly/e3J9i" rel="noopener" target="_blank">“Multi-stage document ranking with BERT”</a> and is sometimes referred to as monoBERT.</p>
+<figure><div class="figure" id="a_reranker_assigns_a_relevance_score_to"><img alt="Figure 8-15. A reranker assigns a relevance score to each document by looking at the document and the query at the same time." decoding="async" loading="lazy" src="img/holl_0815.webp"/>
+<h6><span class="label">Figure 8-15. </span>A reranker assigns a relevance score to each document by looking at the document and the query at the same time.</h6>
+</div></figure>
+<p>This formulation of search as relevance scoring basically boils down to being a classification problem. Given those inputs, the model outputs a score from 0–1 where 0 is irrelevant and 1 is highly relevant. This should be familiar from our classification discussions in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>.</p>
+<p>To learn more about the development of using LLMs for search, <em>"</em><a href="https://oreil.ly/Z1IfS" rel="noopener" target="_blank">Pretrained transformers for text tanking: BERT and beyond</a>" is a highly recommended look at the developments of these models until about 2021.</p>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="retrieval_evaluation_metrics">
+<h3 id="retrieval-evaluation-metrics">Retrieval Evaluation Metrics</h3>
+<p>Semantic search is evaluated using metrics from the Information Retrieval (IR) field. Let’s discuss one of these popular metrics: mean average precision (MAP).</p>
+<p>Evaluating search systems needs three major <a href="https://oreil.ly/ga3Vk" rel="noopener" target="_blank">components</a>: a text archive, a set of queries, and relevance judgments indicating which documents are relevant for each query. We see these components in <a data-type="xref" href="#to_evaluate_search_systemscomma_we_need">Figure 8-16</a>.</p>
+<figure><div class="figure" id="to_evaluate_search_systemscomma_we_need"><img alt="Figure 8-16. To evaluate search systems, we need a test suite including queries and relevance judgments indicating which documents in our archive are relevant for each query." decoding="async" loading="lazy" src="img/holl_0816.webp"/>
+<h6><span class="label">Figure 8-16. </span>To evaluate search systems, we need a test suite including queries and relevance judgments indicating which documents in our archive are relevant for each query.</h6>
+</div></figure>
+<p>Using this test suite, we can proceed to explore evaluating search systems. Let’s start with a simple example. Let’s assume we pass query 1 to two different search systems. And get two sets of results. Say we limit the number of results to three, as we can see in <a data-type="xref" href="#to_compare_two_search_systemscomma_we_p">Figure 8-17</a>.</p>
+<figure><div class="figure" id="to_compare_two_search_systemscomma_we_p"><img alt="Figure 8-17. To compare two search systems, we pass the same query from our test suite to both systems and look at their top results." decoding="async" loading="lazy" src="img/holl_0817.webp"/>
+<h6><span class="label">Figure 8-17. </span>To compare two search systems, we pass the same query from our test suite to both systems and look at their top results.</h6>
+</div></figure>
+<p>To tell which is a better system, we turn to the relevance judgments that we have for the query. <a data-type="xref" href="#looking_at_the_relevance_judgements_fro">Figure 8-18</a> shows which of the returned results are relevant.</p>
+<figure><div class="figure" id="looking_at_the_relevance_judgements_fro"><img alt="Figure 8-18. Looking at the relevance judgments from our test suite, we can see that system 1 did a better job than system 2." decoding="async" loading="lazy" src="img/holl_0818.webp"/>
+<h6><span class="label">Figure 8-18. </span>Looking at the relevance judgments from our test suite, we can see that system 1 did a better job than system 2.</h6>
+</div></figure>
+<p>This shows us a clear case where system 1 is better than system 2. Intuitively, we may just count how many relevant results each system retrieved. System 1 got two out of three correct, and system 2 got only one out of three correct. But what about a case like <a data-type="xref" href="#we_need_a_scoring_system_that_rewards_s">Figure 8-19</a> where both systems only get one relevant result out of three, but they’re in different positions?</p>
+<figure><div class="figure" id="we_need_a_scoring_system_that_rewards_s"><img alt="Figure 8-19. We need a scoring system that rewards system 1 for assigning a high position to a relevant result—even though both systems retrieved only one relevant result in their top three results." decoding="async" loading="lazy" src="img/holl_0819.webp"/>
+<h6><span class="label">Figure 8-19. </span>We need a scoring system that rewards system 1 for assigning a high position to a relevant result—even though both systems retrieved only one relevant result in their top three results.</h6>
+</div></figure>
+<p>In this case, we can intuit that system 1 did a better job than system 2 because the result in the first position (the most important position) is correct. But how can we assign a number or score to how much better that result is? Mean average precision is a measure that is able to quantify this distinction.</p>
+<p>One common way to assign numeric scores in this scenario is average precision, which evaluates system 1’s result for the query to be 1 and system 2’s to be 0.3. So let’s see how average precision is calculated to evaluate one set of results, and then how it’s aggregated to evaluate a system across all the queries in the test suite.</p>
+<section data-type="sect3"><div class="sect3" id="scoring_a_single_query_with_average_pre">
+<h4 id="scoring-a-single-query-with-average-precision">Scoring a single query with average precision</h4>
+<p>To score a search system on this query, we can focus on scoring the relevant documents. Let’s start by looking at a query that only has one relevant document in the test suite.</p>
+<p>The first one is easy: the search system placed the relevant result (the only available one for this query) at the top. This gets the system the perfect score of 1. <a data-type="xref" href="#to_calculate_mean_average_precisioncomm">Figure 8-20</a> shows this calculation: looking at the first position, we have a relevant result leading to a precision at position 1 of 1.0 (calculated as the number of relevant results at position 1, divided by the position we’re currently looking at).</p>
+<figure><div class="figure" id="to_calculate_mean_average_precisioncomm"><img alt="Figure 8-20. To calculate mean average precision, we start by calculating precision at each position, starting with position 1." decoding="async" loading="lazy" src="img/holl_0820.webp"/>
+<h6><span class="label">Figure 8-20. </span>To calculate mean average precision, we start by calculating precision at each position, starting with position 1.</h6>
+</div></figure>
+<p>Since we’re only scoring relevant documents we can ignore the scores of nonrelevant documents and stop our calculation here. What if the system actually placed the only relevant result at the third position, however? How would that affect the score? <a data-type="xref" href="#if_the_system_places_nonrelevant_docume">Figure 8-21</a> shows how that results in a penalty.</p>
+<figure><div class="figure" id="if_the_system_places_nonrelevant_docume"><img alt="Figure 8-21. If the system places nonrelevant documents ahead of a relevant document, its precision score is penalized." decoding="async" loading="lazy" src="img/holl_0821.webp"/>
+<h6><span class="label">Figure 8-21. </span>If the system places nonrelevant documents ahead of a relevant document, its precision score is penalized.</h6>
+</div></figure>
+<p>Let’s now look at a query with more than one relevant document. <a data-type="xref" href="#average_precision_of_a_document_with_mu">Figure 8-22</a> shows that calculation and how averaging now comes into the picture.</p>
+<figure><div class="figure" id="average_precision_of_a_document_with_mu"><img alt="Figure 8-22. Average precision of a document with multiple relevant documents considers the precision at k results of all the relevant documents." decoding="async" loading="lazy" src="img/holl_0822.webp"/>
+<h6><span class="label">Figure 8-22. </span>Average precision of a document with multiple relevant documents considers the precision at k results of all the relevant documents.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="scoring_across_multiple_queries_with_me">
+<h4 id="scoring-across-multiple-queries-with-mean-average-precision">Scoring across multiple queries with mean average precision</h4>
+<p>Now that we’re familiar with precision at k and average precision, we can extend this knowledge to a metric that can score a search system against all the queries in our test suite. That metric is called mean average precision. <a data-type="xref" href="#the_mean_average_precision_takes_into_c">Figure 8-23</a> shows how to calculate this metric by taking the mean of the average precisions of each query.</p>
+<figure><div class="figure" id="the_mean_average_precision_takes_into_c"><img alt="Figure 8-23. The mean average precision takes into consideration the average precision score of a system for every query in the test suite. By averaging them, it produces a single metric that we can u" decoding="async" loading="lazy" src="img/holl_0823.webp"/>
+<h6><span class="label">Figure 8-23. </span>The mean average precision takes into consideration the average precision score of a system for every query in the test suite. By averaging them, it produces a single metric that we can use to compare a search system against another.</h6>
+</div></figure>
+<p>You may be wondering why the same operation is called “mean” and “average.” It’s likely an aesthetic choice because MAP sounds better than average average precision.</p>
+<p>Now we have a single metric that we can use to compare different systems. If you want to learn more about evaluation metrics, see the <a href="https://oreil.ly/oeY4b" rel="noopener" target="_blank">“Evaluation in Information Retrieval” chapter</a> of <em>Introduction to Information Retrieval</em> (Cambridge University Press) by Christopher D. Manning, Prabhakar Raghavan, and Hinrich Schütze.</p>
+<p>In addition to mean average precision, another metric commonly used for search systems is normalized discounted cumulative gain (nDCG), which is more nuanced in that the relevance of documents is not binary (relevant versus not relevant) and one document can be labeled as more relevant than another in the test suite and scoring mechanism.</p>
+</div></section>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="retrieval_augmented_generation_left_par">
+<h2 id="retrieval-augmented-generation-rag">Retrieval-Augmented Generation (RAG)</h2>
+<p>The mass adoption of LLMs quickly led to people asking them questions and expecting factual answers. While the models can answer some questions correctly, they also confidently answer lots of questions incorrectly. The leading method the industry turned to remedy this behavior is RAG, described in the paper <a href="https://oreil.ly/84oHH" rel="noopener" target="_blank">“Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks”</a> (2020)<sup><a data-type="noteref" href="ch08.html#ch01fn46" id="ch01fn46-marker">1</a></sup> and illustrated in <a data-type="xref" href="#a_basic_rag_pipeline_is_made_up_of_a_se">Figure 8-24</a>.</p>
+<figure><div class="figure" id="a_basic_rag_pipeline_is_made_up_of_a_se"><img alt="Figure 8-24. A basic RAG pipeline is made up of a search step followed by a grounded generation step where the LLM is prompted with the question and the information retrieved from the search step." decoding="async" loading="lazy" src="img/holl_0824.webp"/>
+<h6><span class="label">Figure 8-24. </span>A basic RAG pipeline is made up of a search step followed by a grounded generation step where the LLM is prompted with the question and the information retrieved from the search step.</h6>
+</div></figure>
+<p>RAG systems incorporate search capabilities in addition to generation capabilities. They can be seen as an improvement to generation systems because they reduce their hallucinations and improve their factuality. They also enable use cases of “chat with my data” that consumers and companies can use to ground an LLM on internal company data, or a specific data source of interest (e.g., chatting with a book).</p>
+<p>This also extends to search systems. More search engines are incorporating an LLM to summarize results or answer questions submitted to the search engine. Examples include <a href="https://oreil.ly/PrYVM" rel="noopener" target="_blank">Perplexity</a>, <a href="https://oreil.ly/GBd66" rel="noopener" target="_blank">Microsoft Bing AI</a>, and <a href="https://oreil.ly/--C_8" rel="noopener" target="_blank">Google Gemini</a>.</p>
+<section data-type="sect2"><div class="sect2" id="from_search_to_rag">
+<h3 id="from-search-to-rag">From Search to RAG</h3>
+<p>Let’s now turn our search system into a RAG system. We do that by adding an LLM to the end of the search pipeline. We present the question and the top retrieved documents to the LLM, and ask it to answer the question given the context provided by the search results. We can see an example in <a data-type="xref" href="#generative_search_formulates_answers_an">Figure 8-25</a>.</p>
+<p>This generation step is called <em>grounded generation</em> because the retrieved relevant information we provide the LLM establishes a certain context that grounds the LLM in the domain we’re interested in. <a data-type="xref" href="#find_the_most_relevant_information_to_a">Figure 8-26</a> shows how grounded generation fits after search if we continue our embeddings search example from earlier.</p>
+<figure><div class="figure" id="generative_search_formulates_answers_an"><img alt="Figure 8-25. Generative search formulates answers and summaries at the end of a search pipeline while citing its sources (returned by the previous steps in the search system)." decoding="async" loading="lazy" src="img/holl_0825.webp"/>
+<h6><span class="label">Figure 8-25. </span>Generative search formulates answers and summaries at the end of a search pipeline while citing its sources (returned by the previous steps in the search system).</h6>
+</div></figure>
+<figure><div class="figure" id="find_the_most_relevant_information_to_a"><img alt="Figure 8-26. Find the most relevant information to an input prompt by comparing the similarities between embeddings. The most relevant information is added to the prompt before giving it to the LLM." decoding="async" loading="lazy" src="img/holl_0826.webp"/>
+<h6><span class="label">Figure 8-26. </span>Find the most relevant information to an input prompt by comparing the similarities between embeddings. The most relevant information is added to the prompt before giving it to the LLM.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="example_grounded_generation_with_an_llm">
+<h3 id="example-grounded-generation-with-an-llm-api">Example: Grounded Generation with an LLM API</h3>
+<p>Let’s look at how to add a grounded generation step after the search results to create our first RAG system. For this example, we’ll use Cohere’s managed LLM, which builds on the search systems we’ve seen earlier in the chapter. We’ll use embedding search to retrieve the top documents, then we’ll pass those to the <code>co.chat</code> endpoint along with the questions to provide a grounded answer:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">query</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">income generated</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># 1- Retrieval</code><code>
+</code><code class="c1"># We'll use embedding search. But ideally we'd do hybrid</code><code>
+</code><code class="n">results</code><code> </code><code class="o">=</code><code> </code><code class="n">search</code><code class="p">(</code><code class="n">query</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># 2- Grounded Generation</code><code>
+</code><code class="n">docs_dict</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">{</code><code class="s1">'</code><code class="s1">text</code><code class="s1">'</code><code class="p">:</code><code> </code><code class="n">text</code><code class="p">}</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">text</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">results</code><code class="p">[</code><code class="s1">'</code><code class="s1">texts</code><code class="s1">'</code><code class="p">]</code><code class="p">]</code><code>
+</code><code class="n">response</code><code> </code><code class="o">=</code><code> </code><code class="n">co</code><code class="o">.</code><code class="n">chat</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">message</code><code> </code><code class="o">=</code><code> </code><code class="n">query</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">documents</code><code class="o">=</code><code class="n">docs_dict</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="n">response</code><code class="o">.</code><code class="n">text</code><code class="p">)</code></pre></div>
+<p>Result:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+The film generated a worldwide gross of over $677 million, or $773 million with subsequent re-releases.</pre></div>
+<p>We are highlighting some of the text because the model indicated the source for these spans of text to be the first document we passed in:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">citations=[ChatCitation(start=21, end=36, text='worldwide gross', document_ids=['doc_0']), ChatCitation(start=40, end=57, text='over $677 million', document_ids=['doc_0']), ChatCitation(start=62, end=103, text='$773 million with subsequent re-releases.', document_ids=['doc_0'])]
+
+documents=[{'id': 'doc_0', 'text': 'The film had a worldwide gross over $677 million (and $773 million with subsequent re-releases), making it the tenth-highest grossing film of 2014'}]</pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="example_rag_with_local_models">
+<h3 id="example-rag-with-local-models">Example: RAG with Local Models</h3>
+<p>Let us now replicate this basic functionality with local models. We will lose the ability to do span citations and the smaller local model isn’t going to work as well as the larger managed model, but it’s useful to demonstrate the flow. We’ll start by downloading a quantized model.</p>
+<section data-type="sect3"><div class="sect3" id="loading_the_generation_model">
+<h4 id="loading-the-generation-model">Loading the generation model</h4>
+<p>We start by downloading our model:</p>
+<div class="codeblock codeblock-code" data-lang="bash"><pre data-code-language="bash" data-type="programlisting">!wget<code class="w"> </code>https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/resolve/main/Phi-3-mini-4k-instruct-fp16.gguf<code class="w"></code></pre></div>
+<p>Using <code>llama.cpp</code>, <code>llama-cpp-python</code>, and LangChain, we load the text generation model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code> </code><code class="kn">import</code><code> </code><code class="n">LlamaCpp</code><code>
+</code><code>
+</code><code class="c1"># Make sure the model path is correct for your system!</code><code>
+</code><code class="n">llm</code><code> </code><code class="o">=</code><code> </code><code class="n">LlamaCpp</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model_path</code><code class="o">=</code><code class="s2">"</code><code class="s2">Phi-3-mini-4k-instruct-fp16.gguf</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">n_gpu_layers</code><code class="o">=</code><code class="o">-</code><code class="mi">1</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_tokens</code><code class="o">=</code><code class="mi">500</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">n_ctx</code><code class="o">=</code><code class="mi">2048</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">seed</code><code class="o">=</code><code class="mi">42</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">verbose</code><code class="o">=</code><strong><code class="kc">False</code></strong><code>
+</code><code class="p">)</code></pre></div>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="loading_the_embedding_model">
+<h4 id="loading-the-embedding-model">Loading the embedding model</h4>
+<p>Let’s now load an embedding language model. In this example, we will choose the <a href="https://oreil.ly/kMSEh" rel="noopener" target="_blank">BAAI/bge-small-en-v1.5 model</a>. At the time of writing, it is high on <a href="https://oreil.ly/Ugljz" rel="noopener" target="_blank">the MTEB leaderboard</a> for embedding models and relatively small:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">langchain.embeddings.huggingface</code> <code class="kn">import</code> <code class="n">HuggingFaceEmbeddings</code>
+
+<code class="c1"># Embedding model for converting text to numerical representations</code>
+<code class="n">embedding_model</code> <code class="o">=</code> <code class="n">HuggingFaceEmbeddings</code><code class="p">(</code>
+    <code class="n">model_name</code><code class="o">=</code><code class="s1">'thenlper/gte-small'</code>
+<code class="p">)</code></pre></div>
+<p>We can now use the embedding model to set up our vector database:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">langchain.vectorstores</code> <code class="kn">import</code> <code class="n">FAISS</code>
+
+<code class="c1"># Create a local vector database</code>
+<code class="n">db</code> <code class="o">=</code> <code class="n">FAISS</code><code class="o">.</code><code class="n">from_texts</code><code class="p">(</code><code class="n">texts</code><code class="p">,</code> <code class="n">embedding_model</code><code class="p">)</code></pre></div>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="the_rag_prompt">
+<h4 id="the-rag-prompt">The RAG prompt</h4>
+<p>A prompt template plays a vital part in the RAG pipeline. It is the central place where we communicate the relevant documents to the LLM. To do so, we will create an additional input variable named <code>context</code> that can provide the LLM with the retrieved documents:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">langchain</code><code> </code><code class="kn">import</code><code> </code><code class="n">PromptTemplate</code><code>
+</code><code>
+</code><code class="c1"># Create a prompt template</code><code>
+</code><code class="n">template</code><code> </code><code class="o">=</code><code> </code><code class="s2">"""</code><code class="s2">&lt;|user|&gt;</code><code class="s2">
+</code><code class="s2">Relevant information:</code><code class="s2">
+</code><code class="si">{context}</code><code class="s2">
+</code><code class="s2">
+</code><code class="s2">Provide a concise answer the following question using the relevant information provided above:</code><code class="s2">
+</code><code class="si">{question}</code><code class="s2">&lt;|end|&gt;</code><code class="s2">
+</code><code class="s2">&lt;|assistant|&gt;</code><code class="s2">"""</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">PromptTemplate</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">template</code><code class="o">=</code><code class="n">template</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">input_variables</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">context</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">question</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">langchain</code><code class="nn">.</code><code class="nn">chains</code><code> </code><code class="kn">import</code><code> </code><code class="n">RetrievalQA</code><code>
+</code><code>
+</code><code class="c1"># RAG pipeline</code><code>
+</code><code class="n">rag</code><code> </code><code class="o">=</code><code> </code><code class="n">RetrievalQA</code><code class="o">.</code><code class="n">from_chain_type</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">llm</code><code class="o">=</code><code class="n">llm</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">chain_type</code><code class="o">=</code><code class="s1">'</code><code class="s1">stuff</code><code class="s1">'</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">retriever</code><code class="o">=</code><code class="n">db</code><code class="o">.</code><code class="n">as_retriever</code><code class="p">(</code><code class="p">)</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">chain_type_kwargs</code><code class="o">=</code><code class="p">{</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">prompt</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">prompt</code><code>
+</code><code>    </code><code class="p">}</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">verbose</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code></pre></div>
+<p>Now we’re ready to call the model and ask it a question:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">rag</code><code class="o">.</code><code class="n">invoke</code><code class="p">(</code><code class="s1">'Income generated'</code><code class="p">)</code></pre></div>
+<p>Result:</p>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+The Income generated by the film in 2014 was over $677 million worldwide. This made it the tenth-highest grossing film of that year. It should be noted, however, this figure includes both initial ticket sales as well as any subsequent re-releases. With these additional releases, total earnings surged to approximately $773 million. The release format transitioned from traditional film stock projection in theaters to digital projectors once it was expanded to various venues in the United States. This shift might have contributed to wider audience reach and potentially higher grossing figures over time. However, specific data on how this affected total earnings isn't provided in the information above.</pre></div>
+<p>As always, we can adjust the prompt to control the model’s generation (e.g., answer length and tone).</p>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="advanced_rag_techniques">
+<h3 id="advanced-rag-techniques">Advanced RAG Techniques</h3>
+<p>There are several additional techniques to improve the performance of RAG systems. Some of them are laid out here.</p>
+<section data-type="sect3"><div class="sect3" id="query_rewriting">
+<h4 id="query-rewriting">Query rewriting</h4>
+<p>If the RAG system is a chatbot, the preceding simple RAG implementation would likely struggle with the search step if a question is too verbose, or to refer to context in previous messages in the conversation. This is why it’s a good idea to use an LLM to rewrite the query into one that aids the retrieval step in getting the right information. An example of this is a message such as:</p>
+<blockquote>
+<p>User Question: “We have an essay due tomorrow. We have to write about some animal. I love penguins. I could write about them. But I could also write about dolphins. Are they animals? Maybe. Let’s do dolphins. Where do they live for example?”</p>
+</blockquote>
+<p>This should actually be rewritten into a query like:</p>
+<blockquote>
+<p>Query: “Where do dolphins live”</p>
+</blockquote>
+<p>This rewriting behavior can be done through a prompt (or through an API call). Cohere’s API, for example, has a dedicated query-rewriting mode for <code>co.chat</code>.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="multi_query_rag">
+<h4 id="multi-query-rag">Multi-query RAG</h4>
+<p>The next improvement we can introduce is to extend the query rewriting to be able to search multiple queries if more than one is needed to answer a specific question. Take for example:</p>
+<blockquote>
+<p>User Question: “Compare the financial results of Nvidia in 2020 vs. 2023”</p>
+</blockquote>
+<p>We may find one document that contains the results for both years, but more likely, we’re better off making two search queries:</p>
+<blockquote>
+<p>Query 1: “Nvidia 2020 financial results”</p>
+<p>Query 2: “Nvidia 2023 financial results”</p>
+</blockquote>
+<p>We then present the top results of both queries to the model for grounded generation. An additional small improvement here is to also give the query rewriter the option to determine if no search is required and if it can directly generate a confident answer without searching.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="multi_hop_rag">
+<h4 id="multi-hop-rag">Multi-hop RAG</h4>
+<p>A more advanced question may require a series of sequential queries. Take for example a question like:</p>
+<blockquote>
+<p>User Question: “Who are the largest car manufacturers in 2023? Do they each make EVs or not?”</p>
+</blockquote>
+<p>To answer this, the system must first search for:</p>
+<blockquote>
+<p>Step 1, Query 1: “largest car manufacturers 2023”</p>
+</blockquote>
+<p>Then after it gets this information (the result being Toyota, Volkswagen, and Hyundai), it should ask follow-up questions:</p>
+<blockquote>
+<p>Step 2, Query 1: “Toyota Motor Corporation electric vehicles”</p>
+<p>Step 2, Query 2: “Volkswagen AG electric vehicles”</p>
+<p>Step 2, Query 3: “Hyundai Motor Company electric vehicles”</p>
+</blockquote>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="query_routing">
+<h4 id="query-routing">Query routing</h4>
+<p>An additional enhancement is to give the model the ability to search multiple data sources. We can, for example, specify for the model that if it gets a question about HR, it should search the company’s HR information system (e.g., Notion) but if the question is about customer data, that it should search the customer relationship management (CRM) (e.g., Salesforce).</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="agentic_rag">
+<h4 id="agentic-rag">Agentic RAG</h4>
+<p>You may be able to now see that the list of previous enhancements slowly delegates more and more responsibility to the LLM to solve more and more complex problems. This relies on the LLM’s capability to gauge the required information needs as well as its ability to utilize multiple data sources. This new nature of the LLM starts to become closer and closer to an agent that acts on the world. The data sources can also now be abstracted into tools. We saw, for example, that we can search Notion, but by the same token, we should be able to post to Notion as well.</p>
+<p>Not all LLMs will have the RAG capabilities mentioned here. At the time of writing, likely only the largest managed models may be able to attempt this behavior. Thankfully, Cohere’s <a href="https://oreil.ly/i2UXh" rel="noopener" target="_blank">Command R+</a> excels at these tasks and is available as an <a href="https://oreil.ly/Jpypi" rel="noopener" target="_blank">open-weights model</a> as well.</p>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="rag_evaluation">
+<h3 id="rag-evaluation">RAG Evaluation</h3>
+<p>There are still ongoing developments in how to evaluate RAG models. A good paper to read on this topic is <a href="https://oreil.ly/HVbAN" rel="noopener" target="_blank">“Evaluating verifiability in generative search engines”</a> (2023), which runs human evaluations on different generative search systems.<sup><a data-type="noteref" href="ch08.html#ch01fn47" id="ch01fn47-marker">2</a></sup></p>
+<p>It evaluates results along four axes:</p>
+<dl>
+<dt>Fluency</dt>
+<dd>Whether the generated text is fluent and cohesive.</dd>
+<dt>Perceived utility</dt>
+<dd>Whether the generated answer is helpful and informative.</dd>
+<dt>Citation recall</dt>
+<dd>The proportion of generated statements about the external world that are fully supported by their citations.</dd>
+<dt>Citation precision</dt>
+<dd>The proportion of generated citations that support their associated statements.</dd>
+</dl>
+<p>While human evaluation is always preferred, there are approaches that attempt to automate these evaluations by having a capable LLM act as a judge (called <em>LLM-as-a-judge</em>) and score the different generations along the different axes. <a href="https://oreil.ly/6GVMW" rel="noopener" target="_blank">Ragas</a> is a software library that does exactly this. It also scores some additional useful metrics like:</p>
+<dl>
+<dt>Faithfulness</dt>
+<dd>Whether the answer is consistent with the provided context</dd>
+<dt>Answer relevance</dt>
+<dd>How relevant the answer is to the question</dd>
+</dl>
+<p>The <a href="https://oreil.ly/Diugy" rel="noopener" target="_blank">Ragas documentation site</a> provides more details about the formulas to actually calculate these metrics.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00013">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we looked at different ways of using language models to improve existing search systems and even be the core of new, more powerful search systems. These include:</p>
+<ul>
+<li>
+<p>Dense retrieval, which relies on the similarity of text embeddings. These are systems that embed a search query and retrieve the documents with the nearest embeddings to the query’s embedding.</p>
+</li>
+<li>
+<p>Rerankers, systems (like monoBERT) that look at a query and candidate results and score the relevance of each document to that query. These relevance scores are then used to order the shortlisted results according to their relevance to the query, often producing an improved results ranking.</p>
+</li>
+<li>
+<p>RAG, where search systems have a generative LLM at the end of the pipeline to formulate an answer based on retrieved documents while citing sources.</p>
+</li>
+</ul>
+<p>We also looked at one of the possible methods of evaluating search systems. Mean average precision allows us to score search systems to be able to compare across a test suite of queries and their known relevance to the test queries. Evaluating RAG systems requires multiple axes, however, like faithfulness, fluency, and others that can be evaluated by humans or by LLM-as-a-judge.</p>
+<p>In the next chapter, we will explore how language models can be made multimodal and reason not just about text but images as well.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn46"><sup><a href="ch08.html#ch01fn46-marker">1</a></sup> Patrick Lewis et al. “Retrieval-augmented generation for knowledge-intensive NLP tasks.” <em>Advances in Neural Information Processing Systems</em> 33 (2020): 9459–9474.</p><p data-type="footnote" id="ch01fn47"><sup><a href="ch08.html#ch01fn47-marker">2</a></sup> Nelson F. Liu, Tianyi Zhang, and Percy Liang. “Evaluating verifiability in generative search engines.” <em>arXiv preprint arXiv:2304.09848</em> (2023).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch08"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Preface: Preface · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">P</span>Preface</div>
+    <h1>Preface</h1>
+    <div class="meta-row"><span class="pill">⏱ 11 min read</span><span class="pill">2,568 words</span><span class="pill">1 figures</span></div>
+  </header>
+  <article>
+<section data-type="preface"><div class="preface" id="preface">
+<h1 class="chapter-title">Preface</h1>
+<p>Large language models (LLMs) have had a profound and far-reaching impact on the world. By enabling machines to better understand and generate human-like language, LLMs have opened new possibilities in the field of AI and impacted entire industries.</p>
+<p>This book provides a comprehensive and highly visual introduction to the world of LLMs, covering both the conceptual foundations and practical applications. From word representations that preceded deep learning to the cutting-edge (at the time of this writing) Transformer architecture, we will explore the history and evolution of LLMs. We delve into the inner workings of LLMs, exploring their architectures, training methods, and fine-tuning techniques. We also examine various applications of LLMs in text classification, clustering, topic modeling, chatbots, search engines, and more.</p>
+<p>With its unique blend of intuition-building, applications, and illustrative style, we hope that this book provides the ideal foundation for those looking to explore the exciting world of LLMs. Whether you are a beginner or an expert, we invite you to join us on this journey to start building with LLMs.</p>
+<section data-type="sect1"><div class="sect1" id="an_intuition_first_philosophy">
+<h2 id="an-intuition-first-philosophy">An Intuition-First Philosophy</h2>
+<p>The main goal of this book is to provide an <em>intuition</em> into the field of LLMs. The pace of development in the Language AI field is incredibly fast and frustration can build trying to keep up with the latest technologies. Instead, we focus on the fundamentals of LLMs and intend to provide a fun and easy learning process.</p>
+<p>To achieve this <em>intuition-first philosophy</em> we liberally make use of visual language. Illustrations will help give a visual identity to major concepts and processes involved in the learning process of LLMs.<sup><a data-type="noteref" href="preface01.html#ch01fn1" id="ch01fn1-marker">1</a></sup> With our illustrative method of storytelling, we want to take you on a journey to this exciting and potentially world-changing field.</p>
+<p>Throughout the book, we make a clear distinction between representation and generative language models. Representation models are LLMs that do not generate text but are commonly used for task-specific use cases, like classification, whereas generation models are LLMs that generate text, like GPT models. Although generative models are typically the first thing that comes to mind when thinking about LLMs, there is still much use for representation models. We are also loosely using the word “large” in <em>large language models</em> and often elect to simply call them language models as size descriptions are often rather arbitrary and not always indicative of capability.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="prerequisites">
+<h2 id="prerequisites">Prerequisites</h2>
+<p>This book assumes that you have some experience programming in Python and are familiar with the fundamentals of machine learning. The focus will be on building a strong intuition rather than deriving mathematical equations. As such, illustrations combined with hands-on examples will drive the examples and learning through this book. This book assumes no prior knowledge of popular deep learning frameworks such as PyTorch or TensorFlow nor any prior knowledge of generative modeling.</p>
+<p>If you are not familiar with Python, a great place to start is <a href="https://oreil.ly/arcIm" rel="noopener" target="_blank">Learn Python</a>, where you will find many tutorials on the basics of the language. To further ease the learning process, we made all the code available on <a href="https://oreil.ly/kSucO" rel="noopener" target="_blank">Google Colab</a>, a platform where you can run all of the code without the need to install anything locally.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="book_structure">
+<h2 id="book-structure">Book Structure</h2>
+<p>The book is broadly divided into three parts. They are illustrated in <a data-type="xref" href="#all_parts_and_chapters_of_the_bookdot">Figure P-1</a> to give you a full view of the book. Note that each chapter can be read independently, so feel free to skim chapters you are already familiar with.</p>
+<section data-type="sect2"><div class="sect2" id="part_i_concepts">
+<h3 id="part-i-understanding-language-models">Part I: Understanding Language Models</h3>
+<p>In Part I of the book, we explore the inner workings of language models both small and large. We start with an overview of the field and common techniques (see <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>) before moving over to two central components of these models, tokenization and embeddings (see <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>). We finish this part of the book with an updated and expanded version of Jay’s well-known <a href="https://oreil.ly/UI4lN" rel="noopener" target="_blank">Illustrated Transformer</a>, which dives into the architecture of these models (see <a data-type="xref" href="ch03.html#looking_inside_large_language_models">Chapter 3</a>). Many terms and definitions will be introduced that are used throughout the book.</p>
+<figure><div class="figure" id="all_parts_and_chapters_of_the_bookdot"><img alt="Figure P-1. All parts and chapters of the book." decoding="async" loading="lazy" src="img/holl_0001.webp"/>
+<h6><span class="label">Figure P-1. </span>All parts and chapters of the book.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="part_ii_using_pre_trained_language_mode">
+<h3 id="part-ii-using-pretrained-language-models">Part II: Using Pretrained Language Models</h3>
+<p>In Part II of the book, we explore how LLMs can be used through common use cases. We use pretrained models and demonstrate their capabilities without the need to fine-tune them.</p>
+<p>You learn how to use language models for supervised classification (see <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>), text clustering and topic modeling (see <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>), leveraging embedding models for semantic search (see <a data-type="xref" href="ch06.html#prompt_engineering">Chapter 6</a>), generating text (see Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch07.html#advanced_text_generation_techniques_and">7</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch08.html#semantic_search_and_retrieval_augmented">8</a>), and extending the capabilities of text generation to the visual domain (see <a data-type="xref" href="ch09.html#multimodal_large_language_models">Chapter 9</a>).</p>
+<p>Learning these individual language model capabilities will equip you with the skill set to problem-solve with LLMs and build more and more advanced systems and pipelines.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="part_iii_training_and_fine_tuning_langu">
+<h3 id="part-iii-training-and-fine-tuning-language-models">Part III: Training and Fine-Tuning Language Models</h3>
+<p>In Part III of the book, we explore advanced concepts through training and fine-tuning all kinds of language models. We will explore how to create and fine-tune an embedding model (see <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>), review how to fine-tune BERT for classification (see <a data-type="xref" href="ch11.html#fine_tuning_representation_models_for_c">Chapter 11</a>), and end the book with several methods for fine-tuning generation models (see <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>).</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="hardware_and_software_requirements">
+<h2 id="hardware-and-software-requirements">Hardware and Software Requirements</h2>
+<p>Running generative models is generally a compute-intensive task that requires a computer with a strong GPU. Since those are not available to every reader, all examples in this book are made to run using an online platform, namely <a href="https://oreil.ly/HQawv" rel="noopener" target="_blank">Google Colaboratory</a>, often shortened to “Google Colab.” At the time of writing, this platform allows you to use an NVIDIA GPU (T4) for free to run your code. This GPU has 16 GB of VRAM (which is the memory of your GPU), which is the minimum amount of VRAM we expect for the examples throughout the book.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Not all chapters require a minimum of 16 GB VRAM as some examples, like training and fine-tuning, are more compute-intensive than others, such as prompt engineering. In the repository, you will find the minimum GPU requirements for each chapter.</p>
+</div>
+<p>All code, requirements, and additional tutorials are available in <a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank">this book’s repository</a>. If you want to run the examples locally, we recommend access to an NVIDIA GPU with a minimum of 16 GB of VRAM. For a local installation, for example with conda, you can follow this setup to create your environment:</p>
+<div class="codeblock codeblock-code"><pre data-type="programlisting">
+conda create -n thellmbook python=3.10
+conda activate thellmbook</pre></div>
+<p>You can install all the necessary dependencies by forking or cloning the repository and then running the following in your newly created Python 3.10 environment:</p>
+<div class="codeblock codeblock-code" data-lang="bash"><pre data-code-language="bash" data-type="programlisting">
+pip<code class="w"> </code>install<code class="w"> </code>-r<code class="w"> </code>requirements.txt<code class="w"></code></pre></div>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="api_keys">
+<h2 id="api-keys">API Keys</h2>
+<p>We use both open source and proprietary models throughout the examples to demonstrate the advantages and disadvantages of both. For the proprietary models, using OpenAI and Cohere’s offering, you will need to create a free account:</p>
+<dl>
+<dt><a href="https://oreil.ly/M4nAa" rel="noopener" target="_blank">OpenAI</a></dt>
+<dd>Click “sign up” on the site to create a free account. This account allows you to create an API key, which can be used to access GPT-3.5. Then, go to “API keys” to create a secret key.</dd>
+<dt><a href="https://oreil.ly/T63GA" rel="noopener" target="_blank">Cohere</a></dt>
+<dd>Register a free account on the website. Then, go to “API keys” to create a secret key.</dd>
+</dl>
+<p>Note that with both accounts, rate limits apply and that these free API keys only allow for a limited number of calls per minute. Throughout all examples, we have taken that into account and provided local alternatives if necessary.</p>
+<p>For the open source models, you do not need to create an account with the exception of the Llama 2 model in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>. To use that model, you will need a Hugging Face account:</p>
+<dl>
+<dt><a href="https://oreil.ly/_uV3A" rel="noopener" target="_blank">Hugging Face</a></dt>
+<dd>Click “sign up” on the Hugging Face website to create a free account. Then, in “Settings” go to “Access Tokens” to create a token that you can use to download certain LLMs.</dd>
+</dl>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="_conventions_used_in_this_book">
+<h2 id="conventions-used-in-this-book">Conventions Used in This Book</h2>
+<p>The following typographical conventions are used in this book:</p>
+<dl>
+<dt><em>Italic</em></dt>
+<dd>
+<p>Indicates new terms, URLs, email addresses, filenames, and file extensions.</p>
+</dd>
+<dt><code>Constant width</code></dt>
+<dd>
+<p>Used for program listings, as well as within paragraphs to refer to program elements such as variable or function names, databases, data types, environment variables, statements, and keywords.</p>
+</dd>
+<dt><strong><code>Constant width bold</code></strong></dt>
+<dd>
+<p>Shows commands or other text that should be typed literally by the user.</p>
+</dd>
+<dt><em><code>Constant width italic</code></em></dt>
+<dd>
+<p>Shows text that should be replaced with user-supplied values or by values determined by context.</p>
+</dd>
+</dl>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>This element signifies a tip or suggestion.</p>
+</div>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>This element signifies a general note.</p>
+</div>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="_using_code_examples">
+<h2 id="using-code-examples">Using Code Examples</h2>
+
+<p>Supplemental material (code examples, exercises, etc.) is available for download at <a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"><em class="hyperlink">https://github.com/HandsOnLLM/Hands-On-Large-Language-Models</em></a>.</p>
+<p>If you have a technical question or a problem using the code examples, please send email to <a class="email" href="mailto:support@oreilly.com"><em>support@oreilly.com</em></a>.</p>
+<p>This book is here to help you get your job done. In general, if example code is offered with this book, you may use it in your programs and documentation. You do not need to contact us for permission unless you’re reproducing a significant portion of the code. For example, writing a program that uses several chunks of code from this book does not require permission. Selling or distributing examples from O’Reilly books does require permission. Answering a question by citing this book and quoting example code does not require permission. Incorporating a significant amount of example code from this book into your product’s documentation does require permission.</p>
+<p>We appreciate, but generally do not require, attribution. An attribution usually includes the title, author, publisher, and ISBN. For example: “<em>Hands-On Large Language Models</em> by Jay Alammar and Maarten Grootendorst (O’Reilly). Copyright 2024 Jay Alammar and Maarten Pieter Grootendorst, 978-1-098-15096-9.”</p>
+<p>If you feel your use of code examples falls outside fair use or the permission given above, feel free to contact us at <a class="email" href="mailto:permissions@oreilly.com"><em>permissions@oreilly.com</em></a>.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="_safari_books_online">
+<h2 id="o-reilly-online-learning">O’Reilly Online Learning</h2>
+<div class="ormenabled callout callout-note" data-type="note"><h6>Note</h6>
+<p>For more than 40 years, <a class="orm:hideurl" href="https://oreilly.com" rel="noopener" target="_blank"><em class="hyperlink">O’Reilly Media</em></a> has provided technology and business training, knowledge, and insight to help companies succeed.</p>
+</div>
+<p>Our unique network of experts and innovators share their knowledge and expertise through books, articles, and our online learning platform. O’Reilly’s online learning platform gives you on-demand access to live training courses, in-depth learning paths, interactive coding environments, and a vast collection of text and video from O’Reilly and 200+ other publishers. For more information, visit <a class="orm:hideurl" href="https://oreilly.com" rel="noopener" target="_blank"><em>https://oreilly.com</em></a>.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="_how_to_contact_us">
+<h2 id="how-to-contact-us">How to Contact Us</h2>
+<p>Please address comments and questions concerning this book to the publisher:</p>
+<ul class="simplelist">
+<li>O’Reilly Media, Inc.</li>
+<li>1005 Gravenstein Highway North</li>
+<li>Sebastopol, CA 95472</li>
+<li>800-889-8969 (in the United States or Canada)</li>
+<li>707-827-7019 (international or local)</li>
+<li>707-829-0104 (fax)</li>
+<li><a class="email" href="mailto:support@oreilly.com"><em>support@oreilly.com</em></a></li>
+<li><a href="https://www.oreilly.com/about/contact.html" rel="noopener" target="_blank"><em>https://www.oreilly.com/about/contact.html</em></a></li>
+</ul>
+<p>We have a web page for this book, where we list errata, examples, and any additional information. You can access this page at <a href="https://oreil.ly/hands_on_LLMs_1e" rel="noopener" target="_blank"><em>https://oreil.ly/hands_on_LLMs_1e</em></a>.</p>
+
+<p>For news and information about our books and courses, visit <a href="https://oreilly.com" rel="noopener" target="_blank"><em class="hyperlink">https://oreilly.com</em></a>.</p>
+<p>Find us on LinkedIn: <a href="https://linkedin.com/company/oreilly-media" rel="noopener" target="_blank"><em class="hyperlink">https://linkedin.com/company/oreilly-media</em></a>.</p>
+<p>Watch us on YouTube: <a href="https://youtube.com/oreillymedia" rel="noopener" target="_blank"><em class="hyperlink">https://youtube.com/oreillymedia</em></a>.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="acknowledgments">
+<h2 id="acknowledgments">Acknowledgments</h2>
+<p>Writing this book has been an incredible experience, collaboration, and journey <span>for us.</span></p>
+<p>The field of (large) language models is one of the most dynamic areas in technology today, and within the span of writing this book, we have witnessed extraordinary advancements. Yet, despite the rapid pace of change, the fundamental principles remain strikingly consistent which made the writing process particularly intriguing. We are grateful to have had the opportunity to explore this field in-depth at such a pivotal moment.</p>
+<p>Working with our O’Reilly team was incredible! Special thanks to Michele Cronin for her amazing feedback, support, and enthusiasm for this book from day one. We could not have asked for a better editor—you are amazing! Thank you, Nicole Butterfield, for kicking off this book and helping us maintain a structured approach throughout the writing. Thank you to Karen Montgomery for creating our wonderful cover, we love the kangaroo! Big thanks to Kate Dullea for being so patient with us having to go through hundreds of illustrations many times over. The timely early releases by Clare Laylock helped us see our work grow which was a big motivator, thank you. Thanks to Ashley Stussy and Charles Roumeliotis for the development in the final stages of the book and everyone else at O’Reilly who contributed.</p>
+<p>Thanks to our amazing crew of technical reviewers. Invaluable feedback was given by Harm Buisman, Emir Muñoz, Luba Elliott, Guarav Chawla, Rafael V. Pierre, Luba Elliott, Tarun Narayanan, Nikhil Buduma, and Patrick Harrison.</p>
+<h2 id="jay">Jay</h2>
+<p>I’d love to extend my deepest gratitude to my family for their unwavering support and inspiration. I would like to specifically acknowledge my parents, Abdullah and Mishael, and my aunts, Hussah and Aljoharah.</p>
+<p>I’m grateful to the friends, colleagues, and collaborators who helped me understand and explain the tricky concepts covered in this book as well as to the Cohere folks who cultivate a supporting learning and sharing environment. Thank you to Adrien Morisot, Aidan Gomez, Andy Toulis, Anfal Alatawi, Arash Ahmadian, Bharat Venkitesh, Edward Grefenstette, Ivan Zhang, Joao Araújo, Luis Serrano, Matthias Gallé, Meor Amer, Nick Frosst, Patrick Lewis, Phil Blunsom, Sara Hooker, and Suhas Pai.</p>
+<p>I couldn’t conceive of this project getting accomplished to the level it has without the extraordinary talent and tireless effort of Maarten, my coauthor. Your ability to repeatedly nail the technical details (from the pinned version of the nth import dependency to the latest in LLM quantization) while weaving some of the world’s best visual narratives is absolutely breathtaking.</p>
+<p>Lastly, a tip of the hat to the incredible coffee shop scene of Riyadh, Saudi Arabia for supplying me with caffeine and a good place to focus from dawn until midnight. It’s where I read most of these papers and worked out my understanding (looking at you, Elixir Bunn).</p>
+<h2 id="maarten">Maarten</h2>
+<p>I want to begin by expressing my heartfelt appreciation to my coauthor, Jay. Your insights have made this not only possible but incredibly fulfilling. This journey has been nothing short of amazing and collaborating with you has been an absolute joy.</p>
+<p>I want to sincerely thank my wonderful colleagues at IKNL for their continued support throughout this journey. A special mention goes to Harm—our Monday morning coffee breaks discussing this book were a constant source of encouragement.</p>
+<p>Thank you to my family and friends for their unwavering support, and to my parents in particular. Pap, despite the challenges you faced, you always found a way to be there for me when I needed it most, thank you. Mam, the conversations we had as aspiring writers were wonderful and motivated me more than you could ever imagine. Thank you both for your endless support and encouragement.</p>
+<p>Finally, I am at a loss for words to adequately express my gratitude to my wonderful wife, Ilse. Lieverd, your boundless enthusiasm and patience have been legendary, especially when I droned on about the latest LLM developments for hours on end. You are my greatest support. My apologies to my amazing daughter, Sarah. At just two years old, you already have listened to more about large language models than anyone should have to endure in a lifetime! I promise we’ll make up for it with endless playtime and adventures together.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn1"><sup><a href="preface01.html#ch01fn1-marker">1</a></sup> J. Alammar. “Machine learning research communication via illustrated and interactive web articles.” <em>Beyond Static Papers: Rethinking How We Share Scientific Understanding in ML</em>. ICLR 2021 Workshop (2021).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"preface01"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

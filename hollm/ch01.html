@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 1: An Introduction to Large Language Models · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">1</span>Part I · Chapter 1</div>
+    <h1>An Introduction to Large Language Models</h1>
+    <div class="meta-row"><span class="pill">⏱ 42 min read</span><span class="pill">8,059 words</span><span class="pill">32 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="an_introduction_to_large_language_model">
+<h1 class="chapter-title">An Introduction to Large Language Models</h1>
+<p>Humanity is at an inflection point. From 2012 onwards, developments in building AI systems (using deep neural networks) accelerated so that by the end of the decade, they yielded the first software system able to write articles indiscernible from those written by humans. This system was an AI model called Generative Pre-trained Transformer 2, or GPT-2. 2022 marked the release of ChatGPT, which demonstrated how profoundly this technology was poised to revolutionize how we interact with technology and information. Reaching one million active users in five days and then one hundred million active users in two months, the new breed of AI models started out as human-like chatbots but quickly evolved into a monumental shift in our approach to common tasks, like translation, text generation, summarization, and more. It became an invaluable tool for programmers, educators, and researchers.</p>
+<p>The success of ChatGPT was unprecedented and popularized more research into the technology behind it, namely large language models (LLMs). Both proprietary and public models were being released at a steady pace, closing in on, and eventually catching up to the performance of ChatGPT. It is not an exaggeration to state that almost all attention was on LLMs.</p>
+<p>As a result, 2023 will always be known, at least to us, as the year that drastically changed our field, Language Artificial Intelligence (Language AI), a field characterized by the development of systems capable of understanding and generating human language.</p>
+<p>However, LLMs have been around for a while now and smaller models are still relevant to this day. LLMs are much more than just a single model and there are many other techniques and models in the field of language AI that are worth exploring.</p>
+<p>In this book, we aim to give readers a solid understanding of the fundamentals of both LLMs and the field of Language AI in general. This chapter serves as the scaffolding for the rest of the book and will introduce concepts and terms that we will use throughout the chapters.</p>
+<p>But mostly, we intend to answer the following questions in this chapter:</p>
+<ul>
+<li>
+<p>What is Language AI?</p>
+</li>
+<li>
+<p>What are large language models?</p>
+</li>
+<li>
+<p>What are the common use cases and applications of large language models?</p>
+</li>
+<li>
+<p>How can we use large language models ourselves?</p>
+</li>
+</ul>
+<section data-type="sect1"><div class="sect1" id="what_is_language_aiquestion_mark">
+<h2 id="what-is-language-ai">What Is Language AI?</h2>
+<p>The term <em>artificial intelligence</em> (AI) is often used to describe computer systems dedicated to performing tasks close to human intelligence, such as speech recognition, language translation, and visual perception. It is the intelligence of software as opposed to the intelligence of humans.</p>
+<p>Here is a more formal definition by one of the founders of the artificial intelligence discipline:</p>
+<blockquote>
+<p>[Artificial intelligence is] the science and engineering of making intelligent machines, especially intelligent computer programs. It is related to the similar task of using computers to understand human intelligence, but AI does not have to confine itself to methods that are biologically observable.</p>
+<p data-type="attribution">John McCarthy, 2007<sup><a data-type="noteref" href="ch01.html#ch01fn2" id="ch01fn2-marker">1</a></sup></p>
+</blockquote>
+<p>Due to the ever-evolving nature of AI, the term has been used to describe a wide variety of systems, some of which might not truly embody intelligent behavior. For instance, characters in computer games (NPCs [nonplayable characters]) have often been referred to as AI even though many are nothing more than <em>if-else</em> statements.</p>
+<p>Language AI refers to a subfield of AI that focuses on developing technologies capable of understanding, processing, and generating human language. The term <em>Language AI</em> can often be used interchangeably with <em>natural language processing</em> (NLP) with the continued success of machine learning methods in tackling language processing problems.</p>
+<p>We use the term <em>Language AI</em> to encompass technologies that technically might not be LLMs but still have a significant impact on the field, like how retrieval systems can give LLMs superpowers (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>).</p>
+<p>Throughout this book, we want to focus on the models that have had a major role in shaping the field of Language AI. This means exploring more than just LLMs in isolation. That, however, brings us to the question: what are large language models? To begin answering this question in this chapter, let’s first explore the history of Language AI.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="a_recent_history_of_language_ai">
+<h2 id="a-recent-history-of-language-ai">A Recent History of Language AI</h2>
+<p>The history of Language AI encompasses many developments and models aiming to represent and generate language, as illustrated in <a data-type="xref" href="#a_peek_into_the_history_of_language_aid">Figure 1-1</a>.</p>
+<figure><div class="figure" id="a_peek_into_the_history_of_language_aid"><img alt="Figure 1-1. A peek into the history of Language AI." decoding="async" loading="lazy" src="img/holl_0101.webp"/>
+<h6><span class="label">Figure 1-1. </span>A peek into the history of Language AI.</h6>
+</div></figure>
+<p>Language, however, is a tricky concept for computers. Text is unstructured in nature and loses its meaning when represented by zeros and ones (individual characters). As a result, throughout the history of Language AI, there has been a large focus on representing language in a structured manner so that it can more easily be used by computers. Examples of these Language AI tasks are provided in <a data-type="xref" href="#language_ai_is_capable_of_many_tasks_by">Figure 1-2</a>.</p>
+<figure><div class="figure" id="language_ai_is_capable_of_many_tasks_by"><img alt="Figure 1-2. Language AI is capable of many tasks by processing textual input." decoding="async" loading="lazy" src="img/holl_0102.webp"/>
+<h6><span class="label">Figure 1-2. </span>Language AI is capable of many tasks by processing textual input.</h6>
+</div></figure>
+<section data-type="sect2"><div class="sect2" id="representing_language_as_a_bag_of_words">
+<h3 id="representing-language-as-a-bag-of-words">Representing Language as a Bag-of-Words</h3>
+<p>Our history of Language AI starts with a technique called bag-of-words, a method for representing unstructured text.<sup><a data-type="noteref" href="ch01.html#ch01fn3" id="ch01fn3-marker">2</a></sup> It was first mentioned around the 1950s but became popular around the 2000s.</p>
+<p>Bag-of-words works as follows: let’s assume that we have two sentences for which we want to create numerical representations. The first step of the bag-of-words model is <em>tokenization</em>, the process of splitting up the sentences into individual words or subwords (<em>tokens</em>), as illustrated in <a data-type="xref" href="#each_sentence_is_split_into_words_left">Figure 1-3</a>.</p>
+<figure><div class="figure" id="each_sentence_is_split_into_words_left"><img alt="Figure 1-3. Each sentence is split into words (tokens) by splitting on a whitespace." decoding="async" loading="lazy" src="img/holl_0103.webp"/>
+<h6><span class="label">Figure 1-3. </span>Each sentence is split into words (tokens) by splitting on a whitespace.</h6>
+</div></figure>
+<p>The most common method for tokenization is by splitting on a whitespace to create individual words. However, this has its disadvantages as some languages, like Mandarin, do not have whitespaces around individual words. In the next chapter, we will go in depth about tokenization and how that technique influences language models. As illustrated in <a data-type="xref" href="#a_vocabulary_is_created_by_retaining_al">Figure 1-4</a>, after tokenization, we combine all unique words from each sentence to create a vocabulary that we can use to represent the sentences.</p>
+<figure><div class="figure" id="a_vocabulary_is_created_by_retaining_al"><img alt="Figure 1-4. A vocabulary is created by retaining all unique words across both sentences." decoding="async" loading="lazy" src="img/holl_0104.webp"/>
+<h6><span class="label">Figure 1-4. </span>A vocabulary is created by retaining all unique words across both sentences.</h6>
+</div></figure>
+<p>Using our vocabulary, we simply count how often a word in each sentence appears, quite literally creating a bag of words. As a result, a bag-of-words model aims to create representations of text in the form of numbers, also called vectors or vector representations, observed in <a data-type="xref" href="#a_bag_of_words_is_created_by_counting_i">Figure 1-5</a>. Throughout the book, we refer to these kinds of models as <em>representation models</em>.</p>
+<figure><div class="figure" id="a_bag_of_words_is_created_by_counting_i"><img alt="Figure 1-5. A bag-of-words is created by counting individual words. These values are referred to as vector representations." decoding="async" loading="lazy" src="img/holl_0105.webp"/>
+<h6><span class="label">Figure 1-5. </span>A bag-of-words is created by counting individual words. These values are referred to as vector representations.</h6>
+</div></figure>
+<p>Although bag-of-words is a classic method, it is by no means completely obsolete. In <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>, we will explore how it can still be used to complement more recent language models.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="better_representations_with_dense_vecto">
+<h3 id="better-representations-with-dense-vector-embeddings">Better Representations with Dense Vector Embeddings</h3>
+<p>Bag-of-words, although an elegant approach, has a flaw. It considers language to be nothing more than an almost literal bag of words and ignores the semantic nature, or meaning, of text.</p>
+<p>Released in 2013, word2vec was one of the first successful attempts at capturing the meaning of text in <em>embeddings</em>.<sup><a data-type="noteref" href="ch01.html#ch01fn4" id="ch01fn4-marker">3</a></sup> Embeddings are vector representations of data that attempt to capture its meaning. To do so, word2vec learns semantic representations of words by training on vast amounts of textual data, like the entirety of Wikipedia.</p>
+<p>To generate these semantic representations, word2vec leverages <em>neural networks</em>. These networks consist of interconnected layers of nodes that process information. As illustrated in <a data-type="xref" href="#a_neural_network_consists_of_interconne">Figure 1-6</a>, neural networks can have many layers where each connection has a certain weight depending on the input. These weights are often referred to as the <em>parameters</em> of the model.</p>
+<figure><div class="figure" id="a_neural_network_consists_of_interconne"><img alt="Figure 1-6. A neural network consists of interconnected layers of nodes where each connection is a linear equation." decoding="async" loading="lazy" src="img/holl_0106.webp"/>
+<h6><span class="label">Figure 1-6. </span>A neural network consists of interconnected layers of nodes where each connection is a linear equation.</h6>
+</div></figure>
+<p>Using these neural networks, word2vec generates word embeddings by looking at which other words they tend to appear next to in a given sentence. We start by assigning every word in our vocabulary with a vector embedding, say of 50 values for each word initialized with random values. Then in every training step, as illustrated in <a data-type="xref" href="#a_neural_network_is_trained_to_predic">Figure 1-7</a>, we take pairs of words from the training data and a model attempts to predict whether or not they are likely to be neighbors in a sentence.</p>
+<p>During this training process, word2vec learns the relationship between words and distills that information into the embedding. If the two words tend to have the same neighbors, their embeddings will be closer to one another and vice versa. In <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>, we will look closer at word2vec’s training procedure.</p>
+<figure><div class="figure" id="a_neural_network_is_trained_to_predic"><img alt="Figure 1-7. A neural network is trained to predict if two words are neighbors. During this process, the embeddings are updated to be in line with the ground truth." decoding="async" loading="lazy" src="img/holl_0107.webp"/>
+<h6><span class="label">Figure 1-7. </span>A neural network is trained to predict if two words are neighbors. During this process, the embeddings are updated to be in line with the ground truth.</h6>
+</div></figure>
+<p>The resulting embeddings capture the meaning of words but what exactly does that mean? To illustrate this phenomenon, let’s somewhat oversimplify and imagine we have embeddings of several words, namely “apple” and “baby.” Embeddings attempt to capture meaning by representing the properties of words. For instance, the word “baby” might score high on the properties “newborn” and “human” while the word “apple” scores low on these properties.</p>
+<p>As illustrated in <a data-type="xref" href="#the_values_of_embeddings_represent_prop">Figure 1-8</a>, embeddings can have many properties to represent the meaning of a word. Since the size of embeddings is fixed, their properties are chosen to create a mental representation of the word.</p>
+<figure><div class="figure" id="the_values_of_embeddings_represent_prop"><img alt="Figure 1-8. The values of embeddings represent properties that are used to represent words. We may oversimplify by imagining that dimensions represent concepts (which they don’t), but it helps express" decoding="async" loading="lazy" src="img/holl_0108.webp"/>
+<h6><span class="label">Figure 1-8. </span>The values of embeddings represent properties that are used to represent words. We may oversimplify by imagining that dimensions represent concepts (which they don’t), but it helps express the idea.</h6>
+</div></figure>
+<p>In practice, these properties are often quite obscure and seldom relate to a single entity or humanly identifiable concept. However, together, these properties make sense to a computer and serve as a good way to translate human language into computer language.</p>
+<p>Embeddings are tremendously helpful as they allow us to measure the semantic similarity between two words. Using various distance metrics, we can judge how close one word is to another. As illustrated in <a data-type="xref" href="#embeddings_of_words_that_are_similar_wi">Figure 1-9</a>, if we were to compress these embeddings into a two-dimensional representation, you would notice that words with similar meaning tend to be closer. In <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>, we will explore how to compress these embeddings into <em>n</em>-dimensional space.</p>
+<figure><div class="figure" id="embeddings_of_words_that_are_similar_wi"><img alt="Figure 1-9. Embeddings of words that are similar will be close to each other in dimensional space." decoding="async" loading="lazy" src="img/holl_0109.webp"/>
+<h6><span class="label">Figure 1-9. </span>Embeddings of words that are similar will be close to each other in dimensional space.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="types_of_embeddings">
+<h3 id="types-of-embeddings">Types of Embeddings</h3>
+<p>There are many types of embeddings, like word embeddings and sentence embeddings that are used to indicate different levels of abstractions (word versus sentence), as illustrated in <a data-type="xref" href="#embeddings_can_be_created_for_different">Figure 1-10</a>.</p>
+<p>Bag-of-words, for instance, creates embeddings at a document level since it represents the entire document. In contrast, word2vec generates embeddings for words only.</p>
+<p>Throughout the book, embeddings will take on a central role as they are utilized in many use cases, such as classification (see <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>), clustering (see <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>), and semantic search and retrieval-augmented generation (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>). In <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>, we will take our first deep dive into token embeddings.</p>
+<figure><div class="figure" id="embeddings_can_be_created_for_different"><img alt="Figure 1-10. Embeddings can be created for different types of input." decoding="async" loading="lazy" src="img/holl_0110.webp"/>
+<h6><span class="label">Figure 1-10. </span>Embeddings can be created for different types of input.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="encoding_and_decoding_context_with_atte">
+<h3 id="encoding-and-decoding-context-with-attention">Encoding and Decoding Context with Attention</h3>
+<p>The training process of word2vec creates static, downloadable representations of words. For instance, the word “bank” will always have the same embedding regardless of the context in which it is used. However, “bank” can refer to both a financial bank as well as the bank of a river. Its meaning, and therefore its embeddings, should change depending on the context.</p>
+<p>A step in encoding this text was achieved through recurrent neural networks (RNNs). These are variants of neural networks that can model sequences as an additional input.</p>
+<p>To do so, these RNNs are used for two tasks, <em>encoding</em> or representing an input sentence and <em>decoding</em> or generating an output sentence. <a data-type="xref" href="#two_recurrent_neural_networks_left_pare">Figure 1-11</a> illustrates this concept by showing how a sentence like “I love llamas” gets translated to the Dutch “Ik hou van lama’s.”</p>
+<figure><div class="figure" id="two_recurrent_neural_networks_left_pare"><img alt="Figure 1-11. Two recurrent neural networks (decoder and encoder) translating an input sequence from English to Dutch." decoding="async" loading="lazy" src="img/holl_0111.webp"/>
+<h6><span class="label">Figure 1-11. </span>Two recurrent neural networks (decoder and encoder) translating an input sequence from English to Dutch.</h6>
+</div></figure>
+<p>Each step in this architecture is <em>autoregressive</em>. When generating the next word, this architecture needs to consume all previously generated words, as shown in <a data-type="xref" href="#each_previous_output_token_is_used_as_i">Figure 1-12</a>.</p>
+<figure><div class="figure" id="each_previous_output_token_is_used_as_i"><img alt="Figure 1-12. Each previous output token is used as input to generate the next token." decoding="async" loading="lazy" src="img/holl_0112.webp"/>
+<h6><span class="label">Figure 1-12. </span>Each previous output token is used as input to generate the next token.</h6>
+</div></figure>
+<p>The encoding step aims to represent the input as well as possible, generating the context in the form of an embedding, which serves as the input for the decoder. To generate this representation, it takes embeddings as its inputs for words, which means we can use word2vec for the initial representations. In <a data-type="xref" href="#using_wordtwovec_embeddingscomma_a_cont">Figure 1-13</a>, we can observe this process. Note how the inputs are processed sequentially, one at a time, as well as the output.</p>
+<figure><div class="figure" id="using_wordtwovec_embeddingscomma_a_cont"><img alt="Figure 1-13. Using word2vec embeddings, a context embedding is generated that represents the entire sequence." decoding="async" loading="lazy" src="img/holl_0113.webp"/>
+<h6><span class="label">Figure 1-13. </span>Using word2vec embeddings, a context embedding is generated that represents the entire sequence.</h6>
+</div></figure>
+<p>This context embedding, however, makes it difficult to deal with longer sentences since it is merely a single embedding representing the entire input. In 2014, a solution called <a href="https://oreil.ly/SIDnM" rel="noopener" target="_blank"><em>attention</em></a> was introduced that highly improved upon the original architecture.<sup><a data-type="noteref" href="ch01.html#ch01fn5" id="ch01fn5-marker">4</a></sup> Attention allows a model to focus on parts of the input sequence that are relevant to one another (“attend” to each other) and amplify their signal, as shown in <a data-type="xref" href="#attention_allows_a_model_to_quotation_m">Figure 1-14</a>. Attention selectively determines which words are most important in a given sentence.</p>
+<p>For instance, the output word “lama’s” is Dutch for “llamas,” which is why the attention between both is high. Similarly, the words “lama’s” and “I” have lower attention since they aren’t as related. In <a data-type="xref" href="ch03.html#looking_inside_large_language_models">Chapter 3</a>, we will go more in depth on the attention mechanism.</p>
+<figure><div class="figure" id="attention_allows_a_model_to_quotation_m"><img alt="Figure 1-14. Attention allows a model to “attend” to certain parts of sequences that might relate more or less to one another." decoding="async" loading="lazy" src="img/holl_0114.webp"/>
+<h6><span class="label">Figure 1-14. </span>Attention allows a model to “attend” to certain parts of sequences that might relate more or less to one another.</h6>
+</div></figure>
+<p>By adding these attention mechanisms to the decoder step, the RNN can generate signals for each input word in the sequence related to the potential output. Instead of passing only a context embedding to the decoder, the hidden states of all input words are passed. This process is demonstrated in <a data-type="xref" href="#after_generating_the_words_quotation_ma">Figure 1-15</a>.</p>
+<figure><div class="figure" id="after_generating_the_words_quotation_ma"><img alt="Figure 1-15. After generating the words “Ik,” “hou,” and “van,” the attention mechanism of the decoder enables it to focus on the word “llamas” before it generates the Dutch translation (“lama’s”)." decoding="async" loading="lazy" src="img/holl_0115.webp"/>
+<h6><span class="label">Figure 1-15. </span>After generating the words “Ik,” “hou,” and “van,” the attention mechanism of the decoder enables it to focus on the word “llamas” before it generates the Dutch translation (“lama’s”).</h6>
+</div></figure>
+<p>As a result, during the generation of “Ik hou van lama’s,” the RNN keeps track of the words it mostly attends to perform the translation. Compared to word2vec, this architecture allows for representing the sequential nature of text and the context in which it appears by “attending” to the entire sentence. This sequential nature, however, precludes parallelization during training of the model.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="attention_is_all_you_nee">
+<h3 id="attention-is-all-you-need">Attention Is All You Need</h3>
+<p>The true power of attention, and what drives the amazing abilities of large language models, was first explored in the well-known <a href="https://oreil.ly/KGvIj" rel="noopener" target="_blank">“Attention is all you need” paper</a> released in 2017.<sup><a data-type="noteref" href="ch01.html#ch01fn6" id="ch01fn6-marker">5</a></sup> The authors proposed a network architecture called the <em>Transformer</em>, which was solely based on the attention mechanism and removed the recurrence network that we saw previously. Compared to the recurrence network, the Transformer could be trained in parallel, which tremendously sped up training.</p>
+<p>In the Transformer, encoding and decoder components are stacked on top of each other, as illustrated in <a data-type="xref" href="#the_transformer_is_a_combination_of_sta">Figure 1-16</a>. This architecture remains autoregressive, needing to consume each generated word before creating a new word.</p>
+<figure><div class="figure" id="the_transformer_is_a_combination_of_sta"><img alt="Figure 1-16. The Transformer is a combination of stacked encoder and decoder blocks where the input flows through each encoder and decoder." decoding="async" loading="lazy" src="img/holl_0116.webp"/>
+<h6><span class="label">Figure 1-16. </span>The Transformer is a combination of stacked encoder and decoder blocks where the input flows through each encoder and decoder.</h6>
+</div></figure>
+<p>Now, both the encoder and decoder blocks would revolve around attention instead of leveraging an RNN with attention features. The encoder block in the Transformer consists of two parts, <em>self-attention</em> and a <em>feedforward neural network</em>, which are shown in <a data-type="xref" href="#an_encoder_block_revolves_around_self_a">Figure 1-17</a>.</p>
+<figure><div class="figure" id="an_encoder_block_revolves_around_self_a"><img alt="Figure 1-17. An encoder block revolves around self-attention to generate intermediate representations." decoding="async" loading="lazy" src="img/holl_0117.webp"/>
+<h6><span class="label">Figure 1-17. </span>An encoder block revolves around self-attention to generate intermediate representations.</h6>
+</div></figure>
+<p>Compared to previous methods of attention, self-attention can attend to different positions within a single sequence, thereby more easily and accurately representing the input sequence as illustrated in <a data-type="xref" href="#self_attention_attends_to_all_parts_of">Figure 1-18</a>. Instead of processing one token at a time, it can be used to look at the entire sequence in one go.</p>
+<figure><div class="figure" id="self_attention_attends_to_all_parts_of"><img alt="Figure 1-18. Self-attention attends to all parts of the input sequence so that it can “look” both forward and back in a single sequence." decoding="async" loading="lazy" src="img/holl_0118.webp"/>
+<h6><span class="label">Figure 1-18. </span>Self-attention attends to all parts of the input sequence so that it can “look” both forward and back in a single sequence.</h6>
+</div></figure>
+<p>Compared to the encoder, the decoder has an additional layer that pays attention to the output of the encoder (to find the relevant parts of the input). As demonstrated in <a data-type="xref" href="#the_decoder_has_an_additional_attention">Figure 1-19</a>, this process is similar to the RNN attention decoder that we discussed previously.</p>
+<figure><div class="figure" id="the_decoder_has_an_additional_attention"><img alt="Figure 1-19. The decoder has an additional attention layer that attends to the output of the encoder." decoding="async" loading="lazy" src="img/holl_0119.webp"/>
+<h6><span class="label">Figure 1-19. </span>The decoder has an additional attention layer that attends to the output of the encoder.</h6>
+</div></figure>
+<p>As shown in <a data-type="xref" href="#only_attend_to_previous_tokens_to_preve">Figure 1-20</a>, the self-attention layer in the decoder masks future positions so it only attends to earlier positions to prevent leaking information when generating the output.</p>
+<figure><div class="figure" id="only_attend_to_previous_tokens_to_preve"><img alt="Figure 1-20. Only attend to previous tokens to prevent “looking into the future.”" decoding="async" loading="lazy" src="img/holl_0120.webp"/>
+<h6><span class="label">Figure 1-20. </span>Only attend to previous tokens to prevent “looking into the future.”</h6>
+</div></figure>
+<p>Together, these building blocks create the Transformer architecture and are the foundation of many impactful models in Language AI, such as BERT and GPT-1, which we cover later in this chapter. Throughout this book, most models that we will use are Transformer-based models.</p>
+<p>There is much more to the Transformer architecture than what we explored thus far. In Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch02.html#tokens_and_embeddings">2</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch03.html#looking_inside_large_language_models">3</a>, we will go through the many reasons why Transformer models work so well, including multi-head attention, positional embeddings, and layer normalization.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="representation_models_encoder_only_mode">
+<h3 id="representation-models-encoder-only-models">Representation Models: Encoder-Only Models</h3>
+<p>The original Transformer model is an encoder-decoder architecture that serves translation tasks well but cannot easily be used for other tasks, like text classification.</p>
+<p>In 2018, a new architecture called Bidirectional Encoder Representations from Transformers (BERT) was introduced that could be leveraged for a wide variety of tasks and would serve as the foundation of Language AI for years to come.<sup><a data-type="noteref" href="ch01.html#ch01fn7" id="ch01fn7-marker">6</a></sup> BERT is an encoder-only architecture that focuses on representing language, as illustrated in <a data-type="xref" href="#the_architecture_of_a_bert_base_model_w">Figure 1-21</a>. This means that it only uses the encoder and removes the decoder entirely.</p>
+<figure><div class="figure" id="the_architecture_of_a_bert_base_model_w"><img alt="Figure 1-21. The architecture of a BERT base model with 12 encoders." decoding="async" loading="lazy" src="img/holl_0121.webp"/>
+<h6><span class="label">Figure 1-21. </span>The architecture of a BERT base model with 12 encoders.</h6>
+</div></figure>
+<p>These encoder blocks are the same as we saw before: self-attention followed by feedforward neural networks. The input contains an additional token, the <code>[CLS]</code> or classification token, which is used as the representation for the entire input. Often, we use this <code>[CLS]</code> token as the input embedding for fine-tuning the model on specific tasks, like classification.</p>
+<p>Training these encoder stacks can be a difficult task that BERT approaches by adopting a technique called <em>masked language modeling</em> (see Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch02.html#tokens_and_embeddings">2</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch11.html#fine_tuning_representation_models_for_c">11</a>). As shown in <a data-type="xref" href="#train_a_bert_model_by_using_masked_lan">Figure 1-22</a>, this method masks a part of the input for the model to predict. This prediction task is difficult but allows BERT to create more accurate (intermediate) representations of the input.</p>
+<figure><div class="figure" id="train_a_bert_model_by_using_masked_lan"><img alt="Figure 1-22. Train a BERT model by using masked language modeling." decoding="async" loading="lazy" src="img/holl_0122.webp"/>
+<h6><span class="label">Figure 1-22. </span>Train a BERT model by using masked language modeling.</h6>
+</div></figure>
+<p>This architecture and training procedure makes BERT and related architectures incredible at representing contextual language. BERT-like models are commonly used for <em>transfer learning,</em> which involves first pretraining it for language modeling and then fine-tuning it for a specific task. For instance, by training BERT on the entirety of Wikipedia, it learns to understand the semantic and contextual nature of text. Then, as shown in <a data-type="xref" href="#train_a_bert_model_by_using_masked_lang">Figure 1-23</a>, we can use that <em>pretrained</em> model to <em>fine-tune</em> it for a specific task, like text classification.</p>
+<figure><div class="figure" id="train_a_bert_model_by_using_masked_lang"><img alt="Figure 1-23. After pretraining BERT on masked language model, we fine-tune it for specific tasks." decoding="async" loading="lazy" src="img/holl_0123.webp"/>
+<h6><span class="label">Figure 1-23. </span>After pretraining BERT on masked language model, we fine-tune it for specific tasks.</h6>
+</div></figure>
+<p>A huge benefit of pretrained models is that most of the training is already done for us. Fine-tuning on specific tasks is generally less compute-intensive and requires less data. Moreover, BERT-like models generate embeddings at almost every step in their architecture. This also makes BERT models feature extraction machines without the need to fine-tune them on a specific task.</p>
+<p>Encoder-only models, like BERT, will be used in many parts of the book. For years, they have been and are still used for common tasks, including classification tasks (see <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>), clustering tasks (see <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>), and semantic search (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>).</p>
+<p>Throughout the book, we will refer to encoder-only models as <em>representation models</em> to differentiate them from decoder-only, which we refer to as <em>generative models</em>. Note that the main distinction does not lie between the underlying architecture and the way these models work. Representation models mainly focus on representing language, for instance, by creating embeddings, and typically do not generate text. In contrast, generative models focus primarily on generating text and typically are not trained to generate embeddings.</p>
+<p>The distinction between representation and generative models and components will also be shown in most images. Representation models are teal with a small vector icon (to indicate its focus on vectors and embeddings) whilst generative models are pink with a small chat icon (to indicate its generative capabilities).</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="generative_models_decoder_only_models">
+<h3 id="generative-models-decoder-only-models">Generative Models: Decoder-Only Models</h3>
+<p>Similar to the encoder-only architecture of BERT, a decoder-only architecture was proposed in 2018 to target generative tasks.<sup><a data-type="noteref" href="ch01.html#ch01fn8" id="ch01fn8-marker">7</a></sup> This architecture was called a Generative Pre-trained Transformer (GPT) for its generative capabilities (it’s now known as GPT-1 to distinguish it from later versions). As shown in <a data-type="xref" href="#the_architecture_of_a_gpt_onedot_it_use">Figure 1-24</a>, it stacks decoder blocks similar to the encoder-stacked architecture of BERT.</p>
+<p>GPT-1 was trained on a corpus of 7,000 books and Common Crawl, a large dataset of web pages. The resulting model consisted of 117 million <em>parameters</em>. Each parameter is a numerical value that represents the model’s understanding of language.</p>
+<p>If everything remains the same, we expect more parameters to greatly influence the capabilities and performance of language models. Keeping this in mind, we saw larger and larger models being released at a steady pace. As illustrated in <a data-type="xref" href="#gpt_models_quickly_grew_in_size_with_ea">Figure 1-25</a>, GPT-2 had 1.5 billion parameters<sup><a data-type="noteref" href="ch01.html#ch01fn9" id="ch01fn9-marker">8</a></sup> and GPT-3 used 175 billion parameters<sup><a data-type="noteref" href="ch01.html#ch01fn10" id="ch01fn10-marker">9</a></sup> quickly followed.</p>
+<figure><div class="figure" id="the_architecture_of_a_gpt_onedot_it_use"><img alt="Figure 1-24. The architecture of a GPT-1. It uses a decoder-only architecture and removes the encoder-attention block." decoding="async" loading="lazy" src="img/holl_0124.webp"/>
+<h6><span class="label">Figure 1-24. </span>The architecture of a GPT-1. It uses a decoder-only architecture and removes the encoder-attention block.</h6>
+</div></figure>
+<figure><div class="figure" id="gpt_models_quickly_grew_in_size_with_ea"><img alt="Figure 1-25. GPT models quickly grew in size with each iteration." decoding="async" loading="lazy" src="img/holl_0125.webp"/>
+<h6><span class="label">Figure 1-25. </span>GPT models quickly grew in size with each iteration.</h6>
+</div></figure>
+<p>These generative decoder-only models, especially the “larger” models, are commonly referred to as <em>large language models</em> (LLMs). As we will discuss later in this chapter, the term LLM is not only reserved for generative models (decoder-only) but also representation models (encoder-only).</p>
+<p>Generative LLMs, as sequence-to-sequence machines, take in some text and attempt to autocomplete it. Although a handy feature, their true power shone from being trained as a chatbot. Instead of completing a text, what if they could be trained to answer questions? By fine-tuning these models, we can create <em>instruct</em> or <em>chat</em> models that can follow directions.</p>
+<p>As illustrated in <a data-type="xref" href="#generative_llms_take_in_some_input_and">Figure 1-26</a>, the resulting model could take in a user query (<em>prompt</em>) and output a response that would most likely follow that prompt. As such, you will often hear that generative models are <em>completion</em> models.</p>
+<figure><div class="figure" id="generative_llms_take_in_some_input_and"><img alt="Figure 1-26. Generative LLMs take in some input and try to complete it. With instruct models, this is more than just autocomplete and attempts to answer the question." decoding="async" loading="lazy" src="img/holl_0126.webp"/>
+<h6><span class="label">Figure 1-26. </span>Generative LLMs take in some input and try to complete it. With instruct models, this is more than just autocomplete and attempts to answer the question.</h6>
+</div></figure>
+<p>A vital part of these completion models is something called the <em>context length</em> or <em>context window</em>. The context length represents the maximum number of tokens the model can process, as shown in <a data-type="xref" href="#the_context_length_is_the_maximum_conte">Figure 1-27</a>. A large context window allows entire documents to be passed to the LLM. Note that due to the autoregressive nature of these models, the current context length will increase as new tokens are generated.</p>
+<figure><div class="figure" id="the_context_length_is_the_maximum_conte"><img alt="Figure 1-27. The context length is the maximum context an LLM can handle." decoding="async" loading="lazy" src="img/holl_0127.webp"/>
+<h6><span class="label">Figure 1-27. </span>The context length is the maximum context an LLM can handle.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="the_year_of_generative_ai">
+<h3 id="the-year-of-generative-ai">The Year of Generative AI</h3>
+<p>LLMs had a tremendous impact on the field and led some to call 2023 <em>The Year of Generative AI</em> with the release, adoption, and media coverage of ChatGPT (GPT-3.5). When we refer to ChatGPT, we are actually talking about the product and not the underlying model. When it was first released, it was powered by the GPT-3.5 LLM and has since then grown to include several more performant variants, such as GPT-4.<sup><a data-type="noteref" href="ch01.html#ch01fn11" id="ch01fn11-marker">10</a></sup></p>
+<p>GPT-3.5 was not the only model that made its impact in the Year of Generative AI. As illustrated in <a data-type="xref" href="#a_comprehensive_view_into_the_year_of_g">Figure 1-28</a>, both open source and proprietary LLMs have made their way to the people at an incredible pace. These open source base models are often referred to as <em>foundation models</em> and can be fine-tuned for specific tasks, like following instructions.</p>
+<figure><div class="figure" id="a_comprehensive_view_into_the_year_of_g"><img alt="Figure 1-28. A comprehensive view into the Year of Generative AI. Note that many models are still missing from this overview!" decoding="async" loading="lazy" src="img/holl_0128.webp"/>
+<h6><span class="label">Figure 1-28. </span>A comprehensive view into the Year of Generative AI. Note that many models are still missing from this overview!</h6>
+</div></figure>
+<p>Apart from the widely popular Transformer architecture, new promising architectures have emerged such as Mamba<sup><a data-type="noteref" href="ch01.html#ch01fn12" id="ch01fn12-marker">11</a></sup><sup>,</sup><sup><a data-type="noteref" href="ch01.html#ch01fn13" id="ch01fn13-marker">12</a></sup> and RWKV.<sup><a data-type="noteref" href="ch01.html#ch01fn14" id="ch01fn14-marker">13</a></sup> These novel architectures attempt to reach Transformer-level performance with additional advantages, like larger context windows or faster inference.</p>
+<p>These developments exemplify the evolution of the field and showcase 2023 as a truly hectic year for AI. It took all we had to just keep up with the many developments, both within and outside of Language AI.</p>
+<p>As such, this book explores more than just the latest LLMs. We will explore how other models, such as embedding models, encoder-only models, and even bag-of-words can be used to empower LLMs.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="the_moving_definition_of_a_quotation_ma">
+<h2 id="the-moving-definition-of-a-large-language-model">The Moving Definition of a “Large Language Model”</h2>
+<p>In our travels through the recent history of Language AI, we observed that primarily generative decoder-only (Transformer) models are commonly referred to as <em>large language models</em>. Especially if they are considered to be “large.” In practice, this seems like a rather constrained description!</p>
+<p>What if we create a model with the same capabilities as GPT-3 but 10 times smaller? Would such a model fall outside the “large” language model categorization?</p>
+<p>Similarly, what if we released a model as big as GPT-4 that can perform accurate text classification but does not have any generative capabilities? Would it still qualify as a large “language model” if its primary function is not language generation, even though it still represents text?</p>
+<p>The problem with these kinds of definitions is that we exclude capable models. What name we give one model or the other does not change how it behaves.</p>
+<p>Since the definition of the term “large language model” tends to evolve with the release of new models, we want to be explicit in what it means for this book. “Large” is arbitrary and what might be considered a large model today could be small tomorrow. There are currently many names for the same thing and to us, “large language models” are also models that do not generate text and can be run on consumer hardware.</p>
+<p>As such, aside from covering generative models, this book will also cover models with fewer than 1 billion parameters that do not generate text. We will explore how other models, such as embedding models, representation models, and even bag-of-words can be used to empower LLMs.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="the_training_paradigm_of_large_language">
+<h2 id="the-training-paradigm-of-large-language-models">The Training Paradigm of Large Language Models</h2>
+<p>Traditional machine learning generally involves training a model for a specific task, like classification. As shown in <a data-type="xref" href="#traditional_machine_learning_involves_a">Figure 1-29</a>, we consider this to be a one-step process.</p>
+<figure><div class="figure" id="traditional_machine_learning_involves_a"><img alt="Figure 1-29. Traditional machine learning involves a single step: training a model for a specific target task, like classification or regression." decoding="async" loading="lazy" src="img/holl_0129.webp"/>
+<h6><span class="label">Figure 1-29. </span>Traditional machine learning involves a single step: training a model for a specific target task, like classification or regression.</h6>
+</div></figure>
+<p>Creating LLMs, in contrast, typically consists of at least two steps:</p>
+<dl>
+<dt>Language modeling</dt>
+<dd>The first step, called <em>pretraining</em>, takes the majority of computation and training time. An LLM is trained on a vast corpus of internet text allowing the model to learn grammar, context, and language patterns. This broad training phase is not yet directed toward specific tasks or applications beyond predicting the next word. The resulting model is often referred to as a <em>foundation model</em> or <em>base model</em>. These models generally do not follow instructions.</dd>
+<dt>Fine-tuning</dt>
+<dd>The second step, <em>fine-tuning</em> or sometimes <em>post-training</em>, involves using the previously trained model and further training it on a narrower task. This allows the LLM to adapt to specific tasks or to exhibit desired behavior. For example, we could fine-tune a base model to perform well on a classification task or to follow instructions. It saves massive amounts of resources because the pretraining phase is quite costly and generally requires data and computing resources that are out of the reach of most people and organizations. For instance, Llama 2 has been trained on a dataset containing 2 trillion tokens.<sup><a data-type="noteref" href="ch01.html#ch01fn15" id="ch01fn15-marker">14</a></sup> Imagine the compute necessary to create that model! In <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>, we will go over several methods for fine-tuning foundation models on your dataset.</dd>
+</dl>
+<p>Any model that goes through the first step, pretraining, we consider a <em>pretrained model,</em> which also includes fine-tuned models. This two-step approach of training is visualized in <a data-type="xref" href="#compared_to_traditional_machine_learnin">Figure 1-30</a>.</p>
+<figure><div class="figure" id="compared_to_traditional_machine_learnin"><img alt="Figure 1-30. Compared to traditional machine learning, LLM training takes a multistep approach." decoding="async" loading="lazy" src="img/holl_0130.webp"/>
+<h6><span class="label">Figure 1-30. </span>Compared to traditional machine learning, LLM training takes a multistep approach.</h6>
+</div></figure>
+<p>Additional fine-tuning steps can be added to further align the model with the user’s preferences, as we will explore in <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="large_language_model_applications_what">
+<h2 id="large-language-model-applications-what-makes-them-so-useful">Large Language Model Applications: What Makes Them So Useful?</h2>
+<p>The nature of LLMs makes them suitable for a wide range of tasks. With text generation and prompting, it almost seems as if your imagination is the limit. To illustrate, let’s explore some common tasks and techniques:</p>
+<dl>
+<dt>Detecting whether a review left by a customer is positive or negative</dt>
+<dd>This is (supervised) classification and can be handled with both encoder- and decoder-only models either with pretrained models (see <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>) or by fine-tuning models (see <a data-type="xref" href="ch11.html#fine_tuning_representation_models_for_c">Chapter 11</a>).</dd>
+<dt>Developing a system for finding common topics in ticket issues</dt>
+<dd>This is (unsupervised) classification for which we have no predefined labels. We can leverage encoder-only models to perform the classification itself and decoder-only models for labeling the topics (see <a data-type="xref" href="ch05.html#text_clustering_and_topic_modeling">Chapter 5</a>).</dd>
+<dt>Building a system for retrieval and inspection of relevant documents</dt>
+<dd>A major component of language model systems is their ability to add external resources of information. Using semantic search, we can build systems that allow us to easily access and find information for an LLM to use (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>). Improve your system by creating or fine-tuning a custom embedding model (see <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>).</dd>
+<dt>Constructing an LLM chatbot that can leverage external resources, such as tools and documents</dt>
+<dd>This is a combination of techniques that demonstrates how the true power of LLMs can be found through additional components. Methods such as prompt engineering (see <a data-type="xref" href="ch06.html#prompt_engineering">Chapter 6</a>), retrieval-augmented generation (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>), and fine-tuning an LLM (see <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>) are all pieces of the LLM puzzle.</dd>
+<dt>Constructing an LLM capable of writing recipes based on a picture showing the products in your fridge</dt>
+<dd>This is a multimodal task where the LLM takes in an image and reasons about what it sees (see <a data-type="xref" href="ch09.html#multimodal_large_language_models">Chapter 9</a>). LLMs are being adapted to other modalities, such as Vision, which opens a wide variety of interesting use cases.</dd>
+</dl>
+<p>LLM applications are incredibly satisfying to create since they are partially bounded by the things you can imagine. As these models grow more accurate, using them in practice for creative use cases such as role-playing and writing children’s books simply becomes more and more fun.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="responsible_llm_development_and_usage">
+<h2 id="responsible-llm-development-and-usage">Responsible LLM Development and Usage</h2>
+<p>The impact of LLMs has been and likely continues to be significant due to their widespread adoption. As we explore the incredible capabilities of LLMs it is important to keep their societal and ethical implications in mind. Several key points to consider:</p>
+<dl>
+<dt>Bias and fairness</dt>
+<dd>LLMs are trained on large amounts of data that might contain biases. LLMs might learn from these biases, start to reproduce them, and potentially amplify them. Since the data on which LLMs are trained are seldom shared, it remains unclear what potential biases they might contain unless you try them out.</dd>
+<dt>Transparency and accountability</dt>
+<dd>Due to LLMs’ incredible capabilities, it is not always clear when you are talking with a human or an LLM. As such, the usage of LLMs when interacting with humans can have unintended consequences when there is no human in the loop. For instance, LLM-based applications used in the medical field might be regulated as medical devices since they could affect a patient’s well-being.</dd>
+<dt>Generating harmful content</dt>
+<dd>An LLM does not necessarily generate ground-truth content and might confidently output incorrect text. Moreover, they can be used to generate fake news, articles, and other misleading sources of information.</dd>
+<dt>Intellectual property</dt>
+<dd>Is the output of an LLM your intellectual property or that of the LLM’s creator? When the output is similar to a phrase in the training data, does the intellectual property belong to the author of that phrase? Without access to the training data it remains unclear when copyrighted material is being used by the LLM.</dd>
+<dt>Regulation</dt>
+<dd>Due to the enormous impact of LLMs, governments are starting to regulate commercial applications. An example is the <a href="https://oreil.ly/nYgi5" rel="noopener" target="_blank">European AI Act</a>, which regulates the development and deployment of foundation models including LLMs.</dd>
+</dl>
+<p>As you develop and use LLMs, we want to stress the importance of ethical considerations and urge you to learn more about the safe and responsible use of LLMs and AI systems in general.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="limited_resources_are_all_you_need">
+<h2 id="limited-resources-are-all-you-need">Limited Resources Are All You Need</h2>
+<p>The compute resources that we have referenced several times thus far generally relate to the GPU(s) you have available on your system. A powerful GPU (graphics card) will make both training and using LLMs much more efficient and faster.</p>
+<p>In choosing a GPU, an important component is the amount of VRAM (video random-access memory) you have available. This refers to the amount of memory you have available on your GPU. In practice, the more VRAM you have the better. The reason for this is that some models simply cannot be used at all if you do not have sufficient VRAM.</p>
+<p>Because training and fine-tuning LLMs can be an expensive process, GPU-wise, those without a powerful GPU have often been referred to as the GPU-poor. This illustrates the battle for computing resources to train these huge models. To create the Llama 2 family of models, for example, Meta used A100-80 GB GPUs. Assuming renting such a GPU would cost $1.50/hr, the total costs of creating these models would exceed $5,000,000!<sup><a data-type="noteref" href="ch01.html#ch01fn16" id="ch01fn16-marker">15</a></sup></p>
+<p>Unfortunately, there is no single rule to determine exactly how much VRAM you need for a specific model. It depends on the model’s architecture and size, compression technique, context size, backend for running the model, etc.</p>
+<p>This book is for the GPU-poor! We will use models that users can run without the most expensive GPU(s) available or a big budget. To do so, we will make all the code available in Google Colab instances. At the time of writing, a free instance of Google Colab will net you a T4 GPU with 16 GB VRAM, which is the minimum amount of VRAM that we suggest.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="interfacing_with_large_language_models">
+<h2 id="interfacing-with-large-language-models">Interfacing with Large Language Models</h2>
+<p>Interfacing with LLMs is a vital component of not only using them but also developing an understanding of their inner workings. Due to the many developments in the field, there has been an abundance of techniques, methods, and packages for communicating with LLMs. Throughout the book, we intend to explore the most common techniques for doing so, including using both proprietary (closed source) and publicly available open models.</p>
+<section data-type="sect2"><div class="sect2" id="proprietarycomma_private_models">
+<h3 id="proprietary-private-models">Proprietary, Private Models</h3>
+<p>Closed source LLMs are models that do not have their weights and architecture shared with the public. They are developed by specific organizations with their underlying code being kept secret. Examples of such models include OpenAI’s GPT-4 and Anthropic’s Claude. These proprietary models are generally backed by significant commercial support and have been developed and integrated within their services.</p>
+<p>You can access these models through an interface that communicates with the LLM, called an API (application programming interface), as illustrated in <a data-type="xref" href="#closed_source_llms_are_accessed_by_an_i">Figure 1-31</a>. For instance, to use ChatGPT in Python you can use <a href="https://oreil.ly/Vx1m3" rel="noopener" target="_blank">OpenAI’s package</a> to interface with the service without directly accessing it.</p>
+<figure><div class="figure" id="closed_source_llms_are_accessed_by_an_i"><img alt="Figure 1-31. Closed source LLMs are accessed by an interface (API). As a result, details of the LLM itself, including its code and architecture are not shared with the user." decoding="async" loading="lazy" src="img/holl_0131.webp"/>
+<h6><span class="label">Figure 1-31. </span>Closed source LLMs are accessed by an interface (API). As a result, details of the LLM itself, including its code and architecture are not shared with the user.</h6>
+</div></figure>
+<p>A huge benefit of proprietary models is that the user does not need to have a strong GPU to use the LLM. The provider takes care of hosting and running the model and generally has more computing available. There is no expertise necessary concerning hosting and using the model, which lowers the barrier to entry significantly. Moreover, these models tend to be more performant than their open source counterparts due to the significant investment from these organizations.</p>
+<p>A downside to this is that it can be a costly service. The provider manages the risk and costs of hosting the LLM, which often translates to a paid service. Moreover, since there is no direct access to the model, there is no method to fine-tune it yourself. Lastly, your data is shared with the provider, which is not desirable in many common use cases, such as sharing patient data.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="open_models">
+<h3 id="open-models">Open Models</h3>
+<p>Open LLMs are models that share their weights and architecture with the public to use. They are still developed by specific organizations but often share their code for creating or running the model locally—with varying levels of licensing that may or may not allow commercial usage of the model. Cohere’s Command R, the Mistral models, Microsoft’s Phi, and Meta’s Llama models are all examples of open models.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>There are ongoing discussions as to what truly represents an open source model. For instance, some publicly shared models have a permissive commercial license, which means that the model cannot be used for commercial purposes. For many, this is not the true definition of open source, which states that using these models should not have any restrictions. Similarly, the data on which a model is trained as well as its source code are seldom shared.</p>
+</div>
+<p>You can download these models and use them on your device as long as you have a powerful GPU that can handle these kinds of models, as shown in <a data-type="xref" href="#open_source_llms_are_directly_by_the_us">Figure 1-32</a>.</p>
+<figure><div class="figure" id="open_source_llms_are_directly_by_the_us"><img alt="Figure 1-32. Open source LLMs are directly by the user. As a result, details of the LLM itself including its code and architecture are shared with the user." decoding="async" loading="lazy" src="img/holl_0132.webp"/>
+<h6><span class="label">Figure 1-32. </span>Open source LLMs are directly by the user. As a result, details of the LLM itself including its code and architecture are shared with the user.</h6>
+</div></figure>
+<p>A major advantage of these local models is that you, the user, have complete control over the model. You can use the model without depending on the API connection, fine-tune it, and run sensitive data through it. You are not dependent on any service and have complete transparency of the processes that lead to the output of the model. This benefit is enhanced by the large communities that enable these processes, such as <a href="https://oreil.ly/-G52Z" rel="noopener" target="_blank">Hugging Face</a>, demonstrating the possibilities of collaborative efforts.</p>
+<p>A downside is that you need powerful hardware to run these models and even more when training or fine-tuning them. Moreover, it requires specific knowledge to set up and use these models (which we will cover throughout this book).</p>
+<p>We generally prefer using open source models wherever we can. The freedom this gives to play around with options, explore the inner workings, and use the model locally arguably provides more benefits than using proprietary LLMs.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="open_source_frameworks">
+<h3 id="open-source-frameworks">Open Source Frameworks</h3>
+<p>Compared to closed source LLMs, open source LLMs require you to use certain packages to run them. In 2023, many different packages and frameworks were released that, each in their own way, interact with and make use of LLMs. Wading through hundreds upon hundreds of potentially worthwhile frameworks is not the most enjoyable experience.</p>
+<p>As a result, you might even miss your favorite framework in this book!</p>
+<p>Instead of attempting to cover every LLM framework in existence (there are too many, and they continue to grow in number), we aim to provide you with a solid foundation for leveraging LLMs. The idea is that after reading this book, you can easily pick up most other frameworks as they all work in a very similar manner.</p>
+<p>The intuition that we attempt to realize is an important component of this. If you have an intuitive understanding of not only LLMs but also using them in practice with common frameworks, branching out to others should be a straightforward task.</p>
+<p>More specifically, we focus on backend packages. These are packages without a GUI (graphical user interface) that are created for efficiently loading and running any LLM on your device, such as <a href="https://oreil.ly/g2QVa" rel="noopener" target="_blank">llama.cpp</a>, <a href="https://oreil.ly/fE7P3" rel="noopener" target="_blank">LangChain</a>, and the core of many frameworks, <a href="https://oreil.ly/uvKQD" rel="noopener" target="_blank">Hugging Face Transformers</a>.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>We will mostly cover frameworks for interacting with large language models through code. Although it helps you learn the fundamentals of these frameworks, sometimes you just want a ChatGPT-like interface with a local LLM. Fortunately, there are many incredible frameworks that allow for this. A few examples include <a href="https://oreil.ly/hYb_C" rel="noopener" target="_blank">text-generation-webui</a>, <a href="https://oreil.ly/x08L2" rel="noopener" target="_blank">KoboldCpp</a>, and <a href="https://oreil.ly/dLJXI" rel="noopener" target="_blank">LM Studio</a>.</p>
+</div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="generating_your_first_text">
+<h2 id="generating-your-first-text">Generating Your First Text</h2>
+<p>An important component of using language models is selecting them. The main source for finding and downloading LLMs is the <a href="https://oreil.ly/tQobb" rel="noopener" target="_blank">Hugging Face Hub</a>. Hugging Face is the organization behind the well-known Transformers package, which for years has driven the development of language models in general. As the name implies, the package was built on top of the <a href="https://oreil.ly/AV-gJ" rel="noopener" target="_blank"><code>transformers</code> framework</a> that we discussed in <a data-type="xref" href="#a_recent_history_of_language_ai">“A Recent History of Language AI”</a>.</p>
+<p>At the time of writing, you will find more than 800,000 models on Hugging Face’s platform for many different purposes, from LLMs and computer vision models to models that work with audio and tabular data. Here, you can find almost any open source LLM.</p>
+<p>Although we will explore all kinds of models throughout this book, let’s start our first lines of code with a generative model. The main generative model we use throughout the book is Phi-3-mini, which is a relatively small (3.8 billion parameters) but quite performant model.<sup><a data-type="noteref" href="ch01.html#ch01fn17" id="ch01fn17-marker">16</a></sup> Due to its small size, the model can be run on devices with less than 8 GB of VRAM. If you perform quantization, a type of compression that we will further discuss in Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch07.html#advanced_text_generation_techniques_and">7</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch12.html#fine_tuning_generation_models">12</a>, you can use even less than 6 GB of VRAM. Moreover, the model is licensed under the MIT license, which allows the model to be used for commercial purposes without constraints!</p>
+<p>Keep in mind that new and improved LLMs are frequently released. To ensure this book remains current, most examples are designed to work with any LLM. We’ll also highlight different models in the repository associated with this book for you to try out.</p>
+<p>Let’s get started! When you use an LLM, two models are loaded:</p>
+<ul>
+<li>
+<p>The generative model itself</p>
+</li>
+<li>
+<p>Its underlying tokenizer</p>
+</li>
+</ul>
+<p>The tokenizer is in charge of splitting the input text into tokens before feeding it to the generative model. You can find the tokenizer and model on the <a href="https://oreil.ly/lkdG-" rel="noopener" target="_blank">Hugging Face site</a> and only need the corresponding IDs to be passed. In this case, we use “microsoft/Phi-3-mini-4k-instruct” as the main path to the model.</p>
+<p>We can use <code>transformers</code> to load both the tokenizer and model. Note that we assume you have an NVIDIA GPU (<code>device_map="cuda"</code>) but you can choose a different device instead. If you do not have access to a GPU you can use the free Google Colab notebooks we made available in the repository of this book:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoModelForCausalLM</code><code class="p">,</code><code> </code><code class="n">AutoTokenizer</code><code>
+</code><code>
+</code><code class="c1"># Load model and tokenizer</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">microsoft/Phi-3-mini-4k-instruct</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">device_map</code><code class="o">=</code><code class="s2">"</code><code class="s2">cuda</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">torch_dtype</code><code class="o">=</code><code class="s2">"</code><code class="s2">auto</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">trust_remote_code</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">microsoft/Phi-3-mini-4k-instruct</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>Running the code will start downloading the model and depending on your internet connection can take a couple of minutes.</p>
+<p>Although we now have enough to start generating text, there is a nice trick in transformers that simplifies the process, namely <code>transformers.pipeline</code>. It encapsulates the model, tokenizer, and text generation process into a single function:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">pipeline</code><code>
+</code><code>
+</code><code class="c1"># Create a pipeline</code><code>
+</code><code class="n">generator</code><code> </code><code class="o">=</code><code> </code><code class="n">pipeline</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">text-generation</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">return_full_text</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_new_tokens</code><code class="o">=</code><code class="mi">500</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">do_sample</code><code class="o">=</code><strong><code class="kc">False</code></strong><code>
+</code><code class="p">)</code></pre></div>
+<p>The following parameters are worth mentioning:</p>
+<dl>
+<dt><code>return_full_text</code></dt>
+<dd>By setting this to <code>False</code>, the prompt will not be returned but merely the output of the model.</dd>
+<dt><code>max_new_tokens</code></dt>
+<dd>The maximum number of tokens the model will generate. By setting a limit, we prevent long and unwieldy output as some models might continue generating output until they reach their context window.</dd>
+<dt><code>do_sample</code></dt>
+<dd>Whether the model uses a sampling strategy to choose the next token. By setting this to <code>False</code>, the model will always select the next most probable token. In <a data-type="xref" href="ch06.html#prompt_engineering">Chapter 6</a>, we explore several sampling parameters that invoke some creativity in the model’s output.</dd>
+</dl>
+<p>To generate our first text, let’s instruct the model to tell a joke about chickens. To do so, we format the prompt in a list of dictionaries where each dictionary relates to an entity in the conversation. Our role is that of “user” and we use the “content” key to define our prompt:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># The prompt (user input / query)</code>
+<code class="n">messages</code> <code class="o">=</code> <code class="p">[</code>
+    <code class="p">{</code><code class="s2">"role"</code><code class="p">:</code> <code class="s2">"user"</code><code class="p">,</code> <code class="s2">"content"</code><code class="p">:</code> <code class="s2">"Create a funny joke about chickens."</code><code class="p">}</code>
+<code class="p">]</code>
+
+<code class="c1"># Generate output</code>
+<code class="n">output</code> <code class="o">=</code> <code class="n">generator</code><code class="p">(</code><code class="n">messages</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Why don't chickens like to go to the gym? Because they can't crack the egg-sistence of it!</pre></div>
+<p>And that is it! The first text generated in this book was a decent joke about chickens.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00006">
+<h2 id="summary">Summary</h2>
+<p>In this first chapter of the book, we delved into the revolutionary impact LLMs have had on the Language AI field. It has significantly changed our approach to tasks such as translation, classification, summarization, and more. Through a recent history of Language AI, we explored the fundamentals of several types of LLMs, from a simple bag-of-words representation to more complex representations using neural networks.</p>
+<p>We discussed the attention mechanism as a step toward encoding context within models, a vital component of what makes LLMs so capable. We touched on two main categories of models that use this incredible mechanism: representation models (encoder-only) like BERT and generative models (decoder-only) like the GPT family of models. Both categories are considered large language models throughout this book.</p>
+<p>Overall, the chapter provided an overview of the landscape of Language AI, including its applications, societal and ethical implications, and the resources needed to run such models. We ended by generating our first text using Phi-3, a model that will be used throughout the book.</p>
+<p>In the next two chapters, you will learn about some underlying processes. We start by exploring tokenization and embeddings in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>, two often underestimated but vital components of the Language AI field. What follows in <a data-type="xref" href="ch03.html#looking_inside_large_language_models">Chapter 3</a> is an in-depth look into language models where you will discover the precise methods used for generating text.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn2"><sup><a href="ch01.html#ch01fn2-marker">1</a></sup> J. McCarthy (2007). “What is artificial intelligence?” Retrieved from <a href="https://oreil.ly/C7sja" rel="noopener" target="_blank"><em>https://oreil.ly/C7sja</em></a> and <a href="https://oreil.ly/n9X8O" rel="noopener" target="_blank"><em>https://oreil.ly/n9X8O</em></a>.</p><p data-type="footnote" id="ch01fn3"><sup><a href="ch01.html#ch01fn3-marker">2</a></sup> Fabrizio Sebastiani. “Machine learning in automated text categorization.” <em>ACM Computing Surveys (CSUR)</em> 34.1 (2002): 1–47.</p><p data-type="footnote" id="ch01fn4"><sup><a href="ch01.html#ch01fn4-marker">3</a></sup> Tomas Mikolov et al. “Efficient estimation of word representations in vector space.” <em>arXiv preprint arXiv:1301.3781</em> (2013).</p><p data-type="footnote" id="ch01fn5"><sup><a href="ch01.html#ch01fn5-marker">4</a></sup> Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Bengio. “Neural machine translation by jointly learning to align and translate.” <em>arXiv preprint arXiv:1409.0473</em> (2014).</p><p data-type="footnote" id="ch01fn6"><sup><a href="ch01.html#ch01fn6-marker">5</a></sup> Ashish Vaswani et al. “Attention is all you need.” <em>Advances in Neural Information Processing Systems</em> 30 (2017).</p><p data-type="footnote" id="ch01fn7"><sup><a href="ch01.html#ch01fn7-marker">6</a></sup> Jacob Devlin et al. “BERT: Pre-training of deep bidirectional transformers for language understanding.” <em>arXiv preprint arXiv:1810.04805</em> (2018).</p><p data-type="footnote" id="ch01fn8"><sup><a href="ch01.html#ch01fn8-marker">7</a></sup> Alec Radford et al. <a href="https://oreil.ly/8ry5b" rel="noopener" target="_blank">“Improving language understanding by generative pre-training”</a>, (2018).</p><p data-type="footnote" id="ch01fn9"><sup><a href="ch01.html#ch01fn9-marker">8</a></sup> Alec Radford et al. “Language models are unsupervised multitask learners.” <em>OpenAI Blog</em> 1.8 (2019): 9.</p><p data-type="footnote" id="ch01fn10"><sup><a href="ch01.html#ch01fn10-marker">9</a></sup> Tom Brown et al. “Language models are few-shot learners.” <em>Advances in Neural Information Processing Systems</em> 33 (2020): 1877–1901.</p><p data-type="footnote" id="ch01fn11"><sup><a href="ch01.html#ch01fn11-marker">10</a></sup> OpenAI, “Gpt-4 technical report.” <em>arXiv preprint arXiv:2303.08774</em> (2023).</p><p data-type="footnote" id="ch01fn12"><sup><a href="ch01.html#ch01fn12-marker">11</a></sup> Albert Gu and Tri Dao. “Mamba: Linear-time sequence modeling with selective state spaces.” <em>arXiv preprint arXiv:2312.00752</em> (2023).</p><p data-type="footnote" id="ch01fn13"><sup><a href="ch01.html#ch01fn13-marker">12</a></sup> See <a href="https://oreil.ly/ikVmy" rel="noopener" target="_blank">“A Visual Guide to Mamba and State Space Models”</a> for an illustrated and visual guide to Mamba as an alternative to the Transformer architecture.</p><p data-type="footnote" id="ch01fn14"><sup><a href="ch01.html#ch01fn14-marker">13</a></sup> Bo Peng et al. “RWKV: Reinventing RNNs for the transformer era.” <em>arXiv preprint arXiv:2305.13048</em> (2023).</p><p data-type="footnote" id="ch01fn15"><sup><a href="ch01.html#ch01fn15-marker">14</a></sup> Hugo Touvron et al. “Llama 2: Open foundation and fine-tuned chat models.” <em>arXiv preprint arXiv:2307.09288</em> (2023).</p><p data-type="footnote" id="ch01fn16"><sup><a href="ch01.html#ch01fn16-marker">15</a></sup> The models were <a href="https://oreil.ly/PSbVT" rel="noopener" target="_blank">trained for 3,311,616 GPU hours</a>, which refers to the amount of time it takes to train a model on a GPU, multiplied by the number of GPUs available.</p><p data-type="footnote" id="ch01fn17"><sup><a href="ch01.html#ch01fn17-marker">16</a></sup> Marah Abdin et al. “Phi-3 technical report: A highly capable language model locally on your phone.” <em>arXiv preprint arXiv:2404.14219</em> (2024).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch01"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

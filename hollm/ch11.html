@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 11: Fine-Tuning Representation Models for Classification · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">11</span>Part III · Chapter 11</div>
+    <h1>Fine-Tuning Representation Models for Classification</h1>
+    <div class="meta-row"><span class="pill">⏱ 27 min read</span><span class="pill">4,963 words</span><span class="pill">21 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="fine_tuning_representation_models_for_c">
+<h1 class="chapter-title">Fine-Tuning Representation <span>Models for Classification</span></h1>
+<p>In <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, we used pretrained models to classify our text. We kept the pretrained models as they were without any modifications to them. This might make you wonder, what happens if we were to fine-tune them?</p>
+<p>If we have sufficient data, fine-tuning tends to lead to some of the best-performing models possible. In this chapter, we will go through several methods and applications for fine-tuning BERT models. <a data-type="xref" href="#supervised_classification">“Supervised Classification”</a> demonstrates the general process of fine-tuning a classification model. Then, in <a data-type="xref" href="#few_shot_classification">“Few-Shot Classification”</a>, we look at SetFit, which is a method for efficiently fine-tuning a high-performing model using a small number of training examples. In <a data-type="xref" href="#continued_pre_training_with_masked_lang">“Continued Pretraining with Masked Language Modeling”</a>, we will explore how to continue training a pretrained model. Lastly, classification on a token level is explored in <a data-type="xref" href="#named_entity_recognition">“Named-Entity Recognition”</a>.</p>
+<p>We will focus on nongenerative tasks, as generative models will be covered in <span><a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a></span>.</p>
+<section data-type="sect1"><div class="sect1" id="supervised_classification">
+<h2 id="supervised-classification">Supervised Classification</h2>
+<p>In <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, we explored supervised classification tasks by leveraging pretrained representation models that were either trained to predict sentiment (task-specific model) or to generate embeddings (embedding model), as shown in <a data-type="xref" href="#in_chapter_fourcomma_we_used_pre_traine">Figure 11-1</a>.</p>
+<figure><div class="figure" id="in_chapter_fourcomma_we_used_pre_traine"><img alt="Figure 11-1. In Chapter 4 , we used pretrained models to perform classification without updating their weight. These models were kept “frozen.”" decoding="async" loading="lazy" src="img/holl_1101.webp"/>
+<h6><span class="label">Figure 11-1. </span>In <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, we used pretrained models to perform classification without updating their weight. These models were kept “frozen.”</h6>
+</div></figure>
+<p>Both models were kept frozen (nontrainable) to showcase the potential of leveraging pretrained models for classification tasks. The embedding model uses a separate trainable classification head (classifier) to predict the sentiment of movie reviews.</p>
+<p>In this section, we will take a similar approach but allow both the model and the classification head to be updated during training. As shown in <a data-type="xref" href="#compared_to_the_quotation_markfrozenquo">Figure 11-2</a>, instead of using an embedding model, we will fine-tune a pretrained BERT model to create a task-specific model similar to the one we used in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>. Compared to the embedding model approach, we will fine-tune both the representation model and the classification head as a single architecture.</p>
+<figure><div class="figure" id="compared_to_the_quotation_markfrozenquo"><img alt="Figure 11-2. Compared to the “frozen” architecture, we instead train both the pretrained BERT model and the classification head. A backward pass will start at the classification head and go through BE" decoding="async" loading="lazy" src="img/holl_1102.webp"/>
+<h6><span class="label">Figure 11-2. </span>Compared to the “frozen” architecture, we instead train both the pretrained BERT model and the classification head. A backward pass will start at the classification head and go through BERT.</h6>
+</div></figure>
+<p>To do so, instead of freezing the model, we allow it to be trainable and update its parameters during training. As illustrated in <a data-type="xref" href="#the_architecture_of_a_task_specific_mod">Figure 11-3</a>, we will use a pretrained BERT model and add a neural network as a classification head, both of which will be fine-tuned for classification.</p>
+<figure><div class="figure" id="the_architecture_of_a_task_specific_mod"><img alt="Figure 11-3. The architecture of a task-specific model. It contains a pretrained representation model (e.g., BERT) with an additional classification head for the specific task." decoding="async" loading="lazy" src="img/holl_1103.webp"/>
+<h6><span class="label">Figure 11-3. </span>The architecture of a task-specific model. It contains a pretrained representation model (e.g., BERT) with an additional classification head for the specific task.</h6>
+</div></figure>
+<p>In practice, this means that the pretrained BERT model and the classification head are updated jointly. Instead of independent processes, they learn from one another and allow for more accurate representations.</p>
+<section data-type="sect2"><div class="sect2" id="fine_tuning_a_pre_trained_bert_model">
+<h3 id="fine-tuning-a-pretrained-bert-model">Fine-Tuning a Pretrained BERT Model</h3>
+<p>We will be using the same dataset we used in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a> to fine-tune our model, namely the Rotten Tomatoes dataset, which contains 5,331 positive and 5,331 negative movie reviews from Rotten Tomatoes:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">datasets</code> <code class="kn">import</code> <code class="n">load_dataset</code>
+
+<code class="c1"># Prepare data and splits</code>
+<code class="n">tomatoes</code> <code class="o">=</code> <code class="n">load_dataset</code><code class="p">(</code><code class="s2">"rotten_tomatoes"</code><code class="p">)</code>
+<code class="n">train_data</code><code class="p">,</code> <code class="n">test_data</code> <code class="o">=</code> <code class="n">tomatoes</code><code class="p">[</code><code class="s2">"train"</code><code class="p">],</code> <code class="n">tomatoes</code><code class="p">[</code><code class="s2">"test"</code><code class="p">]</code></pre></div>
+<p>The first step in our classification task is to select the underlying model we want to use. We use <code>"bert-base-cased"</code>, which was pretrained on the English Wikipedia as well as a large dataset consisting of unpublished books.<sup><a data-type="noteref" href="ch11.html#ch01fn69" id="ch01fn69-marker">1</a></sup></p>
+<p>We define the number of labels that we want to predict beforehand. This is necessary to create the feedforward neural network that is applied on top of our pretrained model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoTokenizer</code><code class="p">,</code><code> </code><code class="n">AutoModelForSequenceClassification</code><code>
+</code><code>
+</code><code class="c1"># Load model and tokenizer</code><code>
+</code><code class="n">model_id</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForSequenceClassification</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model_id</code><code class="p">,</code><code> </code><code class="n">num_labels</code><code class="o">=</code><code class="mi">2</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code></pre></div>
+<p>Next, we will tokenize our data:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">DataCollatorWithPadding</code><code>
+</code><code>
+</code><code class="c1"># Pad to the longest sequence in the batch</code><code>
+</code><code class="n">data_collator</code><code> </code><code class="o">=</code><code> </code><code class="n">DataCollatorWithPadding</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">)</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">preprocess_function</code><code class="p">(</code><code class="n">examples</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>   </code><code class="sd">"""Tokenize input data"""</code><code>
+</code><code>   </code><strong><code class="k">return</code></strong><code> </code><code class="n">tokenizer</code><code class="p">(</code><code class="n">examples</code><code class="p">[</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">truncation</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Tokenize train/test data</code><code>
+</code><code class="n">tokenized_train</code><code> </code><code class="o">=</code><code> </code><code class="n">train_data</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">preprocess_function</code><code class="p">,</code><code> </code><code class="n">batched</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">tokenized_test</code><code> </code><code class="o">=</code><code> </code><code class="n">test_data</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">preprocess_function</code><code class="p">,</code><code> </code><code class="n">batched</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code></pre></div>
+<p>Before creating the <code>Trainer</code>, we will want to prepare a special <code>DataCollator</code>. A <code>DataCollator</code> is a class that helps us build batches of data but also allows us to apply data augmentation.</p>
+<p>During this process of tokenization, and as shown in <a data-type="xref" href="ch09.html#multimodal_large_language_models">Chapter 9</a>, we will add padding to the input text to create equally sized representations. We use <code>DataCollatorWithPadding</code> for that.</p>
+<p>Of course, an example would not be complete without defining some metrics:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">numpy</code><code> </code><code class="k">as</code><code> </code><code class="nn">np</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">datasets</code><code> </code><code class="kn">import</code><code> </code><code class="n">load_metric</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">compute_metrics</code><code class="p">(</code><code class="n">eval_pred</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>   </code><code class="sd">"""Calculate F1 score"""</code><code>
+</code><code>   </code><code class="n">logits</code><code class="p">,</code><code> </code><code class="n">labels</code><code> </code><code class="o">=</code><code> </code><code class="n">eval_pred</code><code>
+</code><code>   </code><code class="n">predictions</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">argmax</code><code class="p">(</code><code class="n">logits</code><code class="p">,</code><code> </code><code class="n">axis</code><code class="o">=</code><code class="o">-</code><code class="mi">1</code><code class="p">)</code><code>
+</code><code>
+</code><code>   </code><code class="n">load_f1</code><code> </code><code class="o">=</code><code> </code><code class="n">load_metric</code><code class="p">(</code><code class="s2">"</code><code class="s2">f1</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>   </code><code class="n">f1</code><code> </code><code class="o">=</code><code> </code><code class="n">load_f1</code><code class="o">.</code><code class="n">compute</code><code class="p">(</code><code class="n">predictions</code><code class="o">=</code><code class="n">predictions</code><code class="p">,</code><code> </code><code class="n">references</code><code class="o">=</code><code class="n">labels</code><code class="p">)</code><code class="p">[</code><code class="s2">"</code><code class="s2">f1</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>   </code><strong><code class="k">return</code></strong><code> </code><code class="p">{</code><code class="s2">"</code><code class="s2">f1</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">f1</code><code class="p">}</code></pre></div>
+<p>With <code>compute_metrics</code> we can define any number of metrics that we are interested in and that can be printed out or logged during training. This is especially helpful during training as it allows for detecting overfitting behavior.</p>
+<p>Next, we instantiate our <code>Trainer</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">TrainingArguments</code><code class="p">,</code><code> </code><code class="n">Trainer</code><code>
+</code><code>
+</code><code class="c1"># Training arguments for parameter tuning</code><code>
+</code><code class="n">training_args</code><code> </code><code class="o">=</code><code> </code><code class="n">TrainingArguments</code><code class="p">(</code><code>
+</code><code>   </code><code class="s2">"</code><code class="s2">model</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">learning_rate</code><code class="o">=</code><code class="mf">2e-5</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">per_device_train_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">per_device_eval_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">num_train_epochs</code><code class="o">=</code><code class="mi">1</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">weight_decay</code><code class="o">=</code><code class="mf">0.01</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">save_strategy</code><code class="o">=</code><code class="s2">"</code><code class="s2">epoch</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">report_to</code><code class="o">=</code><code class="s2">"</code><code class="s2">none</code><code class="s2">"</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Trainer which executes the training process</code><code>
+</code><code class="n">trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">Trainer</code><code class="p">(</code><code>
+</code><code>   </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">args</code><code class="o">=</code><code class="n">training_args</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">train_dataset</code><code class="o">=</code><code class="n">tokenized_train</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">eval_dataset</code><code class="o">=</code><code class="n">tokenized_test</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">data_collator</code><code class="o">=</code><code class="n">data_collator</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">compute_metrics</code><code class="o">=</code><code class="n">compute_metrics</code><code class="p">,</code><code>
+</code><code class="p">)</code></pre></div>
+<p>The <code>TrainingArguments</code> class defines hyperparameters we want to tune, such as the learning rate and how many epochs (rounds) we want to train. The <code>Trainer</code> is used to execute the training process.</p>
+<p>Finally, we can train our model and evaluate it:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">trainer</code><code class="o">.</code><code class="n">evaluate</code><code class="p">()</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'eval_loss': 0.3663691282272339,
+ 'eval_f1': 0.8492366412213741,
+ 'eval_runtime': 4.5792,
+ 'eval_samples_per_second': 232.791,
+ 'eval_steps_per_second': 14.631,
+ 'epoch': 1.0}</pre></div>
+<p>We get an F1 score of 0.85, which is quite a bit higher than the task-specific model we used in <a data-type="xref" href="ch04.html#text_classification">Chapter 4</a>, which resulted in an F1 score of 0.80. It shows that fine-tuning a model yourself can be more advantageous than using a pretrained model. It only costs us a couple of minutes to train.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="freezing_layers">
+<h3 id="freezing-layers">Freezing Layers</h3>
+<p>To further showcase the importance of training the entire network, the next example will demonstrate how you can use Hugging Face Transformers to freeze certain layers of your network.</p>
+<p>We will freeze the main BERT model and allow only updates to pass through the classification head. This will be a great comparison as we will keep everything the same, except for freezing specific layers.</p>
+<p>To start, let’s reinitialize our model so we can start from scratch:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load model and tokenizer</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">AutoModelForSequenceClassification</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code>
+    <code class="n">model_id</code><code class="p">,</code> <code class="n">num_labels</code><code class="o">=</code><code class="mi">2</code>
+<code class="p">)</code>
+<code class="n">tokenizer</code> <code class="o">=</code> <code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code></pre></div>
+<p>Our pretrained BERT model contains a lot of layers that we can potentially freeze. Inspecting these layers gives insight into the structure of the network and what we might want to freeze:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Print layer names</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">name</code><code class="p">,</code><code> </code><code class="n">param</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">model</code><code class="o">.</code><code class="n">named_parameters</code><code class="p">(</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="n">name</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+bert.embeddings.word_embeddings.weight
+bert.embeddings.position_embeddings.weight
+bert.embeddings.token_type_embeddings.weight
+bert.embeddings.LayerNorm.weight
+bert.embeddings.LayerNorm.bias
+bert.encoder.layer.0.attention.self.query.weight
+bert.encoder.layer.0.attention.self.query.bias
+...
+bert.encoder.layer.11.output.LayerNorm.weight
+bert.encoder.layer.11.output.LayerNorm.bias
+bert.pooler.dense.weight
+bert.pooler.dense.bias
+classifier.weight
+classifier.bias</pre></div>
+<p>There are 12 (0–11) encoder blocks consisting of attention heads, dense networks, and layer normalization. We further illustrate this architecture in <a data-type="xref" href="#the_basic_architecture_of_bert_with_the">Figure 11-4</a> to demonstrate everything that could be potentially frozen. On top of that, we have our classification head.</p>
+<figure><div class="figure" id="the_basic_architecture_of_bert_with_the"><img alt="Figure 11-4. The basic architecture of BERT with the additional classification head." decoding="async" loading="lazy" src="img/holl_1104.webp"/>
+<h6><span class="label">Figure 11-4. </span>The basic architecture of BERT with the additional classification head.</h6>
+</div></figure>
+<p>We could choose to only freeze certain layers to speed up computing but still allow the main model to learn from the classification task. Generally, we want frozen layers to be followed by trainable layers.</p>
+<p>We are going to freeze everything except for the classification head as we did in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">for</code></strong><code> </code><code class="n">name</code><code class="p">,</code><code> </code><code class="n">param</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">model</code><code class="o">.</code><code class="n">named_parameters</code><code class="p">(</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>
+</code><code>     </code><code class="c1"># Trainable classification head</code><code>
+</code><code>     </code><strong><code class="k">if</code></strong><code> </code><code class="n">name</code><code class="o">.</code><code class="n">startswith</code><code class="p">(</code><code class="s2">"</code><code class="s2">classifier</code><code class="s2">"</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>        </code><code class="n">param</code><code class="o">.</code><code class="n">requires_grad</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">True</code></strong><code>
+</code><code>
+</code><code>      </code><code class="c1"># Freeze everything else</code><code>
+</code><code>     </code><strong><code class="k">else</code></strong><code class="p">:</code><code>
+</code><code>        </code><code class="n">param</code><code class="o">.</code><code class="n">requires_grad</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">False</code></strong></pre></div>
+<p>As shown in <a data-type="xref" href="#we_fully_freeze_all_encoder_blocks_and">Figure 11-5</a>, we have frozen everything except for the feedforward neural network, which is our classification head.</p>
+<figure><div class="figure" id="we_fully_freeze_all_encoder_blocks_and"><img alt="Figure 11-5. We fully freeze all encoder blocks and embedding layers such that the BERT model does not learn new representations during fine-tuning." decoding="async" loading="lazy" src="img/holl_1105.webp"/>
+<h6><span class="label">Figure 11-5. </span>We fully freeze all encoder blocks and embedding layers such that the BERT model does not learn new representations during fine-tuning.</h6>
+</div></figure>
+<p>Now that we have successfully frozen everything but the classification head, we can move on to train our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">TrainingArguments</code><code class="p">,</code><code> </code><code class="n">Trainer</code><code>
+</code><code>
+</code><code class="c1"># Trainer which executes the training process</code><code>
+</code><code class="n">trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">Trainer</code><code class="p">(</code><code>
+</code><code>   </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">args</code><code class="o">=</code><code class="n">training_args</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">train_dataset</code><code class="o">=</code><code class="n">tokenized_train</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">eval_dataset</code><code class="o">=</code><code class="n">tokenized_test</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">data_collator</code><code class="o">=</code><code class="n">data_collator</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">compute_metrics</code><code class="o">=</code><code class="n">compute_metrics</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">(</code><code class="p">)</code></pre></div>
+<p>You might notice that training has become much faster. That is because we are only training the classification head, which provides us with a significant speedup compared to fine-tuning the entire model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">trainer</code><code class="o">.</code><code class="n">evaluate</code><code class="p">()</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'eval_loss': 0.6821751594543457,
+ 'eval_f1': 0.6331058020477816,
+ 'eval_runtime': 4.0175,
+ 'eval_samples_per_second': 265.337,
+ 'eval_steps_per_second': 16.677,
+ 'epoch': 1.0}</pre></div>
+<p>When we evaluate the model, we only get an F1 score of 0.63, which is quite a bit lower compared to our original 0.85 score. Instead of freezing nearly all layers, let’s freeze everything up until encoder block 10 as illustrated in <a data-type="xref" href="#we_freeze_the_first_onezero_encoder_blo">Figure 11-6</a>, and see how it affects performance. A major benefit is that this reduces computation but still allows updates to flow through part of the pretrained model:</p>
+<figure><div class="figure" id="we_freeze_the_first_onezero_encoder_blo"><img alt="Figure 11-6. We freeze the first 10 encoder blocks of our BERT model. Everything else is trainable and will be fine-tuned." decoding="async" loading="lazy" src="img/holl_1106.webp"/>
+<h6><span class="label">Figure 11-6. </span>We freeze the first 10 encoder blocks of our BERT model. Everything else is trainable and will be fine-tuned.</h6>
+</div></figure>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load model</code><code>
+</code><code class="n">model_id</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForSequenceClassification</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model_id</code><code class="p">,</code><code> </code><code class="n">num_labels</code><code class="o">=</code><code class="mi">2</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_id</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Encoder block 11 starts at index 165 and</code><code>
+</code><code class="c1"># we freeze everything before that block</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">index</code><code class="p">,</code><code> </code><code class="p">(</code><code class="n">name</code><code class="p">,</code><code> </code><code class="n">param</code><code class="p">)</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">enumerate</code><code class="p">(</code><code class="n">model</code><code class="o">.</code><code class="n">named_parameters</code><code class="p">(</code><code class="p">)</code><code class="p">)</code><code class="p">:</code><code>    </code><code>
+</code><code>    </code><strong><code class="k">if</code></strong><code> </code><code class="n">index</code><code> </code><code class="o">&lt;</code><code> </code><code class="mi">165</code><code class="p">:</code><code>
+</code><code>        </code><code class="n">param</code><code class="o">.</code><code class="n">requires_grad</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">False</code></strong><code>
+</code><code>
+</code><code class="c1"># Trainer which executes the training process</code><code>
+</code><code class="n">trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">Trainer</code><code class="p">(</code><code>
+</code><code>   </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">args</code><code class="o">=</code><code class="n">training_args</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">train_dataset</code><code class="o">=</code><code class="n">tokenized_train</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">eval_dataset</code><code class="o">=</code><code class="n">tokenized_test</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">data_collator</code><code class="o">=</code><code class="n">data_collator</code><code class="p">,</code><code>
+</code><code>   </code><code class="n">compute_metrics</code><code class="o">=</code><code class="n">compute_metrics</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">(</code><code class="p">)</code><code>
+</code></pre></div>
+<p>After training, we evaluate the results:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">trainer</code><code class="o">.</code><code class="n">evaluate</code><code class="p">()</code>
+<code class="p">{</code><code class="s1">'eval_loss'</code><code class="p">:</code> <code class="mf">0.40812647342681885</code><code class="p">,</code>
+ <code class="s1">'eval_f1'</code><code class="p">:</code> <code class="mf">0.8</code><code class="p">,</code>
+ <code class="s1">'eval_runtime'</code><code class="p">:</code> <code class="mf">3.7125</code><code class="p">,</code>
+ <code class="s1">'eval_samples_per_second'</code><code class="p">:</code> <code class="mf">287.137</code><code class="p">,</code>
+ <code class="s1">'eval_steps_per_second'</code><code class="p">:</code> <code class="mf">18.047</code><code class="p">,</code>
+ <code class="s1">'epoch'</code><code class="p">:</code> <code class="mf">1.0</code><code class="p">}</code></pre></div>
+<p>We got an F1 score of 0.8, which is much higher than our previous score of 0.63 when freezing all layers. It demonstrates that although we generally want to train as many layers as possible, you can get away with training less if you do not have the necessary computing power.</p>
+<p>To further illustrate this effect, we tested the effect of iteratively freezing encoder blocks and fine-tuning them as we did thus far. As shown in <a data-type="xref" href="#the_effect_of_freezing_certain_encoder">Figure 11-7</a>, training only the first five encoder blocks (red vertical line) is enough to almost reach the performance of training all encoder blocks.</p>
+<figure><div class="figure" id="the_effect_of_freezing_certain_encoder"><img alt="Figure 11-7. The effect of freezing certain encoder blocks on the performance of the model. Training more blocks leads to improved performance but stabilizes early on." decoding="async" loading="lazy" src="img/holl_1107.webp"/>
+<h6><span class="label">Figure 11-7. </span>The effect of freezing certain encoder blocks on the performance of the model. Training more blocks leads to improved performance but stabilizes early on.</h6>
+</div></figure>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>When you are training for multiple epochs, the difference (in training time and resources) between freezing and not freezing often becomes larger. It is therefore advised to play around with a balance that works for you.</p>
+</div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="few_shot_classification">
+<h2 id="few-shot-classification">Few-Shot Classification</h2>
+<p>Few-shot classification is a technique within supervised classification where you have a classifier learn target labels based on only a few labeled examples. This technique is great when you have a classification task but do not have many labeled data points readily available. In other words, this method allows you to label a few high-quality data points per class on which to train the model. This idea of using a few labeled data points for training your model is shown in <a data-type="xref" href="#in_few_shot_classificationcomma_we_only">Figure 11-8</a>.</p>
+<figure><div class="figure" id="in_few_shot_classificationcomma_we_only"><img alt="Figure 11-8. In few-shot classification, we only use a few labeled data points to learn from." class="image" decoding="async" loading="lazy" src="img/holl_1108.webp"/>
+<h6><span class="label">Figure 11-8. </span>In few-shot classification, we only use a few labeled data points to learn from.</h6>
+</div></figure>
+<section data-type="sect2"><div class="sect2" id="setfit_efficient_fine_tuning_with_few_t">
+<h3 id="setfit-efficient-fine-tuning-with-few-training-examples">SetFit: Efficient Fine-Tuning with Few Training Examples</h3>
+<p>To perform few-shot text classification, we use an efficient framework called <a href="https://oreil.ly/w8eTO" rel="noopener" target="_blank">SetFit</a>.<sup><a data-type="noteref" href="ch11.html#ch01fn70" id="ch01fn70-marker">2</a></sup> It is built on top of the architecture of <a href="https://oreil.ly/lWXtr" rel="noopener" target="_blank"><code>sentence-transformers</code></a> to generate high-quality textual representations that are updated during training. Only a few labeled examples are needed for this framework to be competitive with fine-tuning a BERT-like model on a large, labeled dataset as we explored in the previous example.</p>
+<p>The underlying algorithm of SetFit consists of three steps:</p>
+<dl>
+<dt>1. Sampling training data</dt>
+<dd>
+<p>Based on in-class and out-class selection of labeled data it generates positive (similar) and negative (dissimilar) pairs of sentences</p>
+</dd>
+<dt>2. Fine-tuning embeddings</dt>
+<dd>
+<p>Fine-tuning a pretrained embedding model based on the previously generated training data</p>
+</dd>
+<dt>3. Training a classifier</dt>
+<dd>
+<p>Create a classification head on top of the embedding model and train it using the previously generated training data</p>
+</dd>
+</dl>
+<p>Before fine-tuning an embedding model, we need to generate training data. The model assumes the training data to be samples of positive (similar) and negative (dissimilar) pairs of sentences. However, when we are dealing with a classification task, our input data is generally not labeled as such.</p>
+<p>Say, for example, we have the training dataset in <a data-type="xref" href="#data_in_two_classes_text_about_programm">Figure 11-9</a> that classifies text into two categories: text about programming languages, and text about pets.</p>
+<figure><div class="figure" id="data_in_two_classes_text_about_programm"><img alt="Figure 11-9. Data in two classes: text about programming languages and text about pets." decoding="async" loading="lazy" src="img/holl_1109.webp"/>
+<h6><span class="label">Figure 11-9. </span>Data in two classes: text about programming languages and text about pets.</h6>
+</div></figure>
+<p>In step 1, SetFit handles this problem by generating the necessary data based on in-class and out-class selection as we illustrate in <a data-type="xref" href="#step_one_sampling_training_datadot_we_a">Figure 11-10</a>. For example, when we have 16 sentences about sports, we can create 16 * (16 – 1) / 2 = <em>120</em> pairs that we label as <em>positive</em> pairs. We can use this process to generate <em>negative</em> pairs by collecting pairs from different classes.</p>
+<figure><div class="figure" id="step_one_sampling_training_datadot_we_a"><img alt="Figure 11-10. Step 1: sampling training data. We assume sentences within a class are similar and create positive pairs while sentences in different classes become negative pairs." decoding="async" loading="lazy" src="img/holl_1110.webp"/>
+<h6><span class="label">Figure 11-10. </span>Step 1: sampling training data. We assume sentences within a class are similar and create positive pairs while sentences in different classes become negative pairs.</h6>
+</div></figure>
+<p>In step 2, we can use the generated sentence pairs to fine-tune the embedding model. This leverages a method called contrastive learning to fine-tune a pretrained BERT model. As we reviewed in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>, contrastive learning allows accurate sentence embeddings to be learned from pairs of similar (positive) and dissimilar (negative) sentences.</p>
+<p>Since we generated these pairs in the previous step, we can use them to fine-tune a <code>SentenceTransformers</code> model. Although we have discussed contrastive learning before, we again illustrate the method in <a data-type="xref" href="#step_two_fine_tuning_a_sentencetransfor">Figure 11-11</a> as a refresher.</p>
+<figure><div class="figure" id="step_two_fine_tuning_a_sentencetransfor"><img alt="Figure 11-11. Step 2: Fine-tuning a SentenceTransformers model. Using contrastive learning, embeddings are learned from positive and negative sentence pairs." decoding="async" loading="lazy" src="img/holl_1111.webp"/>
+<h6><span class="label">Figure 11-11. </span>Step 2: Fine-tuning a <code>SentenceTransformers</code> model. Using contrastive learning, embeddings are learned from positive and negative sentence pairs.</h6>
+</div></figure>
+<p>The goal of fine-tuning this embedding model is that it can create embeddings that are tuned to the classification task. The relevance of the classes, and their relative meaning, are distilled into the embeddings through fine-tuning the embedding model.</p>
+<p>In step 3, we generate embeddings for all sentences and use those as the input of a classifier. We can use the fine-tuned <code>SentenceTransformers</code> model to convert our sentences into embeddings that we can use as features. The classifier learns from our fine-tuned embeddings to accurately predict unseen sentences. This last step is illustrated in <a data-type="xref" href="#step_three_training_a_classifierdot_the">Figure 11-12</a>.</p>
+<figure><div class="figure" id="step_three_training_a_classifierdot_the"><img alt="Figure 11-12. Step 3: Training a classifier. The classifier can be any scikit-learn model or a classification head." decoding="async" loading="lazy" src="img/holl_1112.webp"/>
+<h6><span class="label">Figure 11-12. </span>Step 3: Training a classifier. The classifier can be any scikit-learn model or a classification head.</h6>
+</div></figure>
+<p>When we put all the steps together, we get an efficient and elegant pipeline for performing classification when you only have a few labels per class. It cleverly makes use of the idea that we have labeled data, although not in the way that we would like it. The three steps together are illustrated in <a data-type="xref" href="#the_three_main_steps_of_setfitdot">Figure 11-13</a> to give a single overview of the entire procedure.</p>
+<p>First, sentence pairs are generated based on in-class and out-class selection. Second, the sentence pairs are used to fine-tune a pretrained <code>SentenceTransformer</code> model. Third, the sentences are embedded with the fine-tuned model on which a classifier is trained to predict the classes.</p>
+<figure><div class="figure" id="the_three_main_steps_of_setfitdot"><img alt="Figure 11-13. The three main steps of SetFit." decoding="async" loading="lazy" src="img/holl_1113.webp"/>
+<h6><span class="label">Figure 11-13. </span>The three main steps of SetFit.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="fine_tuning_for_few_shot_classification">
+<h3 id="fine-tuning-for-few-shot-classification">Fine-Tuning for Few-Shot Classification</h3>
+<p>We previously trained on a dataset containing roughly 8,500 movie reviews. However, since this is a few-shot setting, we will only sample 16 examples per class. With two classes, we will only have 32 documents to train on compared to the 8,500 movie reviews we used before!</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">setfit</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">sample_dataset</code><code>
+</code><code>
+</code><code class="c1"># We simulate a few-shot setting by sampling 16 examples per class</code><code>
+</code><code class="n">sampled_train_data</code><code> </code><code class="o">=</code><code> </code><code class="n">sample_dataset</code><code class="p">(</code><code class="n">tomatoes</code><code class="p">[</code><code class="s2">"</code><code class="s2">train</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">num_samples</code><code class="o">=</code><code class="mi">16</code><code class="p">)</code></pre></div>
+<p>After sampling the data, we choose a pretrained <code>SentenceTransformer</code> model to fine-tune. The official documentation contains <a href="https://oreil.ly/g-4SN" rel="noopener" target="_blank">an overview of pretrained <code>SentenceTransformer</code> models</a> from which we are going to be using <code>"sentence-transformers/all-mpnet-base-v2"</code>. It is one of the best-performing models on <a href="https://oreil.ly/3DWQW" rel="noopener" target="_blank">the MTEB leaderboard</a>, which shows the performance of embedding models across a variety of tasks:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">setfit</code> <code class="kn">import</code> <code class="n">SetFitModel</code>
+
+<code class="c1"># Load a pretrained SentenceTransformer model</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">SetFitModel</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"sentence-transformers/all-mpnet-base-v2"</code><code class="p">)</code></pre></div>
+<p>After loading in the pretrained <code>SentenceTransformer</code> model, we can start defining our <code>SetFitTrainer</code>. By default, a logistic regression model is chosen as the classifier to train.</p>
+<p>Similar to what we did with Hugging Face Transformers, we can use the trainer to define and play around with relevant parameters. For example, we set the <code>num_epochs</code> to 3 so that contrastive learning will be performed for three epochs:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">setfit</code> <code class="kn">import</code> <code class="n">TrainingArguments</code> <code class="k">as</code> <code class="n">SetFitTrainingArguments</code>
+<code class="kn">from</code> <code class="nn">setfit</code> <code class="kn">import</code> <code class="n">Trainer</code> <code class="k">as</code> <code class="n">SetFitTrainer</code>
+
+<code class="c1"># Define training arguments</code>
+<code class="n">args</code> <code class="o">=</code> <code class="n">SetFitTrainingArguments</code><code class="p">(</code>
+    <code class="n">num_epochs</code><code class="o">=</code><code class="mi">3</code><code class="p">,</code> <code class="c1"># The number of epochs to use for contrastive learning</code>
+    <code class="n">num_iterations</code><code class="o">=</code><code class="mi">20</code>  <code class="c1"># The number of text pairs to generate</code>
+<code class="p">)</code>
+<code class="n">args</code><code class="o">.</code><code class="n">eval_strategy</code> <code class="o">=</code> <code class="n">args</code><code class="o">.</code><code class="n">evaluation_strategy</code>
+
+<code class="c1"># Create trainer</code>
+<code class="n">trainer</code> <code class="o">=</code> <code class="n">SetFitTrainer</code><code class="p">(</code>
+    <code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code>
+    <code class="n">args</code><code class="o">=</code><code class="n">args</code><code class="p">,</code>
+    <code class="n">train_dataset</code><code class="o">=</code><code class="n">sampled_train_data</code><code class="p">,</code>
+    <code class="n">eval_dataset</code><code class="o">=</code><code class="n">test_data</code><code class="p">,</code>
+    <code class="n">metric</code><code class="o">=</code><code class="s2">"f1"</code>
+<code class="p">)</code></pre></div>
+<p>We only need to call <code>train</code> to start the training loop. When we do, we should get the following output:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Training loop</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">()</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+***** Running training *****
+  Num unique pairs = 1280
+  Batch size = 16
+  Num epochs = 3
+  Total optimization steps = 240</pre></div>
+<p>Notice that the output mentions that 1,280 sentence pairs were generated for fine-tuning the <code>SentenceTransformer</code> model. As a default, 20 sentence pair combinations are generated for each sample in our data, which would be 20 * 32 = 680 samples. We will have to multiply this value by 2 for each positive and negative pair generated, 680 * 2 = 1,280 sentence pairs. Generating 1,280 sentence pairs is quite impressive considering we only had 32 labeled sentences to start with!</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>When we do not specifically define a classification head, by default a logistic regression is used. If we would like to specify a classification head ourselves, we can do so by specifying the following model in <code>SetFitTrainer</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load a SetFit model from Hub</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">SetFitModel</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">sentence-transformers/all-mpnet-base-v2</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">use_differentiable_head</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">head_params</code><code class="o">=</code><code class="p">{</code><code class="s2">"</code><code class="s2">out_features</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">num_classes</code><code class="p">}</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Create trainer</code><code>
+</code><code class="n">trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">SetFitTrainer</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>    </code><code class="o">.</code><code class="o">.</code><code class="o">.</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Here, <code>num_classes</code> refers to the number of classes that we want to predict.</p>
+</div>
+<p>Next, let’s evaluate the model to get a feeling of its performance:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Evaluate the model on our test data</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">evaluate</code><code class="p">()</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'f1': 0.8363988383349468}</pre></div>
+<p>With only 32 labeled documents, we get an F1 score of 0.85. Considering that the model was trained on a tiny subset of the original data, this is very impressive! Moreover, in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>, we got the same performance but instead trained a logistic regression model on the embeddings of the full data. Thus, this pipeline demonstrates the potential of taking the time to label just a few instances.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Not only can SetFit perform few-shot classification tasks, but it also has support for when you have no labels at all, also called zero-shot classification. SetFit generates synthetic examples from the label names to resemble the classification task and then trains a SetFit model on them. For example, if the target labels are “happy” and “sad,” then synthetic data could be “The example is happy” and “This example is sad.”</p>
+</div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="continued_pre_training_with_masked_lang">
+<h2 id="continued-pretraining-with-masked-language-modeling">Continued Pretraining with Masked Language Modeling</h2>
+<p>In the examples thus far, we leveraged a pretrained model and fine-tuned it to perform classification. This process describes a two-step process: first pretraining a model (which was already done for us) and then fine-tuning it for a particular task. We illustrate this process in <a data-type="xref" href="#to_fine_tune_the_model_on_a_target_task">Figure 11-14</a>.</p>
+<figure><div class="figure" id="to_fine_tune_the_model_on_a_target_task"><img alt="Figure 11-14. To fine-tune the model on a target task—for example, classification—we either start with pretraining a BERT model or use a pretrained one." decoding="async" loading="lazy" src="img/holl_1114.webp"/>
+<h6><span class="label">Figure 11-14. </span>To fine-tune the model on a target task—for example, classification—we either start with pretraining a BERT model or use a pretrained one.</h6>
+</div></figure>
+<p>This two-step approach is typically used throughout many applications. It has its limitations when faced with domain-specific data. The pretrained model is often trained on very general data, like Wikipedia pages, and might not be tuned to your domain-specific words.</p>
+<p>Instead of adopting this two-step approach, we can squeeze another step between them, namely continue pretraining an already pretrained BERT model. In other words, we can simply continue training the BERT model using masked language modeling (MLM) but instead use data from our domain. It is like going from a general BERT model to a BioBERT model specialized for the medical domain, to a fine-tuned BioBERT model to classify medication.</p>
+<p>This will update the subword representations to be more tuned toward words it would not have seen before. This process is illustrated in <a data-type="xref" href="#instead_of_a_two_step_approachcomma_we">Figure 11-15</a> and demonstrates how this additional step updates a masked language modeling task. Continuing pretraining on a pretrained BERT model has been shown to improve the performance of models in classification tasks and is a worthwhile addition to the fine-tuning pipeline.<sup><a data-type="noteref" href="ch11.html#ch01fn71" id="ch01fn71-marker">3</a></sup></p>
+<figure><div class="figure" id="instead_of_a_two_step_approachcomma_we"><img alt="Figure 11-15. Instead of a two-step approach, we can add another step that continues to pretrain the pretrained model before fine-tuning it on the target task. Notice how the masks were filled with ab" decoding="async" loading="lazy" src="img/holl_1115.webp"/>
+<h6><span class="label">Figure 11-15. </span>Instead of a two-step approach, we can add another step that continues to pretrain the pretrained model before fine-tuning it on the target task. Notice how the masks were filled with abstract concepts in 1 while they were filled with movie-specific concepts in 2.</h6>
+</div></figure>
+<p>Instead of having to pretrain an entire model from scratch, we can simply continue pretraining before fine-tuning it for classification. This also helps the model to adapt to a certain domain or even the lingo of a specific organization. The genealogy of models a company might want to adopt is further illustrated in <a data-type="xref" href="#the_three_step_approach_illustrated_for">Figure 11-16</a>.</p>
+<figure><div class="figure" id="the_three_step_approach_illustrated_for"><img alt="Figure 11-16. The three-step approach illustrated for specific use cases." decoding="async" loading="lazy" src="img/holl_1116.webp"/>
+<h6><span class="label">Figure 11-16. </span>The three-step approach illustrated for specific use cases.</h6>
+</div></figure>
+<p>In this example, we will demonstrate how to apply step 2 and continue pretraining an already pretrained BERT model. We use the same data that we started with, namely the Rotten Tomatoes reviews.</p>
+<p>We start by loading the <code>"bert-base-cased"</code> model we have used thus far and prepare it for MLM:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoTokenizer</code><code class="p">,</code><code> </code><code class="n">AutoModelForMaskedLM</code><code>
+</code><code>
+</code><code class="c1"># Load model for masked language modeling (MLM)</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForMaskedLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>We need to tokenize the raw sentences. We will also remove the labels since this is not a supervised task:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">preprocess_function</code><code class="p">(</code><code class="n">examples</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>   </code><strong><code class="k">return</code></strong><code> </code><code class="n">tokenizer</code><code class="p">(</code><code class="n">examples</code><code class="p">[</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">truncation</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Tokenize data</code><code>
+</code><code class="n">tokenized_train</code><code> </code><code class="o">=</code><code> </code><code class="n">train_data</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">preprocess_function</code><code class="p">,</code><code> </code><code class="n">batched</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">tokenized_train</code><code> </code><code class="o">=</code><code> </code><code class="n">tokenized_train</code><code class="o">.</code><code class="n">remove_columns</code><code class="p">(</code><code class="s2">"</code><code class="s2">label</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">tokenized_test</code><code> </code><code class="o">=</code><code> </code><code class="n">test_data</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">preprocess_function</code><code class="p">,</code><code> </code><code class="n">batched</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">tokenized_test</code><code> </code><code class="o">=</code><code> </code><code class="n">tokenized_test</code><code class="o">.</code><code class="n">remove_columns</code><code class="p">(</code><code class="s2">"</code><code class="s2">label</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>Previously, we used <code>DataCollatorWithPadding</code>, which dynamically pads the input it receives.</p>
+<p>Instead, we will have a <code>DataCollator</code> that will perform the masking of tokens for us. There are two methods that are generally used for this: token and whole-word masking. With token masking, we randomly mask 15% of the tokens in a sentence. It might happen that part of a word will be masked. To enable masking of the entire word, we could apply whole-word masking, as illustrated in <a data-type="xref" href="#different_methods_for_randomly_masking">Figure 11-17</a>.</p>
+<figure><div class="figure" id="different_methods_for_randomly_masking"><img alt="Figure 11-17. Different methods for randomly masking tokens." decoding="async" loading="lazy" src="img/holl_1117.webp"/>
+<h6><span class="label">Figure 11-17. </span>Different methods for randomly masking tokens.</h6>
+</div></figure>
+<p>Generally, predicting whole words tends to be more complicated than tokens, which makes the model perform better as it needs to learn more accurate and precise representations during training. However, it tends to take a bit more time to converge. We will be going with token masking in this example using <code>DataCollatorForLanguageModeling</code> for faster convergence. However, we can use whole-word masking by replacing <code>DataCollatorForLanguageModeling</code> with <code>DataCollatorForWholeWordMask</code>. Lastly, we set the probability that a token is masked in a given sentence to 15% (<code>mlm_probability</code>):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">DataCollatorForLanguageModeling</code><code>
+</code><code>
+</code><code class="c1"># Masking Tokens</code><code>
+</code><code class="n">data_collator</code><code> </code><code class="o">=</code><code> </code><code class="n">DataCollatorForLanguageModeling</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">mlm</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">mlm_probability</code><code class="o">=</code><code class="mf">0.15</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Next, we will create the <code>Trainer</code> for running the MLM task and specify certain parameters:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Training arguments for parameter tuning</code>
+<code class="n">training_args</code> <code class="o">=</code> <code class="n">TrainingArguments</code><code class="p">(</code>
+   <code class="s2">"model"</code><code class="p">,</code>
+   <code class="n">learning_rate</code><code class="o">=</code><code class="mf">2e-5</code><code class="p">,</code>
+   <code class="n">per_device_train_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code>
+   <code class="n">per_device_eval_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code>
+   <code class="n">num_train_epochs</code><code class="o">=</code><code class="mi">10</code><code class="p">,</code>
+   <code class="n">weight_decay</code><code class="o">=</code><code class="mf">0.01</code><code class="p">,</code>
+   <code class="n">save_strategy</code><code class="o">=</code><code class="s2">"epoch"</code><code class="p">,</code>
+   <code class="n">report_to</code><code class="o">=</code><code class="s2">"none"</code>
+<code class="p">)</code>
+
+<code class="c1"># Initialize Trainer</code>
+<code class="n">trainer</code> <code class="o">=</code> <code class="n">Trainer</code><code class="p">(</code>
+    <code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code>
+    <code class="n">args</code><code class="o">=</code><code class="n">training_args</code><code class="p">,</code>
+    <code class="n">train_dataset</code><code class="o">=</code><code class="n">tokenized_train</code><code class="p">,</code>
+    <code class="n">eval_dataset</code><code class="o">=</code><code class="n">tokenized_test</code><code class="p">,</code>
+    <code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code>
+    <code class="n">data_collator</code><code class="o">=</code><code class="n">data_collator</code>
+<code class="p">)</code></pre></div>
+<p>Several parameters are worth noting. We train for 20 epochs and keep the task short. You can experiment with the learning rate and weight decay to ascertain whether they assist in fine-tuning the model.</p>
+<p>Before we start our training loop we will first save our pretrained tokenizer. The tokenizer is not updated during training so there is no need to save it after training. We will, however, save our model after we continue pretraining:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Save pre-trained tokenizer</code>
+<code class="n">tokenizer</code><code class="o">.</code><code class="n">save_pretrained</code><code class="p">(</code><code class="s2">"mlm"</code><code class="p">)</code>
+
+<code class="c1"># Train model</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">()</code>
+
+<code class="c1"># Save updated model</code>
+<code class="n">model</code><code class="o">.</code><code class="n">save_pretrained</code><code class="p">(</code><code class="s2">"mlm"</code><code class="p">)</code></pre></div>
+<p>This gives us an updated model in the <em>mlm</em> folder. To evaluate its performance we would normally fine-tune the model on a variety of tasks. For our purposes, however, we can run some masking tasks to see if it has learned from its continued training.</p>
+<p>We will do so by loading in our pretrained model before we continue pretraining. Using the sentence <code>"What a horrible [MASK]!"</code> the model will predict which word would be in place of <code>"[MASK]"</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">pipeline</code><code>
+</code><code>
+</code><code class="c1"># Load and create predictions</code><code>
+</code><code class="n">mask_filler</code><code> </code><code class="o">=</code><code> </code><code class="n">pipeline</code><code class="p">(</code><code class="s2">"</code><code class="s2">fill-mask</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">model</code><code class="o">=</code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">preds</code><code> </code><code class="o">=</code><code> </code><code class="n">mask_filler</code><code class="p">(</code><code class="s2">"</code><code class="s2">What a horrible [MASK]!</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Print results</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">pred</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">preds</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">&gt;&gt;&gt; </code><strong><code class="si">{</code></strong><code class="n">pred</code><code class="p">[</code><code class="s2">"</code><code class="s2">sequence</code><code class="s2">"</code><code class="p">]</code><strong><code class="si">}</code></strong><code class="s2">"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&gt;&gt;&gt; What a horrible idea!
+&gt;&gt;&gt; What a horrible dream!
+&gt;&gt;&gt; What a horrible thing!
+&gt;&gt;&gt; What a horrible day!
+&gt;&gt;&gt; What a horrible thought!</pre></div>
+<p>The output demonstrates concepts like “idea,” “dream,” and “day,” which definitely make sense. Next, let’s see what our updated model predicts:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load and create predictions</code><code>
+</code><code class="n">mask_filler</code><code> </code><code class="o">=</code><code> </code><code class="n">pipeline</code><code class="p">(</code><code class="s2">"</code><code class="s2">fill-mask</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">model</code><code class="o">=</code><code class="s2">"</code><code class="s2">mlm</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="n">preds</code><code> </code><code class="o">=</code><code> </code><code class="n">mask_filler</code><code class="p">(</code><code class="s2">"</code><code class="s2">What a horrible [MASK]!</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Print results</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">pred</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">preds</code><code class="p">:</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">&gt;&gt;&gt; </code><strong><code class="si">{</code></strong><code class="n">pred</code><code class="p">[</code><code class="s2">"</code><code class="s2">sequence</code><code class="s2">"</code><code class="p">]</code><strong><code class="si">}</code></strong><code class="s2">"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&gt;&gt;&gt; What a horrible movie!
+&gt;&gt;&gt; What a horrible film!
+&gt;&gt;&gt; What a horrible mess!
+&gt;&gt;&gt; What a horrible comedy!
+&gt;&gt;&gt; What a horrible story!</pre></div>
+<p>A horrible movie, film, mess, etc. clearly shows us that the model is more biased toward the data that we fed it compared to the pretrained model.</p>
+<p>The next step would be to fine-tune this model on the classification task that we did at the beginning of this chapter. Simply load the model as follows and you are good <span>to go:</span></p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoModelForSequenceClassification</code><code>
+</code><code>
+</code><code class="c1"># Fine-tune for classification</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForSequenceClassification</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">mlm</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">num_labels</code><code class="o">=</code><code class="mi">2</code><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">mlm</code><code class="s2">"</code><code class="p">)</code></pre></div>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="named_entity_recognition">
+<h2 id="named-entity-recognition">Named-Entity Recognition</h2>
+<p>In this section, we will delve into the process of fine-tuning a pretrained BERT model specifically for NER (named-entity recognition). Instead of classifying entire documents, this procedure allows for the classification of individual tokens and/or words, including people and locations. This is especially helpful for de-identification and anonymization tasks when there is sensitive data.</p>
+<p>NER shares similarities with the classification example we explored at the beginning of this chapter. Nevertheless, a key distinction lies in the preprocessing and classification of data. Given that we are focusing on classifying individual words instead of entire documents, we must preprocess the data to consider this granular structure. <a data-type="xref" href="#fine_tuning_a_bert_model_for_ner_allows">Figure 11-18</a> provides a visual representation of this word-level approach.</p>
+<figure><div class="figure" id="fine_tuning_a_bert_model_for_ner_allows"><img alt="Figure 11-18. Fine-tuning a BERT model for NER allows for the detection of named entities, such as people or locations." decoding="async" loading="lazy" src="img/holl_1118.webp"/>
+<h6><span class="label">Figure 11-18. </span>Fine-tuning a BERT model for NER allows for the detection of named entities, such as people or locations.</h6>
+</div></figure>
+<p>Fine-tuning the pretrained BERT model follows a similar architecture akin to what we observed with document classification. However, there is a fundamental shift in the classification approach. Rather than relying on the aggregation or pooling of token embeddings, the model now makes predictions for individual tokens in a sequence. It is crucial to emphasize that our word-level classification task does not entail classifying entire words, but rather the tokens that collectively constitute those words. <a data-type="xref" href="#during_the_fine_tuning_process_of_a_ber">Figure 11-19</a> provides a visual representation of this token-level classification.</p>
+<figure><div class="figure" id="during_the_fine_tuning_process_of_a_ber"><img alt="Figure 11-19. During the fine-tuning process of a BERT model, individual tokens are classified instead of words or entire documents." decoding="async" loading="lazy" src="img/holl_1119.webp"/>
+<h6><span class="label">Figure 11-19. </span>During the fine-tuning process of a BERT model, individual tokens are classified instead of words or entire documents.</h6>
+</div></figure>
+<section data-type="sect2"><div class="sect2" id="preparing_data_for_named_entity_recogni">
+<h3 id="preparing-data-for-named-entity-recognition">Preparing Data for Named-Entity Recognition</h3>
+<p>In this example, we will use the English version of the <code>CoNLL-2003</code> dataset, which contains several different types of named entities (person, organization, location, miscellaneous, and no entity) and has roughly 14,000 training samples.<sup><a data-type="noteref" href="ch11.html#ch01fn72" id="ch01fn72-marker">4</a></sup></p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># The CoNLL-2003 dataset for NER</code>
+<code class="n">dataset</code> <code class="o">=</code> <code class="n">load_dataset</code><code class="p">(</code><code class="s2">"conll2003"</code><code class="p">,</code> <code class="n">trust_remote_code</code><code class="o">=</code><code class="kc">True</code><code class="p">)</code></pre></div>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>While researching datasets to use for this example, there were a few more that we wanted to share. <code>wnut_17</code> is a task that focuses on emerging and rare entities, those that are more difficult to spot. Furthermore, the <code>tner/mit_movie_trivia</code> and <code>tner/mit_restaurant</code> datasets are quite fun to use. <code>tner/mit_movie_trivia</code> is for detecting entities like actor, plot, and soundtrack whereas <code>tner/mit_restaurant</code> aims to detect entities such as amenity, dish, and cuisine.<sup><a data-type="noteref" href="ch11.html#ch01fn73" id="ch01fn73-marker">5</a></sup></p>
+</div>
+<p>Let’s inspect the structure of the data with an example:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">example</code> <code class="o">=</code> <code class="n">dataset</code><code class="p">[</code><code class="s2">"train"</code><code class="p">][</code><code class="mi">848</code><code class="p">]</code>
+<code class="n">example</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'id': '848',
+ 'tokens': ['Dean',
+  'Palmer',
+  'hit',
+  'his',
+  '30th',
+  'homer',
+  'for',
+  'the',
+  'Rangers',
+  '.'],
+ 'pos_tags': [22, 22, 38, 29, 16, 21, 15, 12, 23, 7],
+ 'chunk_tags': [11, 12, 21, 11, 12, 12, 13, 11, 12, 0],
+ 'ner_tags': [1, 2, 0, 0, 0, 0, 0, 0, 3, 0]}</pre></div>
+<p>This dataset provides us with labels for each word given in a sentence. These labels can be found in the <code>ner_tags</code> key, which refers to the following possible entities:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">label2id</code><code> </code><code class="o">=</code><code> </code><code class="p">{</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">O</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">0</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">B-PER</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">1</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">I-PER</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">2</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">B-ORG</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">3</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">I-ORG</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">4</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">B-LOC</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">5</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">I-LOC</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">6</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">B-MISC</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">7</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">I-MISC</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="mi">8</code><code>
+</code><code class="p">}</code><code>
+</code><code class="n">id2label</code><code> </code><code class="o">=</code><code> </code><code class="p">{</code><code class="n">index</code><code class="p">:</code><code> </code><code class="n">label</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">label</code><code class="p">,</code><code> </code><code class="n">index</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">label2id</code><code class="o">.</code><code class="n">items</code><code class="p">(</code><code class="p">)</code><code class="p">}</code><code>
+</code><code class="n">label2id</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'O': 0,
+ 'B-PER': 1,
+ 'I-PER': 2,
+ 'B-ORG': 3,
+ 'I-ORG': 4,
+ 'B-LOC': 5,
+ 'I-LOC': 6,
+ 'B-MISC': 7,
+ 'I-MISC': 8}</pre></div>
+<p>These entities correspond to specific categories: a person (PER), organization (ORG), location (LOC), miscellaneous entities (MISC), and no entity (O). Note that these entities are prefixed with either a B (beginning) or an I (inside). If two tokens that follow each other are part of the same phrase, then the start of that phrase is indicated with B, which is followed by an I to show that they belong to each other and are not independent entities.</p>
+<p>This process is further illustrated in <a data-type="xref" href="#by_indicating_the_start_and_end_of_the">Figure 11-20</a>. In the figure, since “Dean” is the start of the phrase and “Palmer” is the end, we know that “Dean Palmer” is a person and that “Dean” and “Palmer” are not individual people.</p>
+<figure><div class="figure" id="by_indicating_the_start_and_end_of_the"><img alt="Figure 11-20. By indicating the start and end of the phrase with the same entity, we can recognize entities of entire phrases." decoding="async" loading="lazy" src="img/holl_1120.webp"/>
+<h6><span class="label">Figure 11-20. </span>By indicating the start and end of the phrase with the same entity, we can recognize entities of entire phrases.</h6>
+</div></figure>
+<p>Our data is preprocessed and split up into words but not yet tokens. To do so, we will tokenize it further with the tokenizer of the pretrained model we used throughout this chapter, namely <code>bert-base-cased</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoModelForTokenClassification</code><code>
+</code><code>
+</code><code class="c1"># Load tokenizer</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Load model</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForTokenClassification</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">bert-base-cased</code><code class="s2">"</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">num_labels</code><code class="o">=</code><code class="nb">len</code><code class="p">(</code><code class="n">id2label</code><code class="p">)</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">id2label</code><code class="o">=</code><code class="n">id2label</code><code class="p">,</code><code> </code><code>
+</code><code>    </code><code class="n">label2id</code><code class="o">=</code><code class="n">label2id</code><code>
+</code><code class="p">)</code></pre></div>
+<p>Let’s explore how the tokenizer would process our example:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Split individual tokens into sub-tokens</code><code>
+</code><code class="n">token_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">tokenizer</code><code class="p">(</code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">tokens</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">is_split_into_words</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code class="p">[</code><code class="s2">"</code><code class="s2">input_ids</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="n">sub_tokens</code><code> </code><code class="o">=</code><code> </code><code class="n">tokenizer</code><code class="o">.</code><code class="n">convert_ids_to_tokens</code><code class="p">(</code><code class="n">token_ids</code><code class="p">)</code><code>
+</code><code class="n">sub_tokens</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+['[CLS]',
+ 'Dean',
+ 'Palmer',
+ 'hit',
+ 'his',
+ '30th',
+ 'home',
+ '##r',
+ 'for',
+ 'the',
+ 'Rangers',
+ '.',
+ '[SEP]']</pre></div>
+<p>The tokenizer added the <code>[CLS]</code> and <code>[SEP]</code> tokens as we learned in Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch02.html#tokens_and_embeddings">2</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch03.html#looking_inside_large_language_models">3</a>. Note that the word <code>'homer'</code> was further split up into the tokens <code>'home'</code> and <code>'##r'</code>. This creates a bit of a problem for us since we have labeled data at the word level but not at the token level. This can be resolved by aligning the labels with their subtoken counterparts during tokenization.</p>
+<p>Let’s consider the word <code>'Maarten'</code>, which has the label B-PER to signal that this is a person. If we pass that word through the tokenizer, it splits the word up into the tokens <code>'Ma'</code>, <code>'##arte'</code>, and <code>'##n'</code>. We cannot use the B-PER entity for all tokens as that would signal that the three tokens are all independent people. Whenever an entity is split into tokens, the first token should have B (for beginning) and the following should be I (for inner).</p>
+<p>Therefore, <code>'Ma'</code> will get the B-PER to signal the start of a phrase, and <code>'##arte'</code>, and <code>'##n'</code> will get the I-PER to signal they belong to a phrase. This alignment process is illustrated in <a data-type="xref" href="#the_alignment_process_of_labeling_token">Figure 11-21</a>.</p>
+<figure><div class="figure" id="the_alignment_process_of_labeling_token"><img alt="Figure 11-21. The alignment process of labeling tokenized input." decoding="async" loading="lazy" src="img/holl_1121.webp"/>
+<h6><span class="label">Figure 11-21. </span>The alignment process of labeling tokenized input.</h6>
+</div></figure>
+<p>We create a function, <code>align_labels</code>, that will tokenize the input and align these tokens with their updated labels during tokenization:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">align_labels</code><code class="p">(</code><code class="n">examples</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">token_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">tokenizer</code><code class="p">(</code><code>
+</code><code>        </code><code class="n">examples</code><code class="p">[</code><code class="s2">"</code><code class="s2">tokens</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code>
+</code><code>        </code><code class="n">truncation</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code> </code><code>
+</code><code>        </code><code class="n">is_split_into_words</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code>    </code><code class="p">)</code><code>
+</code><code>    </code><code class="n">labels</code><code> </code><code class="o">=</code><code> </code><code class="n">examples</code><code class="p">[</code><code class="s2">"</code><code class="s2">ner_tags</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>
+</code><code>    </code><code class="n">updated_labels</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">index</code><code class="p">,</code><code> </code><code class="n">label</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">enumerate</code><code class="p">(</code><code class="n">labels</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>        </code><code>
+</code><code>        </code><code class="c1"># Map tokens to their respective word</code><code>
+</code><code>        </code><code class="n">word_ids</code><code> </code><code class="o">=</code><code> </code><code class="n">token_ids</code><code class="o">.</code><code class="n">word_ids</code><code class="p">(</code><code class="n">batch_index</code><code class="o">=</code><code class="n">index</code><code class="p">)</code><code>  </code><code>
+</code><code>        </code><code class="n">previous_word_idx</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">None</code></strong><code>
+</code><code>        </code><code class="n">label_ids</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>        </code><strong><code class="k">for</code></strong><code> </code><code class="n">word_idx</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">word_ids</code><code class="p">:</code><code> </code><code>
+</code><code>
+</code><code>            </code><code class="c1"># The start of a new word</code><code>
+</code><code>            </code><strong><code class="k">if</code></strong><code> </code><code class="n">word_idx</code><code> </code><code class="o">!=</code><code> </code><code class="n">previous_word_idx</code><code class="p">:</code><code>
+</code><code>                </code><code>
+</code><code>                </code><code class="n">previous_word_idx</code><code> </code><code class="o">=</code><code> </code><code class="n">word_idx</code><code>
+</code><code>                </code><code class="n">updated_label</code><code> </code><code class="o">=</code><code> </code><code class="o">-</code><code class="mi">100</code><code> </code><strong><code class="k">if</code></strong><code> </code><code class="n">word_idx</code><code> </code><strong><code class="ow">is</code><code> </code><code class="kc">None</code><code> </code><code class="k">else</code></strong><code> </code><code class="n">label</code><code class="p">[</code><code class="n">word_idx</code><code class="p">]</code><code>
+</code><code>                </code><code class="n">label_ids</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">updated_label</code><code class="p">)</code><code>
+</code><code>
+</code><code>            </code><code class="c1"># Special token is -100</code><code>
+</code><code>            </code><strong><code class="k">elif</code></strong><code> </code><code class="n">word_idx</code><code> </code><strong><code class="ow">is</code><code> </code><code class="kc">None</code></strong><code class="p">:</code><code>
+</code><code>                </code><code class="n">label_ids</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="o">-</code><code class="mi">100</code><code class="p">)</code><code>
+</code><code>
+</code><code>            </code><code class="c1"># If the label is B-XXX we change it to I-XXX</code><code>
+</code><code>            </code><strong><code class="k">else</code></strong><code class="p">:</code><code>
+</code><code>                </code><code class="n">updated_label</code><code> </code><code class="o">=</code><code> </code><code class="n">label</code><code class="p">[</code><code class="n">word_idx</code><code class="p">]</code><code>
+</code><code>                </code><strong><code class="k">if</code></strong><code> </code><code class="n">updated_label</code><code> </code><code class="o">%</code><code> </code><code class="mi">2</code><code> </code><code class="o">==</code><code> </code><code class="mi">1</code><code class="p">:</code><code>
+</code><code>                    </code><code class="n">updated_label</code><code> </code><code class="o">+</code><code class="o">=</code><code> </code><code class="mi">1</code><code>
+</code><code>                </code><code class="n">label_ids</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">updated_label</code><code class="p">)</code><code>
+</code><code>
+</code><code>        </code><code class="n">updated_labels</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">label_ids</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="n">token_ids</code><code class="p">[</code><code class="s2">"</code><code class="s2">labels</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">=</code><code> </code><code class="n">updated_labels</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="n">token_ids</code><code>
+</code><code>
+</code><code class="n">tokenized</code><code> </code><code class="o">=</code><code> </code><code class="n">dataset</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">align_labels</code><code class="p">,</code><code> </code><code class="n">batched</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code></pre></div>
+<p>Looking at our example, note that additional labels (<code>-100</code>) were added for the <code>[CLS]</code> and <code>[SEP]</code> tokens:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Difference between original and updated labels</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">Original: </code><strong><code class="si">{</code></strong><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">ner_tags</code><code class="s2">"</code><code class="p">]</code><strong><code class="si">}</code></strong><code class="s2">"</code><code class="p">)</code><code>
+</code><code class="nb">print</code><code class="p">(</code><code class="sa">f</code><code class="s2">"</code><code class="s2">Updated: </code><strong><code class="si">{</code></strong><code class="n">tokenized</code><code class="p">[</code><code class="s2">"</code><code class="s2">train</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="mi">848</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">labels</code><code class="s2">"</code><code class="p">]</code><strong><code class="si">}</code></strong><code class="s2">"</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Original: [1, 2, 0, 0, 0, 0, 0, 0, 3, 0]
+Updated: [-100, 1, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, -100]</pre></div>
+<p>Now that we have tokenized and aligned the labels, we can start thinking about defining our evaluation metrics. This is also different from what we have seen before. Instead of a single prediction per document, we now have multiple predictions per document, namely per token.</p>
+<p>We will make use of the <code>evaluate</code> package by Hugging Face to create a <code>compute_metrics</code> function that allows us to evaluate performance on a token level:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">evaluate</code><code> </code><code>
+</code><code>
+</code><code class="c1"># Load sequential evaluation</code><code>
+</code><code class="n">seqeval</code><code> </code><code class="o">=</code><code> </code><code class="n">evaluate</code><code class="o">.</code><code class="n">load</code><code class="p">(</code><code class="s2">"</code><code class="s2">seqeval</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">compute_metrics</code><code class="p">(</code><code class="n">eval_pred</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="c1"># Create predictions</code><code>
+</code><code>    </code><code class="n">logits</code><code class="p">,</code><code> </code><code class="n">labels</code><code> </code><code class="o">=</code><code> </code><code class="n">eval_pred</code><code>
+</code><code>    </code><code class="n">predictions</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">argmax</code><code class="p">(</code><code class="n">logits</code><code class="p">,</code><code> </code><code class="n">axis</code><code class="o">=</code><code class="mi">2</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="n">true_predictions</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">true_labels</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Document-level iteration</code><code>
+</code><code>    </code><strong><code class="k">for</code></strong><code> </code><code class="n">prediction</code><code class="p">,</code><code> </code><code class="n">label</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">zip</code><code class="p">(</code><code class="n">predictions</code><code class="p">,</code><code> </code><code class="n">labels</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>
+</code><code>      </code><code class="c1"># Token-level iteration</code><code>
+</code><code>      </code><strong><code class="k">for</code></strong><code> </code><code class="n">token_prediction</code><code class="p">,</code><code> </code><code class="n">token_label</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="nb">zip</code><code class="p">(</code><code class="n">prediction</code><code class="p">,</code><code> </code><code class="n">label</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>
+</code><code>        </code><code class="c1"># We ignore special tokens</code><code>
+</code><code>        </code><strong><code class="k">if</code></strong><code> </code><code class="n">token_label</code><code> </code><code class="o">!=</code><code> </code><code class="o">-</code><code class="mi">100</code><code class="p">:</code><code>
+</code><code>          </code><code class="n">true_predictions</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="p">[</code><code class="n">id2label</code><code class="p">[</code><code class="n">token_prediction</code><code class="p">]</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>          </code><code class="n">true_labels</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="p">[</code><code class="n">id2label</code><code class="p">[</code><code class="n">token_label</code><code class="p">]</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><code class="n">results</code><code> </code><code class="o">=</code><code> </code><code class="n">seqeval</code><code class="o">.</code><code class="n">compute</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">predictions</code><code class="o">=</code><code class="n">true_predictions</code><code class="p">,</code><code> </code><code class="n">references</code><code class="o">=</code><code class="n">true_labels</code><code>
+</code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="p">{</code><code class="s2">"</code><code class="s2">f1</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">results</code><code class="p">[</code><code class="s2">"</code><code class="s2">overall_f1</code><code class="s2">"</code><code class="p">]</code><code class="p">}</code></pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="fine_tuning_for_named_entity_recognitio">
+<h3 id="fine-tuning-for-named-entity-recognition">Fine-Tuning for Named-Entity Recognition</h3>
+<p>We are nearly there. Instead of <code>DataCollatorWithPadding</code>, we need a collator that works with classification on a token level, namely <code>DataCollatorForTokenClassification</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">DataCollatorForTokenClassification</code><code>
+</code><code>
+</code><code class="c1"># Token-classification DataCollator</code><code>
+</code><code class="n">data_collator</code><code> </code><code class="o">=</code><code> </code><code class="n">DataCollatorForTokenClassification</code><code class="p">(</code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">)</code></pre></div>
+<p>Now that we have loaded our model, the rest of the steps are similar to previous training procedures in this chapter. We define a trainer with specific arguments that we can tune and create a <code>Trainer</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Training arguments for parameter tuning</code>
+<code class="n">training_args</code> <code class="o">=</code> <code class="n">TrainingArguments</code><code class="p">(</code>
+   <code class="s2">"model"</code><code class="p">,</code>
+   <code class="n">learning_rate</code><code class="o">=</code><code class="mf">2e-5</code><code class="p">,</code>
+   <code class="n">per_device_train_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code>
+   <code class="n">per_device_eval_batch_size</code><code class="o">=</code><code class="mi">16</code><code class="p">,</code>
+   <code class="n">num_train_epochs</code><code class="o">=</code><code class="mi">1</code><code class="p">,</code>
+   <code class="n">weight_decay</code><code class="o">=</code><code class="mf">0.01</code><code class="p">,</code>
+   <code class="n">save_strategy</code><code class="o">=</code><code class="s2">"epoch"</code><code class="p">,</code>
+   <code class="n">report_to</code><code class="o">=</code><code class="s2">"none"</code>
+<code class="p">)</code>
+
+<code class="c1"># Initialize Trainer</code>
+<code class="n">trainer</code> <code class="o">=</code> <code class="n">Trainer</code><code class="p">(</code>
+    <code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code>
+    <code class="n">args</code><code class="o">=</code><code class="n">training_args</code><code class="p">,</code>
+    <code class="n">train_dataset</code><code class="o">=</code><code class="n">tokenized</code><code class="p">[</code><code class="s2">"train"</code><code class="p">],</code>
+    <code class="n">eval_dataset</code><code class="o">=</code><code class="n">tokenized</code><code class="p">[</code><code class="s2">"test"</code><code class="p">],</code>
+    <code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code>
+    <code class="n">data_collator</code><code class="o">=</code><code class="n">data_collator</code><code class="p">,</code>
+    <code class="n">compute_metrics</code><code class="o">=</code><code class="n">compute_metrics</code><code class="p">,</code>
+<code class="p">)</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">()</code></pre></div>
+<p>We then evaluate the model that we created:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Evaluate the model on our test data</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">evaluate</code><code class="p">()</code></pre></div>
+<p>Lastly, let’s save the model and use it in a pipeline for inference. This allows us to check certain data so we can manually inspect what happens during inference and if we are satisfied with the output:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">transformers</code> <code class="kn">import</code> <code class="n">pipeline</code>
+
+<code class="c1"># Save our fine-tuned model</code>
+<code class="n">trainer</code><code class="o">.</code><code class="n">save_model</code><code class="p">(</code><code class="s2">"ner_model"</code><code class="p">)</code>
+
+<code class="c1"># Run inference on the fine-tuned model</code>
+<code class="n">token_classifier</code> <code class="o">=</code> <code class="n">pipeline</code><code class="p">(</code>
+    <code class="s2">"token-classification"</code><code class="p">,</code> 
+    <code class="n">model</code><code class="o">=</code><code class="s2">"ner_model"</code><code class="p">,</code> 
+<code class="p">)</code>
+<code class="n">token_classifier</code><code class="p">(</code><code class="s2">"My name is Maarten."</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+[{'entity': 'B-PER',
+  'score': 0.99534035,
+  'index': 4,
+  'word': 'Ma',
+  'start': 11,
+  'end': 13},
+ {'entity': 'I-PER',
+  'score': 0.9928328,
+  'index': 5,
+  'word': '##arte',
+  'start': 13,
+  'end': 17},
+ {'entity': 'I-PER',
+  'score': 0.9954301,
+  'index': 6,
+  'word': '##n',
+  'start': 17,
+  'end': 18}]</pre></div>
+<p>In the sentence <code>"My name is Maarten"</code>, the word <code>"Maarten"</code> and its subtokens were correctly identified as a person!</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00016">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored several tasks for fine-tuning pretrained representation models on specific classification tasks. We started by demonstrating how to fine-tune a pretrained BERT model and extended the examples by freezing certain layers of its architectures.</p>
+<p>We experimented with a few-shot classification technique called SetFit, which involves fine-tuning a pretrained embedding model together with a classification head using limited labeled data. Using only a few labeled data points, this model generated similar performance to the models we explored in earlier chapters.</p>
+<p>Next, we delved into the concept of continued pretraining, where we used a pretrained BERT model as a starting point and continued training it using different data. The underlying process, masked language modeling, is not only used for creating a representation model but can also be used to continue pretraining models.</p>
+<p>Finally, we looked at named-entity recognition, a task that involves identifying specific entities such as people and places in unstructured text. Compared to previous examples, this classification was done on a word level rather than on a document level.</p>
+<p>In the next chapter, we continue with the field of fine-tuning language models but focus on generative models instead. Using a two-step process, we will explore how to fine-tune a generative model to properly follow instructions and then fine-tune it for human preference.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn69"><sup><a href="ch11.html#ch01fn69-marker">1</a></sup> Jacob Devlin et al. “BERT: Pre-training of deep bidirectional transformers for language understanding.” <em>arXiv preprint arXiv:1810.04805</em> (2018).</p><p data-type="footnote" id="ch01fn70"><sup><a href="ch11.html#ch01fn70-marker">2</a></sup> Lewis Tunstall et al. “Efficient few-shot learning without prompts.” <em>arXiv preprint arXiv:2209.11055</em> (2022).</p><p data-type="footnote" id="ch01fn71"><sup><a href="ch11.html#ch01fn71-marker">3</a></sup> Chi Sun et al. “How to fine-tune GERT for text classification?” <em>Chinese Computational Linguistics: 18th China National Conference</em>, CCL 2019, Kunming, China, October 18–20, 2019, proceedings 18. Springer International Publishing, 2019.</p><p data-type="footnote" id="ch01fn72"><sup><a href="ch11.html#ch01fn72-marker">4</a></sup> Erik F. Sang and Fien De Meulder. “Introduction to the CoNLL-2003 shared task: Language-independent named entity recognition.” <em>arXiv preprint cs/0306050</em> (2003).</p><p data-type="footnote" id="ch01fn73"><sup><a href="ch11.html#ch01fn73-marker">5</a></sup> Jingjing Liu et al. “Asgard: A portable architecture for multilingual dialogue systems.” <em>2013 IEEE International Conference on Acoustics, Speech and Signal Processing</em>. IEEE, 2013.</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch11"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

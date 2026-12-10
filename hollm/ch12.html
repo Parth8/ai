@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 12: Fine-Tuning Generation Models · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">12</span>Part III · Chapter 12</div>
+    <h1>Fine-Tuning Generation Models</h1>
+    <div class="meta-row"><span class="pill">⏱ 38 min read</span><span class="pill">7,056 words</span><span class="pill">33 figures</span><a class="pill" href="#summary">Jump to summary ↓</a><a class="pill explainer" href="../explainers/x10.html">▶ Explainer 10: Fine-tuning with LoRA</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="fine_tuning_generation_models">
+<h1 class="chapter-title">Fine-Tuning Generation Models</h1>
+<p>In this chapter, we will take a pretrained text generation model and go over the process of <em>fine-tuning</em> it. This fine-tuning step is key in producing high-quality models and an important tool in our toolbox to adapt a model to a specific desired behavior. Fine-tuning allows us to adapt a model to a specific dataset or domain.</p>
+<p>Throughout this chapter, we will guide you among the two most common methods for fine-tuning text generation models, <em>supervised fine-tuning</em> and <em>preference tuning</em>. We will explore the transformative potential of fine-tuning pretrained text generation models to make them more effective tools for your application.</p>
+<section data-type="sect1"><div class="sect1" id="the_three_llm_training_steps_pre_traini">
+<h2 id="the-three-llm-training-steps-pretraining-supervised-fine-tun">The Three LLM Training Steps: Pretraining, Supervised Fine-Tuning, and Preference Tuning</h2>
+<p>There are three common steps that lead to creating a high-quality LLM:</p>
+<dl>
+<dt>1. Language modeling</dt>
+<dd>
+<p>The first step in creating a high-quality LLM is to pretrain it on one or more massive text datasets (<a data-type="xref" href="#during_language_modelingcomma_the_llm_a">Figure 12-1</a>). During training, it attempts to predict the next token to accurately learn linguistic and semantic representations found in the text. As we saw before in Chapters <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch03.html#looking_inside_large_language_models">3</a> and <a data-type="xref" data-xrefstyle="select:labelnumber" href="ch11.html#fine_tuning_representation_models_for_c">11</a>, this is called language modeling and is a self-supervised method.</p>
+<p>This produces a <em>base</em> model, also commonly referred to as a <em>pretrained</em> or <em>foundation</em> model. Base models are a key artifact of the training process but are harder for the end user to deal with. This is why the next step is important.</p>
+<figure><div class="figure" id="during_language_modelingcomma_the_llm_a"><img alt="Figure 12-1. During language modeling, the LLM aims to predict the next token based on an input. This is a process without labels." decoding="async" loading="lazy" src="img/holl_1201.webp"/>
+<h6><span class="label">Figure 12-1. </span>During language modeling, the LLM aims to predict the next token based on an input. This is a process without labels.</h6>
+</div></figure>
+</dd>
+<dt>2. Fine-tuning 1 (supervised fine-tuning)</dt>
+<dd>
+<p>LLMs are more useful if they respond well to instructions and try to follow them. When humans ask the model to write an article, they expect the model to generate the article and not list other instructions for example (which is what a base model might do).</p>
+<p>With supervised fine-tuning (SFT), we can adapt the base model to follow instructions. During this fine-tuning process, the parameters of the base model are updated to be more in line with our target task, like following instructions. Like a pretrained model, it is trained using next-token prediction but instead of only predicting the next token, it does so based on a user input (<a data-type="xref" href="#during_supervised_fine_tuningcomma_the">Figure 12-2</a>).</p>
+<figure><div class="figure" id="during_supervised_fine_tuningcomma_the"><img alt="Figure 12-2. During supervised fine-tuning, the LLM aims to predict the next token based on an input that has additional labels. In a sense, the label is the user’s input." decoding="async" loading="lazy" src="img/holl_1202.webp"/>
+<h6><span class="label">Figure 12-2. </span>During supervised fine-tuning, the LLM aims to predict the next token based on an input that has additional labels. In a sense, the label is the user’s input.</h6>
+</div></figure>
+<p>SFT can also be used for other tasks, like classification, but is often used to go from a base generative model to an instruction (or chat) generative model.</p>
+</dd>
+<dt>3. Fine-tuning 2 (preference tuning)</dt>
+<dd>
+<p>The final step further improves the quality of the model and makes it more aligned with the expected behavior of AI safety or human preferences. This is called preference tuning. Preference tuning is a form of fine-tuning and, as the name implies, aligns the output of the model to our preferences, which are defined by the data that we give it. Like SFT, it can improve upon the original model but has the added benefit of distilling preference of output in its training process. These three steps are illustrated in <a data-type="xref" href="#the_three_steps_of_creating_a_high_qual">Figure 12-3</a> and demonstrate the process of starting from an untrained architecture and ending with a preference-tuned LLM.</p>
+<figure><div class="figure" id="the_three_steps_of_creating_a_high_qual"><img alt="Figure 12-3. The three steps of creating a high-quality LLM." decoding="async" loading="lazy" src="img/holl_1203.webp"/>
+<h6><span class="label">Figure 12-3. </span>The three steps of creating a high-quality LLM.</h6>
+</div></figure>
+</dd>
+</dl>
+<p>In this chapter, we use a base model that was already trained on massive datasets and explore how we can fine-tune it using both fine-tuning strategies. For each method, we start with the theoretical underpinnings before using them in practice.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="supervised_fine_tuning_left_parenthesis">
+<h2 id="supervised-fine-tuning-sft">Supervised Fine-Tuning (SFT)</h2>
+<p>The purpose of pretraining a model on large datasets is that it is able to reproduce language and its meaning. During this process, the model learns to complete input phrases as shown in <a data-type="xref" href="#a_base_or_pre_trained_llm_was_trained_t">Figure 12-4</a>.</p>
+<figure><div class="figure" id="a_base_or_pre_trained_llm_was_trained_t"><img alt="Figure 12-4. A base or pretrained LLM was trained to predict the next word(s)." decoding="async" loading="lazy" src="img/holl_1204.webp"/>
+<h6><span class="label">Figure 12-4. </span>A base or pretrained LLM was trained to predict the next word(s).</h6>
+</div></figure>
+<p>This example also illustrates that the model was not trained to follow instructions and instead will attempt to complete a question rather than answer it (<a data-type="xref" href="#a_base_llm_will_not_follow_instructions">Figure 12-5</a>).</p>
+<figure><div class="figure" id="a_base_llm_will_not_follow_instructions"><img alt="Figure 12-5. A base LLM will not follow instructions but instead attempts to predict each next word. It may even create new questions." decoding="async" loading="lazy" src="img/holl_1205.webp"/>
+<h6><span class="label">Figure 12-5. </span>A base LLM will not follow instructions but instead attempts to predict each next word. It may even create new questions.</h6>
+</div></figure>
+<p>We can use this base model and adapt it to certain use cases, such as following instructions, by fine-tuning it.</p>
+<section data-type="sect2"><div class="sect2" id="full_fine_tuning">
+<h3 id="full-fine-tuning">Full Fine-Tuning</h3>
+<p>The most common fine-tuning process is full fine-tuning. Like pretraining an LLM, this process involves updating all parameters of a model to be in line with your target task. The main difference is that we now use a smaller but labeled dataset whereas the pretraining process was done on a large dataset without any labels (<a data-type="xref" href="#compared_to_language_modeling_left_pare">Figure 12-6</a>).</p>
+<figure><div class="figure" id="compared_to_language_modeling_left_pare"><img alt="Figure 12-6. Compared to language modeling (pretraining), full fine-tuning uses a smaller but labeled dataset." decoding="async" loading="lazy" src="img/holl_1206.webp"/>
+<h6><span class="label">Figure 12-6. </span>Compared to language modeling (pretraining), full fine-tuning uses a smaller but labeled dataset.</h6>
+</div></figure>
+<p>You can use any labeled data for full fine-tuning, making it also a great technique for learning domain-specific representations. To make our LLM follow instructions, we will need question-response data. This data, as shown in <a data-type="xref" href="#instruction_data_with_instructions_by_a">Figure 12-7</a>, is queries by the user with corresponding answers.</p>
+<figure><div class="figure" id="instruction_data_with_instructions_by_a"><img alt="Figure 12-7. Instruction data with instructions by a user and corresponding answers. The instructions can contain many different tasks." decoding="async" loading="lazy" src="img/holl_1207.webp"/>
+<h6><span class="label">Figure 12-7. </span>Instruction data with instructions by a user and corresponding answers. The instructions can contain many different tasks.</h6>
+</div></figure>
+<p>During full fine-tuning, the model takes the input (instructions) and applies next-token prediction on the output (response). In turn, instead of generating new questions, it will follow instructions.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="parameter_efficient_fine_tuning_left_pa">
+<h3 id="parameter-efficient-fine-tuning-peft">Parameter-Efficient Fine-Tuning (PEFT)</h3>
+<p>Updating all parameters of a model has a large potential of increasing its performance but comes with several disadvantages. It is costly to train, has slow training times, and requires significant storage. To resolve these issues, attention has been given to parameter-efficient fine-tuning (PEFT) alternatives that focus on fine-tuning pretrained models at higher computational efficiency.</p>
+<section data-type="sect3"><div class="sect3" id="adapters">
+<h4 id="adapters">Adapters</h4>
+<p>Adapters are a core component of many PEFT-based techniques. The method proposes a set of additional modular components inside the Transformer that can be fine-tuned to improve the model’s performance on a specific task without having to fine-tune all the model weights. This saves a lot of time and compute.</p>
+<p>Adapters are described in the paper <a href="https://oreil.ly/C8IOs" rel="noopener" target="_blank">“Parameter-efficient transfer learning for NLP”</a>, which showed that fine-tuning 3.6% of the parameters of BERT for a task can yield comparable performance to fine-tuning all the model’s weights.<sup><a data-type="noteref" href="ch12.html#ch01fn74" id="ch01fn74-marker">1</a></sup> On the GLUE benchmark, the authors show they reach within 0.4% of the performance of full fine-tuning. In a single Transformer block, the paper’s proposed architecture places adapters after the attention layer and the feedforward neural network as illustrated in <a data-type="xref" href="#adapters_add_a_small_number_of_weights">Figure 12-8</a>.</p>
+<figure><div class="figure" id="adapters_add_a_small_number_of_weights"><img alt="Figure 12-8. Adapters add a small number of weights in certain places in the network that can be fine-tuned efficiently while leaving the majority of model weights frozen." decoding="async" loading="lazy" src="img/holl_1208.webp"/>
+<h6><span class="label">Figure 12-8. </span>Adapters add a small number of weights in certain places in the network that can be fine-tuned efficiently while leaving the majority of model weights frozen.</h6>
+</div></figure>
+<p>It’s not enough to only alter one Transformer block, however, so these components are part of every block in the model, as <a data-type="xref" href="#adapter_components_span_the_various_tra">Figure 12-9</a> shows.</p>
+<figure><div class="figure" id="adapter_components_span_the_various_tra"><img alt="Figure 12-9. Adapter components span the various Transformer blocks in the model." decoding="async" loading="lazy" src="img/holl_1209.webp"/>
+<h6><span class="label">Figure 12-9. </span>Adapter components span the various Transformer blocks in the model.</h6>
+</div></figure>
+<p>Seeing all the adapter’s components across the model like this enables us to see individual adapters as shown in <a data-type="xref" href="#adapters_that_specialize_in_specific_ta">Figure 12-10</a>, which is a collection of these components spanning all the blocks of the model. Adapter 1 can be a specialist in, say, medical text classification, while Adapter 2 can specialize in named-entity recognition (NER). You can download specialized adapters from <a href="https://oreil.ly/XraXg" rel="noopener" target="_blank"><em>https://oreil.ly/XraXg</em></a>.</p>
+<figure><div class="figure" id="adapters_that_specialize_in_specific_ta"><img alt="Figure 12-10. Adapters that specialize in specific tasks can be swapped into the same architecture (if they share the same original model architecture and weights)." decoding="async" loading="lazy" src="img/holl_1210.webp"/>
+<h6><span class="label">Figure 12-10. </span>Adapters that specialize in specific tasks can be swapped into the same architecture (if they share the same original model architecture and weights).</h6>
+</div></figure>
+<p>The paper <a href="https://oreil.ly/opyb6" rel="noopener" target="_blank">“AdapterHub: A framework for adapting transformers”</a> introduced the <a href="https://oreil.ly/XraXg" rel="noopener" target="_blank">Adapter Hub</a> as a central repository for sharing adapters.<sup><a data-type="noteref" href="ch12.html#ch01fn75" id="ch01fn75-marker">2</a></sup> A lot of these earlier adapters were more focused on BERT architectures. More recently, the concept has been applied to text generation Transformers in papers like <a href="https://oreil.ly/FJk1Q" rel="noopener" target="_blank">“LLaMA-Adapter: Efficient fine-tuning of language models with zero-init attention”</a>.<sup><a data-type="noteref" href="ch12.html#ch01fn76" id="ch01fn76-marker">3</a></sup></p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="low_rank_adaptation_left_parenthesislor">
+<h4 id="low-rank-adaptation-lora">Low-Rank Adaptation (LoRA)</h4>
+<p>As an alternative to adapters, low-rank adaptation (LoRA) was introduced and is at the time of writing is a widely used and effective technique for PEFT. LoRA is a technique that (like adapters) only requires updating a small set of parameters. As illustrated in <a data-type="xref" href="#lora_requires_only_fine_tuning_a_small">Figure 12-11</a>, it creates a small subset of the base model to fine-tune instead of adding layers to the model.<sup><a data-type="noteref" href="ch12.html#ch01fn77" id="ch01fn77-marker">4</a></sup></p>
+<figure><div class="figure" id="lora_requires_only_fine_tuning_a_small"><img alt="Figure 12-11. LoRA requires only fine-tuning a small set of parameters that can be kept separately from the base LLM." decoding="async" loading="lazy" src="img/holl_1211.webp"/>
+<h6><span class="label">Figure 12-11. </span>LoRA requires only fine-tuning a small set of parameters that can be kept separately from the base LLM.</h6>
+</div></figure>
+<p>Like adapters, this subset allows for much quicker fine-tuning since we only need to update a small part of the base model. We create this subset of parameters by approximating large matrices that accompany the original LLM with smaller matrices. We can then use those smaller matrices as a replacement and fine-tune them instead of the original large matrices. Take for example the 10 × 10 matrix we see in <a data-type="xref" href="#a_major_bottleneck_of_llms_is_their_mas">Figure 12-12</a>.</p>
+<figure><div class="figure" id="a_major_bottleneck_of_llms_is_their_mas"><img alt="Figure 12-12. A major bottleneck of LLMs is their massive weight matrices. Only one of these may have 150 million parameters and each Transformer block would have its version of these." decoding="async" loading="lazy" src="img/holl_1212.webp"/>
+<h6><span class="label">Figure 12-12. </span>A major bottleneck of LLMs is their massive weight matrices. Only one of these may have 150 million parameters and each Transformer block would have its version of these.</h6>
+</div></figure>
+<p>We can come up with two smaller matrices, which when multiplied, reconstruct a 10 × 10 matrix. This is a major efficiency win because instead of using 100 weights (10 times 10) we now only have 20 weights (10 plus 10), as we can see in <a data-type="xref" href="#decomposing_a_large_weight_matrix_into">Figure 12-13</a>.</p>
+<figure><div class="figure" id="decomposing_a_large_weight_matrix_into"><img alt="Figure 12-13. Decomposing a large weight matrix into two smaller matrices leads to a compressed, low-rank version of the matrix that can be fine-tuned more efficiently." decoding="async" loading="lazy" src="img/holl_1213.webp"/>
+<h6><span class="label">Figure 12-13. </span>Decomposing a large weight matrix into two smaller matrices leads to a compressed, low-rank version of the matrix that can be fine-tuned more efficiently.</h6>
+</div></figure>
+<p>During training, we only need to update these smaller matrices instead of the full weight changes. The updated change matrices (smaller matrices) are then combined with the full (frozen) weights as illustrated in <a data-type="xref" href="#compared_to_full_fine_tuningcomma_lora">Figure 12-14</a>.</p>
+<figure><div class="figure" id="compared_to_full_fine_tuningcomma_lora"><img alt="Figure 12-14. Compared to full fine-tuning, LoRA aims to update a small representation of the original weights during training." decoding="async" loading="lazy" src="img/holl_1214.webp"/>
+<h6><span class="label">Figure 12-14. </span>Compared to full fine-tuning, LoRA aims to update a small representation of the original weights during training.</h6>
+</div></figure>
+<p>But you might suspect that performance would drop. And you would be right. But where does this trade-off make sense?</p>
+<p>Papers like <a href="https://oreil.ly/Th2m-" rel="noopener" target="_blank">“Intrinsic dimensionality explains the effectiveness of language model fine-tuning”</a> demonstrate that language models “have a very low intrinsic dimension.”<sup><a data-type="noteref" href="ch12.html#ch01fn78" id="ch01fn78-marker">5</a></sup> This means that we can find small ranks that approximate even the massive matrices of an LLM. A 175B model like GPT-3, for example, would have a weight matrix of 12,288 × 12,288 inside each of its 96 Transformer blocks. That’s 150 million parameters. If we can successfully adapt that matrix into rank 8, that would only require two 12,288 × 2 matrices resulting in 197K parameters per block. These are major savings in speed, storage, and compute as explained further in the <a href="https://oreil.ly/k9U5V" rel="noopener" target="_blank">previously referenced LoRA paper</a>.</p>
+<p>This smaller representation is quite flexible in that you can select which parts of the base model to fine-tune. For instance, we can only fine-tune the Query and Value weight matrices in each Transformer layer.</p>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="compressing_the_model_for_left_parenthe">
+<h4 id="compressing-the-model-for-more-efficient-training">Compressing the model for (more) efficient training</h4>
+<p>We can make LoRA even more efficient by reducing the memory requirements of the model’s original weights before projecting them into smaller matrices. The weights of an LLM are numeric values with a given precision, which can be expressed by the number of bits like float64 or float32. As illustrated in <a data-type="xref" href="#attempting_to_represent_pi_with_float_t">Figure 12-15</a>, if we lower the amount of bits to represent a value, we get a less accurate result. However, if we lower the number of bits we also lower the memory requirements of that model.</p>
+<figure><div class="figure" id="attempting_to_represent_pi_with_float_t"><img alt="Figure 12-15. Attempting to represent pi with float 32-bit and float 16-bit representations. Notice the lowered accuracy when we halve the number of bits." decoding="async" loading="lazy" src="img/holl_1215.webp"/>
+<h6><span class="label">Figure 12-15. </span>Attempting to represent pi with float 32-bit and float 16-bit representations. Notice the lowered accuracy when we halve the number of bits.</h6>
+</div></figure>
+<p>With quantization, we aim to lower the number of bits while still accurately representing the original weight values. However, as shown in <a data-type="xref" href="#quantizing_weights_that_are_close_to_on">Figure 12-16</a>, when directly mapping higher precision values to lower precision values, multiple higher precision values might end up being represented by the same lower precision values.</p>
+<figure><div class="figure" id="quantizing_weights_that_are_close_to_on"><img alt="Figure 12-16. Quantizing weights that are close to one another results in the same reconstructed weights thereby removing any differentiating factor." decoding="async" loading="lazy" src="img/holl_1216.webp"/>
+<h6><span class="label">Figure 12-16. </span>Quantizing weights that are close to one another results in the same reconstructed weights thereby removing any differentiating factor.</h6>
+</div></figure>
+<p>Instead, the authors of QLoRA, a quantized version of LoRA, found a way to go from a higher number of bits to a lower value and vice versa without differentiating too much from the original weights.<sup><a data-type="noteref" href="ch12.html#ch01fn79" id="ch01fn79-marker">6</a></sup></p>
+<p>They used blockwise quantization to map certain blocks of higher precision values to lower precision values. Instead of directly mapping higher precision to lower precision values, additional blocks are created that allow for quantizing similar weights. As shown in <a data-type="xref" href="#blockwise_quantization_can_accurately_r">Figure 12-17</a>, this results in values that can be accurately represented with lower precision.</p>
+<figure><div class="figure" id="blockwise_quantization_can_accurately_r"><img alt="Figure 12-17. Blockwise quantization can accurately represent weights in lower precision through quantization blocks." decoding="async" loading="lazy" src="img/holl_1217.webp"/>
+<h6><span class="label">Figure 12-17. </span>Blockwise quantization can accurately represent weights in lower precision through quantization blocks.</h6>
+</div></figure>
+<p>A nice property of neural networks is that their values are generally normally distributed between –1 and 1. This property allows us to bin the original weights to lower bits based on their relative density, as illustrated in <a data-type="xref" href="#using_distribution_aware_blocks_we_can">Figure 12-18</a>. The mapping between weights is more efficient as it takes into account the relative frequency of weights. This also reduces issues with outliers.</p>
+<figure><div class="figure" id="using_distribution_aware_blocks_we_can"><img alt="Figure 12-18. Using distribution-aware blocks we can prevent values close to one another from being represented with the same quantized value." decoding="async" loading="lazy" src="img/holl_1218.webp"/>
+<h6><span class="label">Figure 12-18. </span>Using distribution-aware blocks we can prevent values close to one another from being represented with the same quantized value.</h6>
+</div></figure>
+<p>Combined with the blockwise quantization, this normalization procedure allows for accurate representation of high precision values by low precision values with only a small decrease in the performance of the LLM. As a result, we can go from a 16-bit float representation to a measly 4-bit normalized float representation. A 4-bit representation significantly reduces the memory requirements of the LLM during training. Note that the quantization of LLMs in general is also helpful for inference as quantized LLMs are smaller in size and therefore require less VRAM.</p>
+<p>There are more elegant methods to further optimize this like double quantization and paged optimizers, which you can read about more in the <a href="https://oreil.ly/U1DSq" rel="noopener" target="_blank">QLoRA paper discussed earlier</a>. For a complete and highly visual guide to quantization, see <a href="https://oreil.ly/GituX" rel="noopener" target="_blank">this blog post</a>.</p>
+</div></section>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="instruction_tuning_with_qlora">
+<h2 id="instruction-tuning-with-qlora">Instruction Tuning with QLoRA</h2>
+<p>Now that we have explored how QLoRA works, let us put that knowledge into practice! In this section, we will fine-tune a completely open source and smaller version of Llama, <a href="https://oreil.ly/mGO7A" rel="noopener" target="_blank">TinyLlama</a>, to follow instructions using the QLoRA procedure. Consider this model a base or pretrained model, one that was trained with language modeling but cannot yet follow instructions.</p>
+<section data-type="sect2"><div class="sect2" id="templating_instruction_data">
+<h3 id="templating-instruction-data">Templating Instruction Data</h3>
+<p>To have the LLM follow instructions, we will need to prepare instruction data that follows a chat template. This chat template, as illustrated in <a data-type="xref" href="#the_chat_template_that_we_use_throughou">Figure 12-19</a>, differentiates between what the LLM has generated and what the user has generated.</p>
+<figure><div class="figure" id="the_chat_template_that_we_use_throughou"><img alt="Figure 12-19. The chat template that we use throughout this chapter." decoding="async" loading="lazy" src="img/holl_1219.webp"/>
+<h6><span class="label">Figure 12-19. </span>The chat template that we use throughout this chapter.</h6>
+</div></figure>
+<p>We chose this chat template to use throughout the examples since the chat version of <a href="https://oreil.ly/rROj4" rel="noopener" target="_blank">TinyLlama</a> uses the same format. The data that we are using is a small subset of the <a href="https://oreil.ly/6S290" rel="noopener" target="_blank">UltraChat dataset</a>.<sup><a data-type="noteref" href="ch12.html#ch01fn80" id="ch01fn80-marker">7</a></sup> This dataset is a filtered version of the original UltraChat dataset that contains almost 200k conversations between a user and an LLM.</p>
+<p>We create a function, <code>format_prompt</code>, to make sure that the conversations follow this template:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">AutoTokenizer</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">datasets</code><code> </code><code class="kn">import</code><code> </code><code class="n">load_dataset</code><code>
+</code><code>
+</code><code class="c1"># Load a tokenizer to use its chat template</code><code>
+</code><code class="n">template_tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">TinyLlama/TinyLlama-1.1BChat-v1.0</code><code class="s2">"</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">format_prompt</code><code class="p">(</code><code class="n">example</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="sd">"""Format the prompt to using the &lt;|user|&gt; template TinyLLama is using"""</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Format answers</code><code>
+</code><code>    </code><code class="n">chat</code><code> </code><code class="o">=</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">messages</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="n">template_tokenizer</code><code class="o">.</code><code class="n">apply_chat_template</code><code class="p">(</code><code class="n">chat</code><code class="p">,</code><code> </code><code class="n">tokenize</code><code class="o">=</code><strong><code class="kc">False</code></strong><code class="p">)</code><code>
+</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="p">{</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">prompt</code><code class="p">}</code><code>
+</code><code>
+</code><code class="c1"># Load and format the data using the template TinyLLama is using</code><code>
+</code><code class="n">dataset</code><code> </code><code class="o">=</code><code> </code><code class="p">(</code><code>
+</code><code>    </code><code class="n">load_dataset</code><code class="p">(</code><code class="s2">"</code><code class="s2">HuggingFaceH4/ultrachat_200k</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">split</code><code class="o">=</code><code class="s2">"</code><code class="s2">test_sft</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>      </code><code class="o">.</code><code class="n">shuffle</code><code class="p">(</code><code class="n">seed</code><code class="o">=</code><code class="mi">42</code><code class="p">)</code><code>
+</code><code>      </code><code class="o">.</code><code class="n">select</code><code class="p">(</code><code class="nb">range</code><code class="p">(</code><code class="mi">3_000</code><code class="p">)</code><code class="p">)</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">dataset</code><code> </code><code class="o">=</code><code> </code><code class="n">dataset</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code class="n">format_prompt</code><code class="p">)</code></pre></div>
+<p>We select a subset of 3,000 documents to reduce the training time, but you can increase this value to get more accurate results.</p>
+<p>Using the <code>"text"</code> column, we can explore these formatted prompts:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Example of formatted prompt</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">dataset</code><code class="p">[</code><code class="s2">"text"</code><code class="p">][</code><code class="mi">2576</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+&lt;|user|&gt;
+Given the text: Knock, knock. Who's there? Hike.
+Can you continue the joke based on the given text material "Knock, knock. Who's there? Hike"?&lt;/s&gt;
+&lt;|assistant|&gt;
+Sure! Knock, knock. Who's there? Hike. Hike who? Hike up your pants, it's cold outside!&lt;/s&gt;
+&lt;|user|&gt;
+Can you tell me another knock-knock joke based on the same text material "Knock, knock. Who's there? Hike"?&lt;/s&gt;
+&lt;|assistant|&gt;
+Of course! Knock, knock. Who's there? Hike. Hike who? Hike your way over here and let's go for a walk!&lt;/s&gt;</pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="model_quantization-id00001">
+<h3 id="model-quantization">Model Quantization</h3>
+<p>Now that we have our data, we can start loading in our model. This is where we apply the Q in QLoRA, namely quantization. We use the <a href="https://oreil.ly/B_etl" rel="noopener" target="_blank"><code>bitsandbytes</code> package</a> to compress the pretrained model to a 4-bit representation.</p>
+<p>In <code>BitsAndBytesConfig</code>, you can define the quantization scheme. We follow the steps used in the original QLoRA paper and load the model in 4-bit (<code>load_in_4bit</code>) with a normalized float representation (<code>bnb_4bit_quant_type</code>) and double quantization (<code>bnb_4bit_use_double_quant</code>):</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">torch</code><code>
+</code><strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoModelForCausalLM</code><code class="p">,</code><code> </code><code class="n">AutoTokenizer</code><code class="p">,</code><code> </code><code class="n">BitsAndBytesConfig</code><code>
+</code><code>
+</code><code class="n">model_name</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># 4-bit quantization configuration - Q in QLoRA</code><code>
+</code><code class="n">bnb_config</code><code> </code><code class="o">=</code><code> </code><code class="n">BitsAndBytesConfig</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">load_in_4bit</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>  </code><code class="c1"># Use 4-bit precision model loading</code><code>
+</code><code>    </code><code class="n">bnb_4bit_quant_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">nf4</code><code class="s2">"</code><code class="p">,</code><code>  </code><em><code class="c1"># Quantization type</code></em><code>
+</code><code>    </code><code class="n">bnb_4bit_compute_dtype</code><code class="o">=</code><code class="s2">"</code><code class="s2">float16</code><code class="s2">"</code><code class="p">,</code><code>  </code><em><code class="c1"># Compute dtype</code></em><code>
+</code><code>    </code><code class="n">bnb_4bit_use_double_quant</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>  </code><em><code class="c1"># Apply nested quantization</code></em><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Load the model to train on the GPU</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model_name</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">device_map</code><code class="o">=</code><code class="s2">"</code><code class="s2">auto</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Leave this out for regular SFT</code><code>
+</code><code>    </code><code class="n">quantization_config</code><code class="o">=</code><code class="n">bnb_config</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">model</code><code class="o">.</code><code class="n">config</code><code class="o">.</code><code class="n">use_cache</code><code> </code><code class="o">=</code><code> </code><strong><code class="kc">False</code></strong><code>
+</code><code class="n">model</code><code class="o">.</code><code class="n">config</code><code class="o">.</code><code class="n">pretraining_tp</code><code> </code><code class="o">=</code><code> </code><code class="mi">1</code><code>
+</code><code>
+</code><code class="c1"># Load LLaMA tokenizer</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_name</code><code class="p">,</code><code> </code><code class="n">trust_remote_code</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">pad_token</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">&lt;PAD&gt;</code><code class="s2">"</code><code>
+</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">padding_side</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">left</code><code class="s2">"</code></pre></div>
+<p>This quantization procedure allows us to decrease the size of the original model while retaining most of the original weights’ precision. Loading the model now only uses ~1 GB VRAM compared to the ~4 GB of VRAM it would need without quantization. Note that during fine-tuning, more VRAM will be necessary so it does not cap out on the ~1 GB VRAM needed to load the model.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="lora_configuration">
+<h3 id="lora-configuration">LoRA Configuration</h3>
+<p>Next, we will need to define our LoRA configuration using the <a href="https://oreil.ly/ci5pl" rel="noopener" target="_blank"><code>peft</code> library</a>, which represents hyperparameters of the fine-tuning process:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">peft</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">LoraConfig</code><code class="p">,</code><code> </code><code class="n">prepare_model_for_kbit_training</code><code class="p">,</code><code> </code><code class="n">get_peft_model</code><code>
+</code><code>
+</code><code class="c1"># Prepare LoRA Configuration</code><code>
+</code><code class="n">peft_config</code><code> </code><code class="o">=</code><code> </code><code class="n">LoraConfig</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">lora_alpha</code><code class="o">=</code><code class="mi">32</code><code class="p">,</code><code>  </code><em><code class="c1"># LoRA Scaling</code></em><code>
+</code><code>    </code><code class="n">lora_dropout</code><code class="o">=</code><code class="mf">0.1</code><code class="p">,</code><code>  </code><code class="c1"># Dropout for LoRA Layers</code><code>
+</code><code>    </code><code class="n">r</code><code class="o">=</code><code class="mi">64</code><code class="p">,</code><code>  </code><em><code class="c1"># Rank</code></em><code>
+</code><code>    </code><code class="n">bias</code><code class="o">=</code><code class="s2">"</code><code class="s2">none</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">task_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">CAUSAL_LM</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">target_modules</code><code class="o">=</code><code>  </code><em><code class="c1"># Layers to target</code></em><code>
+</code><code>     </code><code class="p">[</code><code class="s2">"</code><code class="s2">k_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">gate_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">v_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">up_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">q_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">o_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">down_proj</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Prepare model for training</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">prepare_model_for_kbit_training</code><code class="p">(</code><code class="n">model</code><code class="p">)</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">get_peft_model</code><code class="p">(</code><code class="n">model</code><code class="p">,</code><code> </code><code class="n">peft_config</code><code class="p">)</code></pre></div>
+<p>There are several parameters worth mentioning:</p>
+<dl>
+<dt><code>r</code></dt>
+<dd>This is the rank of the compressed matrices (recall this from <a data-type="xref" href="#decomposing_a_large_weight_matrix_into">Figure 12-13</a>) Increasing this value will also increase the sizes of compressed matrices leading to less compression and thereby improved representative power. Values typically range between 4 and 64.</dd>
+<dt><code>lora_alpha</code></dt>
+<dd>Controls the amount of change that is added to the original weights. In essence, it balances the knowledge of the original model with that of the new task. A rule of thumb is to choose a value twice the size of <code>r</code>.</dd>
+<dt><code>target_modules</code></dt>
+<dd>Controls which layers to target. The LoRA procedure can choose to ignore specific layers, like specific projection layers. This can speed up training but reduce performance and vice versa.</dd>
+</dl>
+<p>Playing around with the parameters is a worthwhile experiment to get an intuitive understanding of values that work and those that do not. You can find an amazing resource of additional tips on LoRA fine-tuning in <a href="https://oreil.ly/xKkYD" rel="noopener" target="_blank">the Ahead of AI newsletter</a> by Sebastian Raschka.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>This example demonstrates an efficient form of fine-tuning your model. If you want to perform full fine-tuning instead, you can remove the <code>quantization_config</code> parameter when loading the model and skip the creation of <code>peft_config</code>. By removing those, we would go from “Instruction tuning with QLoRA” to “full instruction tuning.”</p>
+</div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training_configuration-id00025">
+<h3 id="training-configuration">Training Configuration</h3>
+<p>Lastly, we need to configure our training parameters as we did in <a data-type="xref" href="ch11.html#fine_tuning_representation_models_for_c">Chapter 11</a>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">TrainingArguments</code><code>
+</code><code>
+</code><code class="n">output_dir</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">./results</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># Training arguments</code><code>
+</code><code class="n">training_arguments</code><code> </code><code class="o">=</code><code> </code><code class="n">TrainingArguments</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">output_dir</code><code class="o">=</code><code class="n">output_dir</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">per_device_train_batch_size</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">gradient_accumulation_steps</code><code class="o">=</code><code class="mi">4</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">optim</code><code class="o">=</code><code class="s2">"</code><code class="s2">paged_adamw_32bit</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">learning_rate</code><code class="o">=</code><code class="mf">2e-4</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">lr_scheduler_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">cosine</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">num_train_epochs</code><code class="o">=</code><code class="mi">1</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">logging_steps</code><code class="o">=</code><code class="mi">10</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">fp16</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">gradient_checkpointing</code><code class="o">=</code><strong><code class="kc">True</code></strong><code>
+</code><code class="p">)</code></pre></div>
+<p>There are several parameters worth mentioning:</p>
+<dl>
+<dt><code>num_train_epochs</code></dt>
+<dd>The total number of training rounds. Higher values tend to degrade performance so we generally like to keep this low.</dd>
+<dt><code>learning_rate</code></dt>
+<dd>Determines the step size at each iteration of weight updates. The authors of QLoRA found that higher learning rates work better for larger models (&gt;33B parameters).</dd>
+<dt><code>lr_scheduler_type</code></dt>
+<dd>A cosine-based scheduler to adjust the learning rate dynamically. It will linearly increase the learning rate, starting from zero, until it reaches the set value. After that, the learning rate is decayed following the values of a cosine function.</dd>
+<dt><code>optim</code></dt>
+<dd>The paged optimizers used in the original QLoRA paper.</dd>
+</dl>
+<p>Optimizing these parameters is a difficult task and there are no set guidelines for doing so. It requires experimentation to figure out what works best for specific datasets, model sizes, and target tasks.</p>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>Although this section describes instruction tuning, we could also use QLoRA to fine-tune an instruction model. For instance, we could fine-tune a chat model to generate specific SQL code or to create JSON output that adheres to a specific format. As long as you have the data available (with appropriate query-response items), QLoRA is a great technique for nudging an existing chat model to be more appropriate for your use case.</p>
+</div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training-id00022">
+<h3 id="training">Training</h3>
+<p>Now that we have prepared all our models and parameters, we can start fine-tuning our model. We load in <code>SFTTrainer</code> and simply run <code>trainer.train()</code>:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">trl</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">SFTTrainer</code><code>
+</code><code>
+</code><code class="c1"># Set supervised fine-tuning parameters</code><code>
+</code><code class="n">trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">SFTTrainer</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">train_dataset</code><code class="o">=</code><code class="n">dataset</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">dataset_text_field</code><code class="o">=</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">args</code><code class="o">=</code><code class="n">training_arguments</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_seq_length</code><code class="o">=</code><code class="mi">512</code><code class="p">,</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Leave this out for regular SFT</code><code>
+</code><code>    </code><code class="n">peft_config</code><code class="o">=</code><code class="n">peft_config</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Train model</code><code>
+</code><code class="n">trainer</code><code class="o">.</code><code class="n">train</code><code class="p">(</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Save QLoRA weights</code><code>
+</code><code class="n">trainer</code><code class="o">.</code><code class="n">model</code><code class="o">.</code><code class="n">save_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">TinyLlama-1.1B-qlora</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>During training the loss will be printed every 10 steps according to the <code>logging_steps</code> parameter. If you are using the free GPU provided by Google Colab, which is the Tesla T4 at the time of writing, then training might take up to an hour. A good time to take a break!</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="merge_weights">
+<h3 id="merge-weights">Merge Weights</h3>
+<p>After we have trained our QLoRA weights, we still need to combine them with the original weights to use them. We reload the model in 16 bits, instead of the quantized 4 bits, to merge the weights. Although the tokenizer was not updated during training, we save it to the same folder as the model for easier access:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">peft</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoPeftModelForCausalLM</code><code>
+</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoPeftModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">TinyLlama-1.1B-qlora</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">low_cpu_mem_usage</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">device_map</code><code class="o">=</code><code class="s2">"</code><code class="s2">auto</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Merge LoRA and base model</code><code>
+</code><code class="n">merged_model</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">merge_and_unload</code><code class="p">(</code><code class="p">)</code></pre></div>
+<p>After merging the adapter with the base model, we can use it with the prompt template that we defined earlier:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">transformers</code> <code class="kn">import</code> <code class="n">pipeline</code>
+
+<code class="c1"># Use our predefined prompt template</code>
+<code class="n">prompt</code> <code class="o">=</code> <code class="s2">"""&lt;|user|&gt;</code>
+<code class="s2">Tell me something about Large Language Models.&lt;/s&gt;</code>
+<code class="s2">&lt;|assistant|&gt;</code>
+<code class="s2">"""</code>
+
+<code class="c1"># Run our instruction-tuned model</code>
+<code class="n">pipe</code> <code class="o">=</code> <code class="n">pipeline</code><code class="p">(</code><code class="n">task</code><code class="o">=</code><code class="s2">"text-generation"</code><code class="p">,</code> <code class="n">model</code><code class="o">=</code><code class="n">merged_model</code><code class="p">,</code> <code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">)</code>
+<code class="nb">print</code><code class="p">(</code><code class="n">pipe</code><code class="p">(</code><code class="n">prompt</code><code class="p">)[</code><code class="mi">0</code><code class="p">][</code><code class="s2">"generated_text"</code><code class="p">])</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+Large Language Models (LLMs) are artificial intelligence (AI) models that learn language and understand what it means to say things in a particular language. They are trained on huge amounts of text…</pre></div>
+<p>The aggregate output shows that the model now closely follows our instructions, which is not possible with the base model.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="evaluating_generative_models">
+<h2 id="evaluating-generative-models">Evaluating Generative Models</h2>
+<p>Evaluating generative models poses a significant challenge. Generative models are used across many diverse use cases, making it a challenge to rely on a singular metric for judgment. Unlike more specialized models, a generative model’s ability to solve mathematical questions does not guarantee success in solving coding questions.</p>
+<p>At the same time, evaluating these models is vital, particularly in production settings where consistency is important. Given their probabilistic nature, generative models do not necessarily generate consistent outputs; there is a need for robust evaluation.</p>
+<p>In this section, we will explore a few common evaluation methods, but we want to emphasize the current lack of golden standards. No one metric is perfect for all use cases.</p>
+<section data-type="sect2"><div class="sect2" id="word_level_metrics">
+<h3 id="word-level-metrics">Word-Level Metrics</h3>
+<p>One common metrics category for comparing generative models is word-level evaluation. These classic techniques compare a reference dataset with the generated tokens on a token(set) level. Common word-level metrics include perplexity,<sup><a data-type="noteref" href="ch12.html#ch01fn81" id="ch01fn81-marker">8</a></sup> ROUGE,<sup><a data-type="noteref" href="ch12.html#ch01fn82" id="ch01fn82-marker">9</a></sup> BLEU,<sup><a data-type="noteref" href="ch12.html#ch01fn83" id="ch01fn83-marker">10</a></sup> and BERTScore.<sup><a data-type="noteref" href="ch12.html#ch01fn84" id="ch01fn84-marker">11</a></sup></p>
+<p>Of note is perplexity, which measures how well a language model predicts a text. Given input text, the model predicts how likely the next token is. With perplexity, we assume a model performs better if it gives the next token a high probability. In other words, the models should not be “perplexed” when presented with a well-written document.</p>
+<p>As illustrated in <a data-type="xref" href="#next_word_prediction_is_a_central_feat">Figure 12-20</a>, when presented with the input “When a measure becomes a,” the model is asked how probable the word “target” is as the next word.</p>
+<figure><div class="figure" id="next_word_prediction_is_a_central_feat"><img alt="Figure 12-20. Next-word prediction is a central feature of many LLMs." decoding="async" loading="lazy" src="img/holl_1220.webp"/>
+<h6><span class="label">Figure 12-20. </span>Next-word prediction is a central feature of many LLMs.</h6>
+</div></figure>
+<p>Although perplexity, and other word-level metrics, are useful metrics to understand the confidence of the model, they are not a perfect measure. They do not account for consistency, fluency, creativity, or even correctness of the generated text.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="benchmarks">
+<h3 id="benchmarks">Benchmarks</h3>
+<p>A common method for evaluating generative models on language generation and understanding tasks is on well-known and public benchmarks, such as MMLU,<sup><a data-type="noteref" href="ch12.html#ch01fn85" id="ch01fn85-marker">12</a></sup> GLUE,<sup><a data-type="noteref" href="ch12.html#ch01fn86" id="ch01fn86-marker">13</a></sup> TruthfulQA,<sup><a data-type="noteref" href="ch12.html#ch01fn87" id="ch01fn87-marker">14</a></sup> GSM8k,<sup><a data-type="noteref" href="ch12.html#ch01fn88" id="ch01fn88-marker">15</a></sup> and HellaSwag.<sup><a data-type="noteref" href="ch12.html#ch01fn89" id="ch01fn89-marker">16</a></sup> These benchmarks give us <span>information</span> about basic language understanding but also complex analytical answering, like math problems.</p>
+<p>Aside from natural language tasks, some models specialize in other domains, like programming. These models tend to be evaluated on different benchmarks, such as HumanEval,<sup><a data-type="noteref" href="ch12.html#ch01fn90" id="ch01fn90-marker">17</a></sup> which consists of challenging programming tasks for the model to solve. <a data-type="xref" href="#common_public_benchmarks_for_generative">Table 12-1</a> gives an overview of common public benchmarks for generative models.</p>
+<div class="table-wrap"><table class="border" id="common_public_benchmarks_for_generative">
+<caption><span class="label">Table 12-1. </span>Common public benchmarks for generative models</caption>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Description</th>
+<th>Resources</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MMLU</td>
+<td>The Massive Multitask Language Understanding (MMLU) benchmark tests the model on 57 different tasks, including classification, question answering, and sentiment analysis.</td>
+<td><a href="https://oreil.ly/nrG_g" rel="noopener" target="_blank"><em>https://oreil.ly/nrG_g</em></a></td>
+</tr>
+<tr>
+<td>GLUE</td>
+<td>The General Language Understanding Evaluation (GLUE) benchmark consists of language understanding tasks covering a wide degree of difficulty.</td>
+<td><a href="https://oreil.ly/LV_fb" rel="noopener" target="_blank"><em>https://oreil.ly/LV_fb</em></a></td>
+</tr>
+<tr>
+<td>TruthfulQA</td>
+<td>TruthfulQA measures the truthfulness of a model’s generated text.</td>
+<td><a href="https://oreil.ly/i2Brj" rel="noopener" target="_blank"><em>https://oreil.ly/i2Brj</em></a></td>
+</tr>
+<tr>
+<td>GSM8k</td>
+<td>The GSM8k dataset contains grade-school math word problems. It is linguistically diverse and created by human problem writers.</td>
+<td><a href="https://oreil.ly/oOBXY" rel="noopener" target="_blank"><em>https://oreil.ly/oOBXY</em></a></td>
+</tr>
+<tr>
+<td>HellaSwag</td>
+<td>HellaSwag is a challenge dataset for evaluating common-sense inference. It consists of multiple-choice questions that the model needs to answer. It can select one of four answer choices for each question.</td>
+<td><a href="https://oreil.ly/aDvBP" rel="noopener" target="_blank"><em>https://oreil.ly/aDvBP</em></a></td>
+</tr>
+<tr>
+<td>HumanEval</td>
+<td>The HumanEval benchmark is used for evaluating generated code based on 164 programming problems.</td>
+<td><a href="https://oreil.ly/dlJIX" rel="noopener" target="_blank"><em>https://oreil.ly/dlJIX</em></a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Benchmarks are a great way to get a basic understanding on how well a model performs on a wide variety of tasks. A downside to public benchmarks is that models can be overfitted to these benchmarks to generate the best responses. Moreover, these are still broad benchmarks and might not cover very specific use cases. Lastly, another downside is that some benchmarks require strong GPUs with a long running time (over hours) to compute, which makes iteration difficult.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="leaderboards">
+<h3 id="leaderboards">Leaderboards</h3>
+<p>With so many different benchmarks, it is hard to choose which benchmark best suits your model. Whenever a model is released, you will often see it evaluated on several benchmarks to showcase how it performs across the board.</p>
+<p>As such, leaderboards were developed containing multiple benchmarks. A common leaderboard is the <a href="https://oreil.ly/azQmW" rel="noopener" target="_blank">Open LLM Leaderboard</a>, which, at the time of writing, includes six benchmarks, including HellaSwag, MMLU, TruthfulQA, and GSM8k. Models that top the leaderboard, assuming they were not overfitted on the data, are generally regarded as the “best” model. However, since these leaderboards often contain publicly available benchmarks, there is a risk of overfitting on the leaderboard.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="automated_evaluation">
+<h3 id="automated-evaluation">Automated Evaluation</h3>
+<p>Part of evaluating a generative output is the quality of its text. For instance, even if two models were to give the same correct answer to a question, the way they derived that answer might be different. It is often not just about the final answer but also the construction of it. Similarly, although two summaries might be similar, one could be significantly shorter than another, which is often important for a good summary.</p>
+<p>To evaluate the quality of the generated text above the correctness of the final answer, LLM-as-a-judge was introduced.<sup><a data-type="noteref" href="ch12.html#ch01fn91" id="ch01fn91-marker">18</a></sup> In essence, a separate LLM is asked to judge the quality of the LLM to be evaluated. An interesting variant of this method is pairwise comparison. Two different LLMs will generate an answer to a question and a third LLM will be the judge to declare which is better.</p>
+<p>As a result, this methodology allows for automated evaluation of open-ended questions. A major advantage is that as LLMs improve, so do their capabilities to judge the quality of output. In other words, this evaluation methodology grows with the field.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="human_evaluation">
+<h3 id="human-evaluation">Human Evaluation</h3>
+<p>Although benchmarks are important, the gold standard of evaluation is generally considered to be human evaluation. Even if an LLM scores well on broad <span>benchmarks</span>, it still might not score well on domain-specific tasks. Moreover, benchmarks do not fully capture human preference and all methods discussed before are merely proxies for that.</p>
+<p>A great example of a human-based evaluation technique is the <a href="https://oreil.ly/GoCH-" rel="noopener" target="_blank">Chatbot Arena</a>.<sup><a data-type="noteref" href="ch12.html#ch01fn92" id="ch01fn92-marker">19</a></sup> When you go to this leaderboard you are shown two (anonymous) LLMs you can interact with. Any question or prompt you ask will be sent to both models and you will receive their output. Then, you can decide which output you prefer. This process allows for the community to vote on which models they prefer without knowing which ones are presented. Only after you vote do you see which model generated which text.</p>
+<p>At the time of writing, this method has generated over 800,000+ human votes that were used to compute a leaderboard. These votes are used to calculate the relative skill level of LLMs based on their win rates. For instance, if a low-ranked LLM beats a high-ranked LLM, its ranking changes significantly. In chess, this is referred to as the Elo rating system.</p>
+<p>This methodology therefore uses crowdsourced votes, which helps us understand the quality of the LLM. However, it is still the aggregated opinion of a wide variety of users, which might not relate to your use case.</p>
+<p>As a result, there is no one perfect method of evaluating LLMs. All mentioned methodologies and benchmarks provide an important, although limited evaluation perspective. Our advice is to evaluate your LLM based on the intended use case. For coding, HumanEval would be more logical than GSM8k.</p>
+<p>But most importantly, we believe that you are the best evaluator. Human evaluation remains the gold standard because it is up to you to decide whether the LLM works for your intended use case. As with the examples in this chapter, we highly advise that you also try these models and perhaps develop some questions yourself. For example, the authors of this book are Arabic (Jay Alammar) and Dutch (Maarten Grootendorst), and we often ask questions in our native language when approached with new models.</p>
+<p>One final note on this topic is a quote we hold dear:</p>
+<blockquote>
+<p>When a measure becomes a target, it ceases to be a good measure.</p>
+<p data-type="attribution">Goodhart’s Law<sup><a data-type="noteref" href="ch12.html#ch01fn93" id="ch01fn93-marker">20</a></sup></p>
+</blockquote>
+<p>In the context of LLMs, when using a specific benchmark, we tend to optimize for that benchmark regardless of the consequences. For instance, if we focus purely on optimizing for generating grammatically correct sentences, the model could learn to only output one sentence: “This is a sentence.” It is grammatically correct but tells you nothing about its language understanding capabilities. Thus, the model may excel at a specific benchmark but potentially at the expense of other useful capabilities.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="preference_tuning_solidus_alignment_sol">
+<h2 id="preference-tuning-alignment-rlhf">Preference-Tuning / Alignment / RLHF</h2>
+<p>Although our model can now follow instructions, we can further improve its behavior by a final training phase that aligns it to how we expect it to behave in different scenarios. For instance, when asked “What is an LLM?” we might prefer an elaborate answer that describes the internals of an LLM compared to the answer “It is a large language model” without further explanations. How exactly do we align our (human) preference for one answer over the other with the output of an LLM?</p>
+<p>To start with, recall that an LLM takes a prompt and outputs a generation as illustrated in <a data-type="xref" href="#an_llm_takes_an_input_prompt_and_output">Figure 12-21</a>.</p>
+<figure><div class="figure" id="an_llm_takes_an_input_prompt_and_output"><img alt="Figure 12-21. An LLM takes an input prompt and outputs a generation." decoding="async" loading="lazy" src="img/holl_1221.webp"/>
+<h6><span class="label">Figure 12-21. </span>An LLM takes an input prompt and outputs a generation.</h6>
+</div></figure>
+<p>We can ask a person (preference evaluator) to evaluate the quality of that model generation. Say they assign it a certain score, like 4 (see <a data-type="xref" href="#use_a_preference_evaluator_left_parenth">Figure 12-22</a>).</p>
+<figure><div class="figure" id="use_a_preference_evaluator_left_parenth"><img alt="Figure 12-22. Use a preference evaluator (human or otherwise) to evaluate the quality of the generation." decoding="async" loading="lazy" src="img/holl_1222.webp"/>
+<h6><span class="label">Figure 12-22. </span>Use a preference evaluator (human or otherwise) to evaluate the quality of the generation.</h6>
+</div></figure>
+<p><a data-type="xref" href="#preference_tuning_methods_update_the_l">Figure 12-23</a> shows a preference tuning step updating the model based on that score:</p>
+<ul>
+<li>
+<p>If the score is high, the model is updated to encourage it to generate more like this type of generation.</p>
+</li>
+<li>
+<p>If the score is low, the model is updated to discourage such generations.</p>
+</li>
+</ul>
+<figure><div class="figure" id="preference_tuning_methods_update_the_l"><img alt="Figure 12-23. Preference tuning methods update the LLM based on the evaluation score." decoding="async" loading="lazy" src="img/holl_1223.webp"/>
+<h6><span class="label">Figure 12-23. </span>Preference tuning methods update the LLM based on the evaluation score.</h6>
+</div></figure>
+<p>As always, we need many training examples. So can we automate the preference evaluation? Yes, we can by training a different model called a reward model.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="automating_preference_evaluation_using">
+<h2 id="automating-preference-evaluation-using-reward-models">Automating Preference Evaluation Using Reward Models</h2>
+<p>To automate preference evaluation, we need a step before the preference-tuning step, namely to train a reward model, as shown in <a data-type="xref" href="#we_train_a_reward_model_before_fine_tun">Figure 12-24</a>.</p>
+<figure><div class="figure" id="we_train_a_reward_model_before_fine_tun"><img alt="Figure 12-24. We train a reward model before fine-tuning the LLM." decoding="async" loading="lazy" src="img/holl_1224.webp"/>
+<h6><span class="label">Figure 12-24. </span>We train a reward model before fine-tuning the LLM.</h6>
+</div></figure>
+<p><a data-type="xref" href="#the_llm_becomes_a_reward_model_by_repla">Figure 12-25</a> shows that to create a reward model, we take a copy of the instruction-tuned model and slightly change it so that instead of generating text, it now outputs a single score.</p>
+<figure><div class="figure" id="the_llm_becomes_a_reward_model_by_repla"><img alt="Figure 12-25. The LLM becomes a reward model by replacing its language modeling head with a quality classification head." decoding="async" loading="lazy" src="img/holl_1225.webp"/>
+<h6><span class="label">Figure 12-25. </span>The LLM becomes a reward model by replacing its language modeling head with a quality classification head.</h6>
+</div></figure>
+<section data-type="sect2"><div class="sect2" id="the_inputs_and_outputs_of_a_reward_mode">
+<h3 id="the-inputs-and-outputs-of-a-reward-model">The Inputs and Outputs of a Reward Model</h3>
+<p>The way we expect this reward model to work is that we give it a prompt and a generation, and it outputs a single number indicating the preference/quality of that generation in response to that prompt. <a data-type="xref" href="#use_a_reward_model_trained_on_human_pre">Figure 12-26</a> shows the reward model generating this single number.</p>
+<figure><div class="figure" id="use_a_reward_model_trained_on_human_pre"><img alt="Figure 12-26. Use a reward model trained on human preference to generate the completion quality score." decoding="async" loading="lazy" src="img/holl_1226.webp"/>
+<h6><span class="label">Figure 12-26. </span>Use a reward model trained on human preference to generate the completion quality score.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training_a_reward_model">
+<h3 id="training-a-reward-model">Training a Reward Model</h3>
+<p>We cannot directly use the reward model. It needs to first be trained to properly score generations. So let’s get a preference dataset that the model can learn from.</p>
+<section data-type="sect3"><div class="sect3" id="reward_model_training_dataset">
+<h4 id="reward-model-training-dataset">Reward model training dataset</h4>
+<p>One common shape for preference datasets is for a training example to have a prompt, with one accepted generation and one rejected generation. (Nuance: it’s not always a good versus bad generation; it can be that the two generations are both good, but that one is better than the other). <a data-type="xref" href="#preference_tuning_datasets_are_often_m">Figure 12-27</a> shows an example preference training set with two training examples.</p>
+<figure><div class="figure" id="preference_tuning_datasets_are_often_m"><img alt="Figure 12-27. Preference tuning datasets are often made up of prompts with accepted and rejected generations." decoding="async" loading="lazy" src="img/holl_1227.webp"/>
+<h6><span class="label">Figure 12-27. </span>Preference tuning datasets are often made up of prompts with accepted and rejected generations.</h6>
+</div></figure>
+<p>One way to generate preference data is to present a prompt to the LLM and have it generate two different generations. As shown in <a data-type="xref" href="#output_two_generations_and_ask_a_human">Figure 12-28</a>, we can ask human labelers which of the two they prefer.</p>
+<figure><div class="figure" id="output_two_generations_and_ask_a_human"><img alt="Figure 12-28. Output two generations and ask a human labeler which one they prefer." decoding="async" loading="lazy" src="img/holl_1228.webp"/>
+<h6><span class="label">Figure 12-28. </span>Output two generations and ask a human labeler which one they prefer.</h6>
+</div></figure>
+</div></section>
+<section data-type="sect3"><div class="sect3" id="reward_model_training_step">
+<h4 id="reward-model-training-step">Reward model training step</h4>
+<p>Now that we have the preference training dataset, we can proceed to train the reward model.</p>
+<p>A simple step is that we use the reward model to:</p>
+<ol>
+<li>
+<p>Score the accepted generation</p>
+</li>
+<li>
+<p>Score the rejected generation</p>
+</li>
+</ol>
+<p><a data-type="xref" href="#the_reward_model_aims_to_evaluate_the_q">Figure 12-29</a> shows the training objective: to ensure the accepted generation has a higher score than the rejected generation.</p>
+<figure><div class="figure" id="the_reward_model_aims_to_evaluate_the_q"><img alt="Figure 12-29. The reward model aims to evaluate the quality scores of generations in response to a prompt." decoding="async" loading="lazy" src="img/holl_1229.webp"/>
+<h6><span class="label">Figure 12-29. </span>The reward model aims to evaluate the quality scores of generations in response to a prompt.</h6>
+</div></figure>
+<p>When we combine everything together as shown in <a data-type="xref" href="#the_three_stages_of_preference_tuning_c">Figure 12-30</a>, we get the three stages to preference tuning:</p>
+<ol>
+<li>
+<p>Collect preference data</p>
+</li>
+<li>
+<p>Train a reward model</p>
+</li>
+<li>
+<p>Use the reward model to fine-tune the LLM (operating as the preference <span>evaluator</span>)</p>
+</li>
+</ol>
+<figure><div class="figure" id="the_three_stages_of_preference_tuning_c"><img alt="Figure 12-30. The three stages of preference tuning: collecting preference data, training a reward model, and finally fine-tuning the LLM." decoding="async" loading="lazy" src="img/holl_1230.webp"/>
+<h6><span class="label">Figure 12-30. </span>The three stages of preference tuning: collecting preference data, training a reward model, and finally fine-tuning the LLM.</h6>
+</div></figure>
+<p>Reward models are an excellent idea that can be further extended and developed. Llama 2, for example, trains two reward models: one that scores helpfulness and another that scores safety (<a data-type="xref" href="#we_can_use_multiple_reward_models_to_pe">Figure 12-31</a>).</p>
+<figure><div class="figure" id="we_can_use_multiple_reward_models_to_pe"><img alt="Figure 12-31. We can use multiple reward models to perform the scoring." decoding="async" loading="lazy" src="img/holl_1231.webp"/>
+<h6><span class="label">Figure 12-31. </span>We can use multiple reward models to perform the scoring.</h6>
+</div></figure>
+<p>A common method to fine-tune the LLM with the trained reward model is Proximal Policy Optimization (PPO). PPO is a popular reinforcement technique that optimizes the instruction-tuned LLM by making sure that the LLM does not deviate too much from the expected rewards.<sup><a data-type="noteref" href="ch12.html#ch01fn94" id="ch01fn94-marker">21</a></sup> It was even used to train <a href="https://oreil.ly/T5f2h" rel="noopener" target="_blank">the original ChatGPT</a> released in November 2022.</p>
+</div></section>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training_no_reward_model">
+<h3 id="training-no-reward-model">Training No Reward Model</h3>
+<p>A disadvantage of PPO is that it is a complex method that needs to train at least two models, the reward model and the LLM, which can be more costly than perhaps necessary.</p>
+<p>Direct Preference Optimization (DPO) is an alternative to PPO and does away with the reinforcement-based learning procedure.<sup><a data-type="noteref" href="ch12.html#ch01fn95" id="ch01fn95-marker">22</a></sup> Instead of using the reward model to judge the quality of a generation, we let the LLM itself do that. As illustrated in <a data-type="xref" href="#use_the_llm_itself_as_the_reward_model">Figure 12-32</a>, we use a copy of the LLM as the reference model to judge the shift between the reference and trainable model in the quality of the accepted generation and rejected generation.</p>
+<figure><div class="figure" id="use_the_llm_itself_as_the_reward_model"><img alt="Figure 12-32. Use the LLM itself as the reward model by comparing the output of a frozen model with the trainable model." decoding="async" loading="lazy" src="img/holl_1232.webp"/>
+<h6><span class="label">Figure 12-32. </span>Use the LLM itself as the reward model by comparing the output of a frozen model with the trainable model.</h6>
+</div></figure>
+<p>By calculating this shift during training, we can optimize the likelihood of accepted generations over rejected generations by tracking the difference in the reference model and the trainable model.</p>
+<p>To calculate this shift and its related scores, the log probabilities of the rejected generations and accepted generations are extracted from both models. As illustrated in <a data-type="xref" href="#scores_are_calculated_by_taking_the_pro">Figure 12-33</a>, this process is performed at a token level where the probabilities are combined to calculate the shift between the reference and trainable models.</p>
+<figure><div class="figure" id="scores_are_calculated_by_taking_the_pro"><img alt="Figure 12-33. Scores are calculated by taking the probabilities of generation on a token level. The shift in probabilities between the reference model and the trainable model is optimized. The accepte" decoding="async" loading="lazy" src="img/holl_1233.webp"/>
+<h6><span class="label">Figure 12-33. </span>Scores are calculated by taking the probabilities of generation on a token level. The shift in probabilities between the reference model and the trainable model is optimized. The accepted generation follows the same procedure.</h6>
+</div></figure>
+<p>Using these scores, we can optimize the parameters of the trainable model to be more confident of generating the accepted generations and less confident of generating the rejected generations. Compared to PPO, the authors found DPO to be more stable during training and more accurate. Due to its stability, we will be using it as our primary model for preference tuning our previously instruction-tuned model.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="preference_tuning_with_dpo">
+<h2 id="preference-tuning-with-dpo">Preference Tuning with DPO</h2>
+<p>When we use the Hugging Face stack, preference tuning is eerily similar to the instruction tuning we covered before with some slight differences. We will still be using TinyLlama but this time <a href="https://oreil.ly/bkVF1" rel="noopener" target="_blank">an instruction-tuned version</a> that was first trained using full fine-tuning and then further aligned with DPO. Compared to our initial instruction-tuned model, this LLM was trained on much larger datasets.</p>
+<p>In this section, we will demonstrate how you can further align this model using DPO with reward-based datasets.</p>
+<section data-type="sect2"><div class="sect2" id="templating_alignment_data">
+<h3 id="templating-alignment-data">Templating Alignment Data</h3>
+<p>We will use a dataset that for each prompt contains an accepted generation and a rejected generation. <a href="https://oreil.ly/sttRF" rel="noopener" target="_blank">This dataset</a> was in part generated by ChatGPT with scores on which output should be accepted and which rejected:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">datasets</code><code> </code><code class="kn">import</code><code> </code><code class="n">load_dataset</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">format_prompt</code><code class="p">(</code><code class="n">example</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="sd">"""Format the prompt to using the &lt;|user|&gt; template TinyLLama is using"""</code><code>
+</code><code>
+</code><code>    </code><code class="c1"># Format answers</code><code>
+</code><code>    </code><code class="n">system</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">&lt;|system|&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">system</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2">&lt;/s&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code>    </code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">&lt;|user|&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code> </code><code class="o">+</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">input</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2">&lt;/s&gt;</code><strong><code class="se">\n</code></strong><code class="s2">&lt;|assistant|&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code>    </code><code class="n">chosen</code><code> </code><code class="o">=</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">chosen</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2">&lt;/s&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code>    </code><code class="n">rejected</code><code> </code><code class="o">=</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s2">"</code><code class="s2">rejected</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">+</code><code> </code><code class="s2">"</code><code class="s2">&lt;/s&gt;</code><strong><code class="se">\n</code></strong><code class="s2">"</code><code>
+</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="p">{</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">prompt</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">system</code><code> </code><code class="o">+</code><code> </code><code class="n">prompt</code><code class="p">,</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">chosen</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">chosen</code><code class="p">,</code><code>
+</code><code>        </code><code class="s2">"</code><code class="s2">rejected</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">rejected</code><code class="p">,</code><code>
+</code><code>    </code><code class="p">}</code><code>
+</code><code>
+</code><code class="c1"># Apply formatting to the dataset and select relatively short answers</code><code>
+</code><code class="n">dpo_dataset</code><code> </code><code class="o">=</code><code> </code><code class="n">load_dataset</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">argilla/distilabel-intel-orca-dpo-pairs</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">split</code><code class="o">=</code><code class="s2">"</code><code class="s2">train</code><code class="s2">"</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">dpo_dataset</code><code> </code><code class="o">=</code><code> </code><code class="n">dpo_dataset</code><code class="o">.</code><code class="n">filter</code><code class="p">(</code><code>
+</code><code>    </code><strong><code class="k">lambda</code></strong><code> </code><code class="n">r</code><code class="p">:</code><code> </code><code>
+</code><code>        </code><code class="n">r</code><code class="p">[</code><code class="s2">"</code><code class="s2">status</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">!=</code><code> </code><code class="s2">"</code><code class="s2">tie</code><code class="s2">"</code><code> </code><strong><code class="ow">and</code></strong><code> </code><code>
+</code><code>        </code><code class="n">r</code><code class="p">[</code><code class="s2">"</code><code class="s2">chosen_score</code><code class="s2">"</code><code class="p">]</code><code> </code><code class="o">&gt;</code><code class="o">=</code><code> </code><code class="mi">8</code><code> </code><strong><code class="ow">and</code></strong><code> </code><code>
+</code><code>        </code><strong><code class="ow">not</code></strong><code> </code><code class="n">r</code><code class="p">[</code><code class="s2">"</code><code class="s2">in_gsm8k_train</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">dpo_dataset</code><code> </code><code class="o">=</code><code> </code><code class="n">dpo_dataset</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">format_prompt</code><code class="p">,</code><code>  </code><code class="n">remove_columns</code><code class="o">=</code><code class="n">dpo_dataset</code><code class="o">.</code><code class="n">column_names</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">dpo_dataset</code></pre></div>
+<p>Note that we apply additional filtering to further reduce the size of the data to roughly 6,000 examples from the original 13,000 examples.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="model_quantization-id00002">
+<h3 id="model-quantization-2">Model Quantization</h3>
+<p>We load our base model and load it with the LoRA we created previously. As before, we quantize the model to reduce the necessary VRAM for training:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">peft</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">AutoPeftModelForCausalLM</code><code>
+</code><strong><code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">BitsAndBytesConfig</code><code class="p">,</code><code> </code><code class="n">AutoTokenizer</code><code>
+</code><code>
+</code><code class="c1"># 4-bit quantization configuration - Q in QLoRA</code><code>
+</code><code class="n">bnb_config</code><code> </code><code class="o">=</code><code> </code><code class="n">BitsAndBytesConfig</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">load_in_4bit</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>  </code><code class="c1"># Use 4-bit precision model loading</code><code>
+</code><code>    </code><code class="n">bnb_4bit_quant_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">nf4</code><code class="s2">"</code><code class="p">,</code><code>  </code><em><code class="c1"># Quantization type</code></em><code>
+</code><code>    </code><code class="n">bnb_4bit_compute_dtype</code><code class="o">=</code><code class="s2">"</code><code class="s2">float16</code><code class="s2">"</code><code class="p">,</code><code>  </code><em><code class="c1"># Compute dtype</code></em><code>
+</code><code>    </code><code class="n">bnb_4bit_use_double_quant</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>  </code><em><code class="c1"># Apply nested quantization</code></em><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Merge LoRA and base model</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoPeftModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code>
+</code><code>    </code><code class="s2">"</code><code class="s2">TinyLlama-1.1B-qlora</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">low_cpu_mem_usage</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">device_map</code><code class="o">=</code><code class="s2">"</code><code class="s2">auto</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">quantization_config</code><code class="o">=</code><code class="n">bnb_config</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code class="n">merged_model</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">merge_and_unload</code><code class="p">(</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Load LLaMA tokenizer</code><code>
+</code><code class="n">model_name</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T</code><code class="s2">"</code><code>
+</code><code class="n">tokenizer</code><code> </code><code class="o">=</code><code> </code><code class="n">AutoTokenizer</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code><code class="n">model_name</code><code class="p">,</code><code> </code><code class="n">trust_remote_code</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">pad_token</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">&lt;PAD&gt;</code><code class="s2">"</code><code>
+</code><code class="n">tokenizer</code><code class="o">.</code><code class="n">padding_side</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">left</code><code class="s2">"</code></pre></div>
+<p>Next, we use the same LoRA configuration as before to perform the DPO training:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">peft</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">LoraConfig</code><code class="p">,</code><code> </code><code class="n">prepare_model_for_kbit_training</code><code class="p">,</code><code> </code><code class="n">get_peft_model</code><code>
+</code><code>
+</code><code class="c1"># Prepare LoRA configuration</code><code>
+</code><code class="n">peft_config</code><code> </code><code class="o">=</code><code> </code><code class="n">LoraConfig</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">lora_alpha</code><code class="o">=</code><code class="mi">32</code><code class="p">,</code><code>  </code><em><code class="c1"># LoRA Scaling</code></em><code>
+</code><code>    </code><code class="n">lora_dropout</code><code class="o">=</code><code class="mf">0.1</code><code class="p">,</code><code>  </code><code class="c1"># Dropout for LoRA Layers</code><code>
+</code><code>    </code><code class="n">r</code><code class="o">=</code><code class="mi">64</code><code class="p">,</code><code>  </code><em><code class="c1"># Rank</code></em><code>
+</code><code>    </code><code class="n">bias</code><code class="o">=</code><code class="s2">"</code><code class="s2">none</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">task_type</code><code class="o">=</code><code class="s2">"</code><code class="s2">CAUSAL_LM</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">target_modules</code><code class="o">=</code><code>  </code><em><code class="c1"># Layers to target</code></em><code>
+</code><code>     </code><code class="p">[</code><code class="s2">"</code><code class="s2">k_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">gate_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">v_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">up_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">q_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">o_proj</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">down_proj</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># prepare model for training</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">prepare_model_for_kbit_training</code><code class="p">(</code><code class="n">model</code><code class="p">)</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">get_peft_model</code><code class="p">(</code><code class="n">model</code><code class="p">,</code><code> </code><code class="n">peft_config</code><code class="p">)</code></pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training_configuration-id00026">
+<h3 id="training-configuration-2">Training Configuration</h3>
+<p>For the sake of simplicity, we will use the same training arguments as we did before with one difference. Instead of running for a single epoch (which can take up to two hours), we run for 200 steps instead for illustration purposes. Moreover, we added the <code>warmup_ratio</code> parameter, which increases the learning rate from 0 to the <code>learning_rate</code> value we set for the first 10% of steps. By maintaining a small learning rate at the start (i.e., warmup period), we allow the model to adjust to the data before applying larger learning rates, therefore avoiding harmful divergence:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">trl</code> <code class="kn">import</code> <code class="n">DPOConfig</code>
+
+<code class="n">output_dir</code> <code class="o">=</code> <code class="s2">"./results"</code>
+
+<code class="c1"># Training arguments</code>
+<code class="n">training_arguments</code> <code class="o">=</code> <code class="n">DPOConfig</code><code class="p">(</code>
+    <code class="n">output_dir</code><code class="o">=</code><code class="n">output_dir</code><code class="p">,</code>
+    <code class="n">per_device_train_batch_size</code><code class="o">=</code><code class="mi">2</code><code class="p">,</code>
+    <code class="n">gradient_accumulation_steps</code><code class="o">=</code><code class="mi">4</code><code class="p">,</code>
+    <code class="n">optim</code><code class="o">=</code><code class="s2">"paged_adamw_32bit"</code><code class="p">,</code>
+    <code class="n">learning_rate</code><code class="o">=</code><code class="mf">1e-5</code><code class="p">,</code>
+    <code class="n">lr_scheduler_type</code><code class="o">=</code><code class="s2">"cosine"</code><code class="p">,</code>
+    <code class="n">max_steps</code><code class="o">=</code><code class="mi">200</code><code class="p">,</code>
+    <code class="n">logging_steps</code><code class="o">=</code><code class="mi">10</code><code class="p">,</code>
+    <code class="n">fp16</code><code class="o">=</code><code class="kc">True</code><code class="p">,</code>
+    <code class="n">gradient_checkpointing</code><code class="o">=</code><code class="kc">True</code><code class="p">,</code>
+    <code class="n">warmup_ratio</code><code class="o">=</code><code class="mf">0.1</code>
+<code class="p">)</code></pre></div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="training-id00023">
+<h3 id="training-2">Training</h3>
+<p>Now that we have prepared all our models and parameters, we can start fine-tuning our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="kn">from</code><code> </code><code class="nn">trl</code><code> </code><code class="kn">import</code></strong><code> </code><code class="n">DPOTrainer</code><code>
+</code><code>
+</code><code class="c1"># Create DPO trainer</code><code>
+</code><code class="n">dpo_trainer</code><code> </code><code class="o">=</code><code> </code><code class="n">DPOTrainer</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">args</code><code class="o">=</code><code class="n">training_arguments</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">train_dataset</code><code class="o">=</code><code class="n">dpo_dataset</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">tokenizer</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">peft_config</code><code class="o">=</code><code class="n">peft_config</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">beta</code><code class="o">=</code><code class="mf">0.1</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_prompt_length</code><code class="o">=</code><code class="mi">512</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">max_length</code><code class="o">=</code><code class="mi">512</code><code class="p">,</code><code>
+</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Fine-tune model with DPO</code><code>
+</code><code class="n">dpo_trainer</code><code class="o">.</code><code class="n">train</code><code class="p">(</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Save adapter</code><code>
+</code><code class="n">dpo_trainer</code><code class="o">.</code><code class="n">model</code><code class="o">.</code><code class="n">save_pretrained</code><code class="p">(</code><code class="s2">"</code><code class="s2">TinyLlama-1.1B-dpo-qlora</code><code class="s2">"</code><code class="p">)</code></pre></div>
+<p>We have created a second adapter. To merge both adapters, we iteratively merge the adapters with the base model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">peft</code> <code class="kn">import</code> <code class="n">PeftModel</code>
+
+<code class="c1"># Merge LoRA and base model</code>
+<code class="n">model</code> <code class="o">=</code> <code class="n">AutoPeftModelForCausalLM</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code>
+    <code class="s2">"TinyLlama-1.1B-qlora"</code><code class="p">,</code>
+    <code class="n">low_cpu_mem_usage</code><code class="o">=</code><code class="kc">True</code><code class="p">,</code>
+    <code class="n">device_map</code><code class="o">=</code><code class="s2">"auto"</code><code class="p">,</code>
+<code class="p">)</code>
+<code class="n">sft_model</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">merge_and_unload</code><code class="p">()</code>
+
+<code class="c1"># Merge DPO LoRA and SFT model</code>
+<code class="n">dpo_model</code> <code class="o">=</code> <code class="n">PeftModel</code><code class="o">.</code><code class="n">from_pretrained</code><code class="p">(</code>
+    <code class="n">sft_model</code><code class="p">,</code>
+    <code class="s2">"TinyLlama-1.1B-dpo-qlora"</code><code class="p">,</code>
+    <code class="n">device_map</code><code class="o">=</code><code class="s2">"auto"</code><code class="p">,</code>
+<code class="p">)</code>
+<code class="n">dpo_model</code> <code class="o">=</code> <code class="n">dpo_model</code><code class="o">.</code><code class="n">merge_and_unload</code><code class="p">()</code></pre></div>
+<p>This combination of SFT+DPO is a great way to first fine-tune your model to perform basic chatting and then align its answers with human preference. However, it does come at a cost since we need to perform two training loops and potentially tweak the parameters in two processes.</p>
+<p>Since the release of DPO, new methods of aligning preferences have been developed. Of note is Odds Ratio Preference Optimization (ORPO), a process that combines SFT and DPO into a single training process.<sup><a data-type="noteref" href="ch12.html#ch01fn96" id="ch01fn96-marker">23</a></sup> It removes the need to perform two separate training loops, further simplifying the training process while allowing for the use of QLoRA.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00017">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we explored different steps of fine-tuning pretrained LLMs. We performed fine-tuning by making use of parameter-efficient fine-tuning (PEFT) through the low-rank adaptation (LoRA) technique. We explained how LoRA can be extended through quantization, a technique for reducing memory constraints when representing the parameters of the model and adapters.</p>
+<p>The fine-tuning process we explored has two steps. In the first step, we performed supervised fine-tuning using instruction data on a pretrained LLM, often called instruction tuning. This resulted in a model that has chat-like behavior and could closely follow instructions.</p>
+<p>In the second step, we further improved the model by fine-tuning it on alignment data, data that represents what type of answers are preferred over others. This process, referred to as preference tuning, distills human preference to the previously instruction-tuned model.</p>
+<p>Overall, this chapter has shown the two major steps of fine-tuning a pretrained LLM and how that could lead to more accurate and informative outputs.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn74"><sup><a href="ch12.html#ch01fn74-marker">1</a></sup> Neil Houlsby et al. “Parameter-efficient transfer learning for NLP.” <em>International Conference on Machine Learning</em>. PMLR, 2019.</p><p data-type="footnote" id="ch01fn75"><sup><a href="ch12.html#ch01fn75-marker">2</a></sup> Jonas Pfeiffer et al. “AdapterHub: A framework for adapting transformers.” <em>arXiv preprint arXiv:2007.07779</em> (2020).</p><p data-type="footnote" id="ch01fn76"><sup><a href="ch12.html#ch01fn76-marker">3</a></sup> Renrui Zhang et al. “Llama-adapter: Efficient fine-tuning of language models with zero-init attention.” <em>arXiv preprint arXiv:2303.16199</em> (2023).</p><p data-type="footnote" id="ch01fn77"><sup><a href="ch12.html#ch01fn77-marker">4</a></sup> Edward J. Hu et al. “LoR: Low-Rank Adaptation of large language models.” <em>arXiv preprint arXiv:2106.09685</em> (2021).</p><p data-type="footnote" id="ch01fn78"><sup><a href="ch12.html#ch01fn78-marker">5</a></sup> Armen Aghajanyan, Luke Zettlemoyer, and Sonal Gupta. “Intrinsic dimensionality explains the effectiveness of language model fine-tuning.” <em>arXiv preprint arXiv:2012.13255</em> (2020).</p><p data-type="footnote" id="ch01fn79"><sup><a href="ch12.html#ch01fn79-marker">6</a></sup> Tim Dettmers et al. “QLoRA: Efficient finetuning of quantized LLMs.” <em>arXiv preprint arXiv:2305.14314</em> (2023).</p><p data-type="footnote" id="ch01fn80"><sup><a href="ch12.html#ch01fn80-marker">7</a></sup> Ning Ding et al. “Enhancing chat language models by scaling high-quality instructional conversations.” <em>arXiv preprint arXiv:2305.14233</em> (2023).</p><p data-type="footnote" id="ch01fn81"><sup><a href="ch12.html#ch01fn81-marker">8</a></sup> Fred Jelinek et al. “Perplexity—a measure of the difficulty of speech recognition tasks.” <em>The Journal of the Acoustical Society of America</em> 62.S1 (1977): S63.</p><p data-type="footnote" id="ch01fn82"><sup><a href="ch12.html#ch01fn82-marker">9</a></sup> Chin-Yew Lin. “ROUGE: A package for automatic evaluation of summaries.” <em>Text Summarization Branches Out</em>, 74–81. 2004.</p><p data-type="footnote" id="ch01fn83"><sup><a href="ch12.html#ch01fn83-marker">10</a></sup> Kishore Papineni, et al. “Bleu: a method for automatic evaluation of machine translation.” <em>Proceedings of the 40th Annual Meeting of the Association for Computational Linguistics</em>. 2002.</p><p data-type="footnote" id="ch01fn84"><sup><a href="ch12.html#ch01fn84-marker">11</a></sup> Tianyi Zhang et al. “BERTscore: Evaluating text generation with BERT.” <em>arXiv preprint arXiv:1904.09675</em> (2019).</p><p data-type="footnote" id="ch01fn85"><sup><a href="ch12.html#ch01fn85-marker">12</a></sup> Dan Hendrycks et al. “Measuring massive multitask language understanding.” <em>arXiv preprint arXiv:2009.03300</em> (2020).</p><p data-type="footnote" id="ch01fn86"><sup><a href="ch12.html#ch01fn86-marker">13</a></sup> Alex Wang et al. “GLUE: A multi-task benchmark and analysis platform for natural language understanding.” <em>arXiv preprint arXiv:1804.07461</em> (2018).</p><p data-type="footnote" id="ch01fn87"><sup><a href="ch12.html#ch01fn87-marker">14</a></sup> Stephanie Lin, Jacob Hilton, and Owain Evans. “TruthfulQA: Measuring how models mimic human falsehoods.” <em>arXiv preprint arXiv:2109.07958</em> (2021).</p><p data-type="footnote" id="ch01fn88"><sup><a href="ch12.html#ch01fn88-marker">15</a></sup> Karl Cobbe et al. “Training verifiers to solve math word problems.” <em>arXiv preprint arXiv:2110.14168</em> (2021).</p><p data-type="footnote" id="ch01fn89"><sup><a href="ch12.html#ch01fn89-marker">16</a></sup> Roman Zellers et al. “HellaSwag: Can a machine really finish your sentence?” <em>arXiv preprint arXiv:1905.07830</em> (2019).</p><p data-type="footnote" id="ch01fn90"><sup><a href="ch12.html#ch01fn90-marker">17</a></sup> Mark Chen et al. “Evaluating large language models trained on code.” <em>arXiv preprint arXiv:2107.03374</em> (2021).</p><p data-type="footnote" id="ch01fn91"><sup><a href="ch12.html#ch01fn91-marker">18</a></sup> Lianmin Zheng et al. “Judging LLM-as-a-judge with MT-Bench and Chatbot Arena.” <em>Advances in Neural Information Processing Systems</em> 36 (2024).</p><p data-type="footnote" id="ch01fn92"><sup><a href="ch12.html#ch01fn92-marker">19</a></sup> Wei-Lin Chiang et al. “Chatbot Arena: An open platform for evaluating LLMs by human preference.” <em>arXiv preprint arXiv:2403.04132</em> (2024).</p><p data-type="footnote" id="ch01fn93"><sup><a href="ch12.html#ch01fn93-marker">20</a></sup> Mafilyn Strathern. “‘Improving ratings’: audit in the British University system.” <em>European Review</em> 5.3 (1997): 305–321.</p><p data-type="footnote" id="ch01fn94"><sup><a href="ch12.html#ch01fn94-marker">21</a></sup> John Schulman et al. “Proximal Policy Optimization algorithms.” <em>arXiv preprint arXiv:1707.06347</em> (2017).</p><p data-type="footnote" id="ch01fn95"><sup><a href="ch12.html#ch01fn95-marker">22</a></sup> Rafael Rafailov, et al. “Direct Preference Optimization: Your language model is secretly a reward model.” <em>arXiv preprint arXiv:2305.18290</em> (2023).</p><p data-type="footnote" id="ch01fn96"><sup><a href="ch12.html#ch01fn96-marker">23</a></sup> Jiwoo Hong, Noah Lee, and James Thorne, <a href="https://oreil.ly/iFv1l" rel="noopener" target="_blank">“ORPO: Monolithic preference optimization without reference model”</a>. <em>arXiv preprint arXiv:2403.07691</em> (2024).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch12"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

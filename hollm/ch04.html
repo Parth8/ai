@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chapter 4: Text Classification · Hands-On LLMs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="hollm">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">4</span>Part II · Chapter 4</div>
+    <h1>Text Classification</h1>
+    <div class="meta-row"><span class="pill">⏱ 26 min read</span><span class="pill">4,774 words</span><span class="pill">23 figures</span><a class="pill" href="#summary">Jump to summary ↓</a></div>
+  </header>
+  <article>
+<section data-type="chapter"><div class="chapter" id="text_classification">
+<h1 class="chapter-title">Text Classification</h1>
+<p>A common task in natural language processing is classification. The goal of the task is to train a model to assign a label or class to some input text (see <a data-type="xref" href="#using_a_language_model_to_classify_text">Figure 4-1</a>). Classifying text is used across the world for a wide range of applications, from sentiment analysis and intent detection to extracting entities and detecting language. The impact of language models, both representative and generative, on classification cannot be understated.</p>
+<figure><div class="figure" id="using_a_language_model_to_classify_text"><img alt="Figure 4-1. Using a language model to classify text." decoding="async" loading="lazy" src="img/holl_0401.webp"/>
+<h6><span class="label">Figure 4-1. </span>Using a language model to classify text.</h6>
+</div></figure>
+<p>In this chapter, we will discuss several ways to use language models for classifying text. It will serve as an accessible introduction to using language models that already have been trained. Due to the broad field of text classification, we will discuss several techniques and use them to explore the field of language models:</p>
+<ul>
+<li>
+<p><a data-type="xref" href="#text_classification_with_representation">“Text Classification with Representation Models”</a> demonstrates the flexibility of nongenerative models for classification. We will cover both task-specific models and embedding models.</p>
+</li>
+<li>
+<p><a data-type="xref" href="#text_classification_with_generative_mod">“Text Classification with Generative Models”</a> is an introduction to generative language models as most of them can be used for classification. We will cover both an open source as well as a closed source language model.</p>
+</li>
+</ul>
+<p>In this chapter, we will focus on leveraging pretrained language models, models that already have been trained on large amounts of data that can be used for classifying text. As illustrated in <a data-type="xref" href="#the_stages_of_creating_and_tuning_a_lan">Figure 4-2</a>, we will examine both representation and language models and explore their differences.</p>
+<figure><div class="figure" id="the_stages_of_creating_and_tuning_a_lan"><img alt="Figure 4-2. Although both representation and generative models can be used for classification, their approaches differ." decoding="async" loading="lazy" src="img/holl_0402.webp"/>
+<h6><span class="label">Figure 4-2. </span>Although both representation and generative models can be used for classification, their approaches differ. </h6>
+</div></figure>
+<p>This chapter serves as an introduction to a variety of language models, both generative and nongenerative. We will encounter common packages for loading and using these models.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Although this book focuses on LLMs, it is highly advised to compare these examples against classic, but strong baselines such as representing text with TF-IDF and training a logistic regression classifier on top of that.</p>
+</div>
+<section data-type="sect1"><div class="sect1" id="the_sentiment_of_movie_reviews">
+<h2 id="the-sentiment-of-movie-reviews">The Sentiment of Movie Reviews</h2>
+<p>You can find the data we use to explore techniques for classifying text on the Hugging Face Hub, a platform for hosting models but also <a href="https://oreil.ly/ndroe" rel="noopener" target="_blank">data</a>. We will use the well-known <a href="https://oreil.ly/44-1y" rel="noopener" target="_blank">“rotten_tomatoes” dataset</a> to train and evaluate our models.<sup><a data-type="noteref" href="ch04.html#ch01fn19" id="ch01fn19-marker">1</a></sup> It contains 5,331 positive and 5,331 negative movie reviews from Rotten Tomatoes.</p>
+<p>To load this data, we make use of the <code>datasets</code> package, which will be used throughout the book:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">datasets</code> <code class="kn">import</code> <code class="n">load_dataset</code>
+
+<code class="c1"># Load our data</code>
+<code class="n">data</code> <code class="o">=</code> <code class="n">load_dataset</code><code class="p">(</code><code class="s2">"rotten_tomatoes"</code><code class="p">)</code>
+<code class="n">data</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+DatasetDict({
+    train: Dataset({
+        features: ['text', 'label'],
+        num_rows: 8530
+    })
+    validation: Dataset({
+        features: ['text', 'label'],
+        num_rows: 1066
+    })
+    test: Dataset({
+        features: ['text', 'label'],
+        num_rows: 1066
+    })
+})</pre></div>
+<p>The data is split up into <em>train</em>, <em>test</em>, and <em>validation</em> splits. Throughout this chapter, we will use the train split when we train a model and the test split for validating the results. Note that the additional validation split can be used to further validate generalization if you used the train and test splits to perform hyperparameter tuning.</p>
+<p>Let’s take a look at some examples in our train split:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">data</code><code class="p">[</code><code class="s2">"train"</code><code class="p">][</code><code class="mi">0</code><code class="p">,</code> <code class="o">-</code><code class="mi">1</code><code class="p">]</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+{'text': ['the rock is destined to be the 21st century\'s new " conan " and that he\'s going to make a splash even greater than arnold schwarzenegger , jean-claud van damme or steven segal .',
+  'things really get weird , though not particularly scary : the movie is all portent and no content .'],
+ 'label': [1, 0]}
+</pre></div>
+<p>These short reviews are either labeled as positive (1) or negative (0). This means that we will focus on binary sentiment classification.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="text_classification_with_representation">
+<h2 id="text-classification-with-representation-models">Text Classification with Representation Models</h2>
+<p>Classification with pretrained representation models generally comes in two flavors, either using a task-specific model or an embedding model. As we explored in the previous chapter, these models are created by fine-tuning a foundation model, like BERT, on a specific downstream task as illustrated in <a data-type="xref" href="#a_foundation_model_is_fine_tuned_for_sp">Figure 4-3</a>.</p>
+<figure><div class="figure" id="a_foundation_model_is_fine_tuned_for_sp"><img alt="Figure 4-3. A foundation model is fine-tuned for specific tasks; for instance, to perform classification or generate general-purpose embeddings." decoding="async" loading="lazy" src="img/holl_0403.webp"/>
+<h6><span class="label">Figure 4-3. </span>A foundation model is fine-tuned for specific tasks; for instance, to perform classification or generate general-purpose embeddings.</h6>
+</div></figure>
+<p>A task-specific model is a representation model, such as BERT, trained for a specific task, like sentiment analysis. As we explored in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, an embedding model generates general-purpose embeddings that can be used for a variety of tasks not limited to classification, like semantic search (see <a data-type="xref" href="ch08.html#semantic_search_and_retrieval_augmented">Chapter 8</a>).</p>
+<p>The process of fine-tuning a BERT model for classification is covered in <a data-type="xref" href="ch11.html#fine_tuning_representation_models_for_c">Chapter 11</a> while creating an embedding model is covered in <a data-type="xref" href="ch10.html#creating_text_embedding_models">Chapter 10</a>. In this chapter, we keep both models <em>frozen</em> (nontrainable) and only use their output as shown in <a data-type="xref" href="#perform_classification_directly_with_a">Figure 4-4</a>.</p>
+<figure><div class="figure" id="perform_classification_directly_with_a"><img alt="Figure 4-4. Perform classification directly with a task-specific model or indirectly with general-purpose embeddings." decoding="async" loading="lazy" src="img/holl_0404.webp"/>
+<h6><span class="label">Figure 4-4. </span>Perform classification directly with a task-specific model or indirectly with general-purpose embeddings.</h6>
+</div></figure>
+<p>We will leverage pretrained models that others have already fine-tuned for us and explore how they can be used to classify our selected movie reviews.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="model_selection">
+<h2 id="model-selection">Model Selection</h2>
+<p>Choosing the right models is not as straightforward as you might think with over 60,000 models on the <a href="https://oreil.ly/IPWTY" rel="noopener" target="_blank">Hugging Face Hub for text classification</a> and more than 8,000 models that <a href="https://oreil.ly/yviVH" rel="noopener" target="_blank">generate embeddings</a> at the moment of writing. Moreover, it’s crucial to select a model that fits your use case and consider its language compatibility, the underlying architecture, size, and performance.</p>
+<p>Let’s start with the underlying architecture. As we explored in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, BERT, a well-known encoder-only architecture, is a popular choice for creating task-specific and embedding models. While generative models, like the GPT family, are incredible models, encoder-only models similarly excel in task-specific use cases and tend to be significantly smaller in size.</p>
+<p>Over the years, many variations of BERT have been developed, including RoBERTa,<sup><a data-type="noteref" href="ch04.html#ch01fn20" id="ch01fn20-marker">2</a></sup> DistilBERT,<sup><a data-type="noteref" href="ch04.html#ch01fn21" id="ch01fn21-marker">3</a></sup> ALBERT,<sup><a data-type="noteref" href="ch04.html#ch01fn22" id="ch01fn22-marker">4</a></sup> and DeBERTa,<sup><a data-type="noteref" href="ch04.html#ch01fn23" id="ch01fn23-marker">5</a></sup> each trained in various contexts. You can find an overview of some well-known BERT-like models in <a data-type="xref" href="#a_timeline_of_common_bert_like_model_re">Figure 4-5</a>.</p>
+<figure><div class="figure" id="a_timeline_of_common_bert_like_model_re"><img alt="Figure 4-5. A timeline of common BERT-like model releases. These are considered foundation models and are mostly intended to be fine-tuned on a downstream task." decoding="async" loading="lazy" src="img/holl_0405.webp"/>
+<h6><span class="label">Figure 4-5. </span>A timeline of common BERT-like model releases. These are considered foundation models and are mostly intended to be fine-tuned on a downstream task.</h6>
+</div></figure>
+<p>Selecting the right model for the job can be a form of art in itself. Trying thousands of pretrained models that can be found on Hugging Face’s Hub is not feasible so we need to be efficient with the models that we choose. Having said that, several models are great starting points and give you an idea of the base performance of these kinds of models. Consider them solid baselines:</p>
+<ul>
+<li>
+<p><a href="https://oreil.ly/nq_GM" rel="noopener" target="_blank">BERT base model (uncased)</a></p>
+</li>
+<li>
+<p><a href="https://oreil.ly/rz4dQ" rel="noopener" target="_blank">RoBERTa base model</a></p>
+</li>
+<li>
+<p><a href="https://oreil.ly/ieLs3" rel="noopener" target="_blank">DistilBERT base model (uncased)</a></p>
+</li>
+<li>
+<p><a href="https://oreil.ly/wN8yl" rel="noopener" target="_blank">DeBERTa base model</a></p>
+</li>
+<li>
+<p><a href="https://oreil.ly/HLRPn" rel="noopener" target="_blank">bert-tiny</a></p>
+</li>
+<li>
+<p><a href="https://oreil.ly/Mw93z" rel="noopener" target="_blank">ALBERT base v2</a></p>
+</li>
+</ul>
+<p>For the task-specific model, we are choosing the <a href="https://oreil.ly/HmvFk" rel="noopener" target="_blank">Twitter-RoBERTa-base for Sentiment Analysis</a> model. This is a RoBERTa model fine-tuned on tweets for sentiment analysis. Although this was not trained specifically for movie reviews, it is interesting to explore how this model generalizes.</p>
+<p>When selecting models to generate embeddings from, <a href="https://oreil.ly/mUVXD" rel="noopener" target="_blank">the MTEB leaderboard</a> is a great place to start. It contains open and closed source models benchmarked across several tasks. Make sure to not only take performance into account. The importance of inference speed should not be underestimated in real-life solutions. As such, we will use <a href="https://oreil.ly/3pozB" rel="noopener" target="_blank">sentence-transformers/all-mpnet-base-v2</a> as the embedding throughout this section. It is a small but performant model.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="using_a_task_specific_model">
+<h2 id="using-a-task-specific-model">Using a Task-Specific Model</h2>
+<p>Now that we have selected our task-specific representation model, let’s start by loading our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">pipeline</code><code>
+</code><code>
+</code><code class="c1"># Path to our HF model</code><code>
+</code><code class="n">model_path</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">cardiffnlp/twitter-roberta-base-sentiment-latest</code><code class="s2">"</code><code>
+</code><code>
+</code><code class="c1"># Load model into pipeline</code><code>
+</code><code class="n">pipe</code><code> </code><code class="o">=</code><code> </code><code class="n">pipeline</code><code class="p">(</code><code>
+</code><code>    </code><code class="n">model</code><code class="o">=</code><code class="n">model_path</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">tokenizer</code><code class="o">=</code><code class="n">model_path</code><code class="p">,</code><code>
+</code><code>    </code><code class="n">return_all_scores</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">,</code><code>
+</code><code>    </code><code class="n">device</code><code class="o">=</code><code class="s2">"</code><code class="s2">cuda:0</code><code class="s2">"</code><code>
+</code><code class="p">)</code></pre></div>
+<p>As we load our model, we also load the <em>tokenizer,</em> which is responsible for converting input text into individual tokens, as illustrated in <a data-type="xref" href="#an_input_sentence_is_first_fed_to_a_tok">Figure 4-6</a>. Although that parameter is not needed as it is loaded automatically, it illustrates what is happening under the hood.</p>
+<figure><div class="figure" id="an_input_sentence_is_first_fed_to_a_tok"><img alt="Figure 4-6. An input sentence is first fed to a tokenizer before it can be processed by the task-specific model." decoding="async" loading="lazy" src="img/holl_0406.webp"/>
+<h6><span class="label">Figure 4-6. </span>An input sentence is first fed to a tokenizer before it can be processed by the task-specific model.</h6>
+</div></figure>
+<p>These tokens are at the core of most language models, as explored in depth in <a data-type="xref" href="ch02.html#tokens_and_embeddings">Chapter 2</a>. A major benefit of these tokens is that they can be combined to generate representations even if they were not in the training data, as shown in <a data-type="xref" href="#by_breaking_down_an_unknown_word_into_t">Figure 4-7</a>.</p>
+<figure><div class="figure" id="by_breaking_down_an_unknown_word_into_t"><img alt="Figure 4-7. By breaking down an unknown word into tokens, word embeddings can still be generated." decoding="async" loading="lazy" src="img/holl_0407.webp"/>
+<h6><span class="label">Figure 4-7. </span>By breaking down an unknown word into tokens, word embeddings can still be generated.</h6>
+</div></figure>
+<p>After loading all the necessary components, we can go ahead and use our model on the test split of our data:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code><code> </code><code class="nn">numpy</code><code> </code><code class="k">as</code><code> </code><code class="nn">np</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">tqdm</code><code> </code><code class="kn">import</code><code> </code><code class="n">tqdm</code><code>
+</code><code class="kn">from</code><code> </code><code class="nn">transformers</code><code class="nn">.</code><code class="nn">pipelines</code><code class="nn">.</code><code class="nn">pt_utils</code><code> </code><code class="kn">import</code><code> </code><code class="n">KeyDataset</code><code>
+</code><code>
+</code><code class="c1"># Run inference</code><code>
+</code><code class="n">y_pred</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">output</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">tqdm</code><code class="p">(</code><code class="n">pipe</code><code class="p">(</code><code class="n">KeyDataset</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code class="p">,</code><code> </code><code class="n">total</code><code class="o">=</code><code class="nb">len</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">negative_score</code><code> </code><code class="o">=</code><code> </code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">score</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">positive_score</code><code> </code><code class="o">=</code><code> </code><code class="n">output</code><code class="p">[</code><code class="mi">2</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">score</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">assignment</code><code> </code><code class="o">=</code><code> </code><code class="n">np</code><code class="o">.</code><code class="n">argmax</code><code class="p">(</code><code class="p">[</code><code class="n">negative_score</code><code class="p">,</code><code> </code><code class="n">positive_score</code><code class="p">]</code><code class="p">)</code><code>
+</code><code>    </code><code class="n">y_pred</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="n">assignment</code><code class="p">)</code></pre></div>
+<p>Now that we have generated our predictions, all that is left is evaluation. We create a small function that we can easily use throughout this chapter:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">sklearn</code><code class="nn">.</code><code class="nn">metrics</code><code> </code><code class="kn">import</code><code> </code><code class="n">classification_report</code><code>
+</code><code>
+</code><strong><code class="k">def</code></strong><code> </code><code class="nf">evaluate_performance</code><code class="p">(</code><code class="n">y_true</code><code class="p">,</code><code> </code><code class="n">y_pred</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="sd">"""Create and print the classification report"""</code><code>
+</code><code>    </code><code class="n">performance</code><code> </code><code class="o">=</code><code> </code><code class="n">classification_report</code><code class="p">(</code><code>
+</code><code>        </code><code class="n">y_true</code><code class="p">,</code><code> </code><code class="n">y_pred</code><code class="p">,</code><code>
+</code><code>        </code><code class="n">target_names</code><code class="o">=</code><code class="p">[</code><code class="s2">"</code><code class="s2">Negative Review</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">Positive Review</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>    </code><code class="p">)</code><code>
+</code><code>    </code><code class="nb">print</code><code class="p">(</code><code class="n">performance</code><code class="p">)</code></pre></div>
+<p>Next, let’s create our classification report:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">evaluate_performance</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"test"</code><code class="p">][</code><code class="s2">"label"</code><code class="p">],</code> <code class="n">y_pred</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+                precision    recall  f1-score   support
+
+Negative Review       0.76      0.88      0.81       533
+Positive Review       0.86      0.72      0.78       533
+
+       accuracy                           0.80      1066
+      macro avg       0.81      0.80      0.80      1066
+   weighted avg       0.81      0.80      0.80      1066</pre></div>
+<p>To read the resulting classification report, let’s first start by exploring how we can identify correct and incorrect predictions. There are four combinations depending on whether we predict something correctly (True) versus incorrectly (False) and whether we predict the correct class (Positive) versus incorrect class (Negative). We can illustrate these combinations as a matrix, commonly referred to as a <em>confusion matrix</em>, in <a data-type="xref" href="#the_confusion_matrix_describes_four_typ">Figure 4-8</a>.</p>
+<figure><div class="figure" id="the_confusion_matrix_describes_four_typ"><img alt="Figure 4-8. The confusion matrix describes four types of predictions we can make." decoding="async" loading="lazy" src="img/holl_0408.webp"/>
+<h6><span class="label">Figure 4-8. </span>The confusion matrix describes four types of predictions we can make.</h6>
+</div></figure>
+<p>Using the confusion matrix, we can derive several formulas to describe the quality of the model. In the previously generated classification report we can see four such methods, namely <em>precision</em>, <em>recall</em>, <em>accuracy</em>, and the <em>F1 score:</em></p>
+<ul>
+<li>
+<p><em>Precision</em> measures how many of the items found are relevant, which indicates the accuracy of the relevant results.</p>
+</li>
+<li>
+<p><em>Recall</em> refers to how many relevant classes were found, which indicates its ability to find all relevant results.</p>
+</li>
+<li>
+<p><em>Accuracy</em> refers to how many correct predictions the model makes out of all predictions, which indicates the overall correctness of the model.</p>
+</li>
+<li>
+<p>The <em>F1 score</em> balances both precision and recall to create a model’s overall <span>performance.</span></p>
+</li>
+</ul>
+<p>These four metrics are illustrated in <a data-type="xref" href="#the_classification_report_describes_sev">Figure 4-9</a>, which describes them using the aforementioned classification report.</p>
+<figure><div class="figure" id="the_classification_report_describes_sev"><img alt="Figure 4-9. The classification report describes several metrics for evaluating a model’s performance." decoding="async" loading="lazy" src="img/holl_0409.webp"/>
+<h6><span class="label">Figure 4-9. </span>The classification report describes several metrics for evaluating a model’s performance.</h6>
+</div></figure>
+<p>We will consider the weighted average of the F1 score throughout the examples in this book to make sure each class is treated equally. Our pretrained BERT model gives us an F1 score of 0.80 (we are reading this from the <em>weighted avg</em> row and the <em>f1-score</em> column), which is great for a model not trained specifically on our domain data!</p>
+<p>To improve the performance of our selected model, we could do a few different things including selecting a model trained on our domain data, movie reviews in this case, like <a href="https://oreil.ly/7-zVj" rel="noopener" target="_blank">DistilBERT base uncased finetuned SST-2</a>. We could also shift our focus to another flavor of representation models, namely embedding models.</p>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="classification_tasks_that_leverage_embe">
+<h2 id="classification-tasks-that-leverage-embeddings">Classification Tasks That Leverage Embeddings</h2>
+<p>In the previous example, we used a pretrained task-specific model for sentiment analysis. However, what if we cannot find a model that was pretrained for this specific task? Do we need to fine-tune a representation model ourselves? The answer is no!</p>
+<p>There might be times when you want to fine-tune the model yourself if you have sufficient computing available (see <a data-type="xref" href="ch11.html#fine_tuning_representation_models_for_c">Chapter 11</a>). However, not everyone has access to extensive computing. This is where general-purpose embedding models come in.</p>
+<section data-type="sect2"><div class="sect2" id="supervised_classification-id00020">
+<h3 id="supervised-classification">Supervised Classification</h3>
+<p>Unlike the previous example, we can perform part of the training process ourselves by approaching it from a more classical perspective. Instead of directly using the representation model for classification, we will use an embedding model for generating features. Those features can then be fed into a classifier, thereby creating a two-step approach as shown in <a data-type="xref" href="#the_feature_extraction_step_and_classif">Figure 4-10</a>.</p>
+<figure><div class="figure" id="the_feature_extraction_step_and_classif"><img alt="Figure 4-10. The feature extraction step and classification steps are separated." decoding="async" loading="lazy" src="img/holl_0410.webp"/>
+<h6><span class="label">Figure 4-10. </span>The feature extraction step and classification steps are separated.</h6>
+</div></figure>
+<p>A major benefit of this separation is that we do not need to fine-tune our embedding model, which can be costly. In contrast, we can train a classifier, like a logistic regression, on the CPU instead.</p>
+<p>In the first step, we convert our textual input to embeddings using the embedding model as shown in <a data-type="xref" href="#in_step_onecomma_we_use_the_embedding_m">Figure 4-11</a>. Note that this model is similarly kept <em>frozen</em> and is not updated during the training process.</p>
+<figure><div class="figure" id="in_step_onecomma_we_use_the_embedding_m"><img alt="Figure 4-11. In step 1, we use the embedding model to extract the features and convert the input text to embeddings." decoding="async" loading="lazy" src="img/holl_0411.webp"/>
+<h6><span class="label">Figure 4-11. </span>In step 1, we use the embedding model to extract the features and convert the input text to embeddings.</h6>
+</div></figure>
+<p>We can perform this step with <code>sentence-transformer</code>, a popular package for leveraging pretrained embedding models.<sup><a data-type="noteref" href="ch04.html#ch01fn24" id="ch01fn24-marker">6</a></sup> Creating the embeddings is straightforward:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code><code> </code><code class="nn">sentence_transformers</code><code> </code><code class="kn">import</code><code> </code><code class="n">SentenceTransformer</code><code>
+</code><code>
+</code><code class="c1"># Load model</code><code>
+</code><code class="n">model</code><code> </code><code class="o">=</code><code> </code><code class="n">SentenceTransformer</code><code class="p">(</code><code class="s2">"</code><code class="s2">sentence-transformers/all-mpnet-base-v2</code><code class="s2">"</code><code class="p">)</code><code>
+</code><code>
+</code><code class="c1"># Convert text to embeddings</code><code>
+</code><code class="n">train_embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">train</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">show_progress_bar</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code><code>
+</code><code class="n">test_embeddings</code><code> </code><code class="o">=</code><code> </code><code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">show_progress_bar</code><code class="o">=</code><strong><code class="kc">True</code></strong><code class="p">)</code></pre></div>
+<p>As we covered in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, these embeddings are numerical representations of the input text. The number of values, or dimension, of the embedding depends on the underlying embedding model. Let’s explore that for our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">train_embeddings</code><code class="o">.</code><code class="n">shape</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+(8530, 768)</pre></div>
+<p>This shows that each of our 8,530 input documents has an embedding dimension of 768 and therefore each embedding contains 768 numerical values.</p>
+<p>In the second step, these embeddings serve as the input features to the classifier illustrated in <a data-type="xref" href="#using_the_embeddings_as_our_featurescom">Figure 4-12</a>. The classifier is trainable and not limited to logistic regression and can take on any form as long as it performs classification.</p>
+<figure><div class="figure" id="using_the_embeddings_as_our_featurescom"><img alt="Figure 4-12. Using the embeddings as our features, we train a logistic regression model on our training data." decoding="async" loading="lazy" src="img/holl_0412.webp"/>
+<h6><span class="label">Figure 4-12. </span>Using the embeddings as our features, we train a logistic regression model on our training data.</h6>
+</div></figure>
+<p>We will keep this step straightforward and use a logistic regression as the classifier. To train it, we only need to use the generated embeddings together with our labels:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">sklearn.linear_model</code> <code class="kn">import</code> <code class="n">LogisticRegression</code>
+
+<code class="c1"># Train a logistic regression on our train embeddings</code>
+<code class="n">clf</code> <code class="o">=</code> <code class="n">LogisticRegression</code><code class="p">(</code><code class="n">random_state</code><code class="o">=</code><code class="mi">42</code><code class="p">)</code>
+<code class="n">clf</code><code class="o">.</code><code class="n">fit</code><code class="p">(</code><code class="n">train_embeddings</code><code class="p">,</code> <code class="n">data</code><code class="p">[</code><code class="s2">"train"</code><code class="p">][</code><code class="s2">"label"</code><code class="p">])</code></pre></div>
+<p>Next, let’s evaluate our model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Predict previously unseen instances</code>
+<code class="n">y_pred</code> <code class="o">=</code> <code class="n">clf</code><code class="o">.</code><code class="n">predict</code><code class="p">(</code><code class="n">test_embeddings</code><code class="p">)</code>
+<code class="n">evaluate_performance</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"test"</code><code class="p">][</code><code class="s2">"label"</code><code class="p">],</code> <code class="n">y_pred</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+              precision    recall  f1-score   support
+
+Negative Review       0.85      0.86      0.85       533
+Positive Review       0.86      0.85      0.85       533
+
+       accuracy                           0.85      1066
+      macro avg       0.85      0.85      0.85      1066
+   weighted avg       0.85      0.85      0.85      1066</pre></div>
+<p>By training a classifier on top of our embeddings, we managed to get an F1 score of 0.85! This demonstrates the possibilities of training a lightweight classifier while keeping the underlying embedding model frozen.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>In this example, we used <code>sentence-transformers</code> to extract our embeddings, which benefits from a GPU to speed up inference. However, we can remove this GPU dependency by using an external API to create the embeddings. Popular choices for generating embeddings are Cohere’s and OpenAI’s offerings. As a result, this would allow the pipeline to run entirely on the CPU.</p>
+</div>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="what_if_we_do_not_have_labeled_dataques">
+<h3 id="what-if-we-do-not-have-labeled-data">What If We Do Not Have Labeled Data?</h3>
+<p>In our previous example, we had labeled data that we could leverage, but this might not always be the case in practice. Getting labeled data is a resource-intensive task that can require significant human labor. Moreover, is it actually worthwhile to collect these labels?</p>
+<p>To test this, we can perform zero-shot classification, where we have no labeled data to explore whether the task seems feasible. Although we know the definition of the labels (their names), we do not have labeled data to support them. Zero-shot classification attempts to predict the labels of input text even though it was not trained on them, as shown in <a data-type="xref" href="#in_zero_shot_classificationcomma_we_hav">Figure 4-13</a>.</p>
+<figure><div class="figure" id="in_zero_shot_classificationcomma_we_hav"><img alt="Figure 4-13. In zero-shot classification, we have no labeled data, only the labels themselves. The zero-shot model decides how the input is related to the candidate labels." decoding="async" loading="lazy" src="img/holl_0413.webp"/>
+<h6><span class="label">Figure 4-13. </span>In zero-shot classification, we have no labeled data, only the labels themselves. The zero-shot model decides how the input is related to the candidate labels.</h6>
+</div></figure>
+<p>To perform zero-shot classification with embeddings, there is a neat trick that we can use. We can describe our labels based on what they should represent. For example, a negative label for movie reviews can be described as “This is a negative movie review.” By describing and embedding the labels and documents, we have data that we can work with. This process, as illustrated in <a data-type="xref" href="#to_embed_the_labelscomma_we_first_need">Figure 4-14</a>, allows us to generate our own target labels without the need to actually have any labeled data.</p>
+<figure><div class="figure" id="to_embed_the_labelscomma_we_first_need"><img alt="Figure 4-14. To embed the labels, we first need to give them a description, such as “a negative movie review.” This can then be embedded through sentence-transformers." decoding="async" loading="lazy" src="img/holl_0414.webp"/>
+<h6><span class="label">Figure 4-14. </span>To embed the labels, we first need to give them a description, such as “a negative movie review.” This can then be embedded through sentence-transformers.</h6>
+</div></figure>
+<p>We can create these label embeddings using the <code>.encode</code> function as we did earlier:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Create embeddings for our labels</code>
+<code class="n">label_embeddings</code> <code class="o">=</code> <code class="n">model</code><code class="o">.</code><code class="n">encode</code><code class="p">([</code><code class="s2">"A negative review"</code><code class="p">,</code>  <code class="s2">"A positive review"</code><code class="p">])</code></pre></div>
+<p>To assign labels to documents, we can apply cosine similarity to the document label pairs. This is the cosine of the angle between vectors, which is calculated through the dot product of the embeddings and divided by the product of their lengths, as illustrated in <a data-type="xref" href="#the_cosine_similarity_is_the_angle_betw">Figure 4-15</a>.</p>
+<figure><div class="figure" id="the_cosine_similarity_is_the_angle_betw"><img alt="Figure 4-15. The cosine similarity is the angle between two vectors or embeddings. In this example, we calculate the similarity between a document and the two possible labels, positive and negative." decoding="async" loading="lazy" src="img/holl_0415.webp"/>
+<h6><span class="label">Figure 4-15. </span>The cosine similarity is the angle between two vectors or embeddings. In this example, we calculate the similarity between a document and the two possible labels, positive and negative.</h6>
+</div></figure>
+<p>We can use cosine similarity to check how similar a given document is to the description of the candidate labels. The label with the highest similarity to the document is chosen as illustrated in <a data-type="xref" href="#after_embedding_the_label_descriptions">Figure 4-16</a>.</p>
+<figure><div class="figure" id="after_embedding_the_label_descriptions"><img alt="Figure 4-16. After embedding the label descriptions and the documents, we can use cosine similarity for each label document pair." decoding="async" loading="lazy" src="img/holl_0416.webp"/>
+<h6><span class="label">Figure 4-16. </span>After embedding the label descriptions and the documents, we can use cosine similarity for each label document pair.</h6>
+</div></figure>
+<p>To perform cosine similarity on the embeddings, we only need to compare the document embeddings with the label embeddings and get the best matching pairs:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">from</code> <code class="nn">sklearn.metrics.pairwise</code> <code class="kn">import</code> <code class="n">cosine_similarity</code>
+
+<code class="c1"># Find the best matching label for each document</code>
+<code class="n">sim_matrix</code> <code class="o">=</code> <code class="n">cosine_similarity</code><code class="p">(</code><code class="n">test_embeddings</code><code class="p">,</code> <code class="n">label_embeddings</code><code class="p">)</code>
+<code class="n">y_pred</code> <code class="o">=</code> <code class="n">np</code><code class="o">.</code><code class="n">argmax</code><code class="p">(</code><code class="n">sim_matrix</code><code class="p">,</code> <code class="n">axis</code><code class="o">=</code><code class="mi">1</code><code class="p">)</code></pre></div>
+<p>And that is it! We only needed to come up with names for our labels to perform our classification tasks. Let’s see how well this method works:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">evaluate_performance</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"test"</code><code class="p">][</code><code class="s2">"label"</code><code class="p">],</code> <code class="n">y_pred</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+                precision    recall  f1-score   support
+
+Negative Review       0.78      0.77      0.78       533
+Positive Review       0.77      0.79      0.78       533
+
+       accuracy                           0.78      1066
+      macro avg       0.78      0.78      0.78      1066
+   weighted avg       0.78      0.78      0.78      1066</pre></div>
+<div class="callout callout-note" data-type="note"><h6>Note</h6>
+<p>If you are familiar with <a href="https://oreil.ly/jpayB" rel="noopener" target="_blank">zero-shot classification</a> with Transformer-based models, you might wonder why we choose to illustrate this with embeddings instead. Although natural language inference models are amazing for zero-shot classification, the example here demonstrates the flexibility of embeddings for a variety of tasks. As you will see throughout the book, embeddings can be found in most Language AI use cases and are often an underestimated but incredibly vital component.</p>
+</div>
+<p>An F1 score of 0.78 is quite impressive considering we did not use any labeled data at all! This just shows how versatile and useful embeddings are, especially if you are a bit creative with how they are used.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>Let’s put that creativity to the test. We decided upon “A negative/positive review” as the name of our labels but that can be improved. Instead, we can make them a bit more concrete and specific toward our data by using “A very negative/positive movie review” instead. This way, the embedding will capture that it is a movie review and will focus a bit more on the extremes of the two labels. Try it out and explore how it affects the results.</p>
+</div>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="text_classification_with_generative_mod">
+<h2 id="text-classification-with-generative-models">Text Classification with Generative Models</h2>
+<p>Classification with generative language models, such as OpenAI’s GPT models, works a bit differently from what we have done thus far. These models take as input some text and generative text and are thereby aptly named sequence-to-sequence models. This is in stark contrast to our task-specific model, which outputs a class instead, as illustrated in <a data-type="xref" href="#a_task_specific_model_generates_numeric">Figure 4-17</a>.</p>
+<figure><div class="figure" id="a_task_specific_model_generates_numeric"><img alt="Figure 4-17. A task-specific model generates numerical values from sequences of tokens while a generative model generates sequences of tokens from sequences of tokens." decoding="async" loading="lazy" src="img/holl_0417.webp"/>
+<h6><span class="label">Figure 4-17. </span>A task-specific model generates numerical values from sequences of tokens while a generative model generates sequences of tokens from sequences of tokens.</h6>
+</div></figure>
+<p>These generative models are generally trained on a wide variety of tasks and usually do not perform your use case out of the box. For instance, if we give a generative model a movie review without any context, it has no idea what to do with it.</p>
+<p>Instead, we need to help it understand the context and guide it toward the answers that we are looking for. As demonstrated in <a data-type="xref" href="#prompt_engineering_allows_prompts_to_be">Figure 4-18</a>, this guiding process is done mainly through the instruction, or <em>prompt</em>, that you give such a model. Iteratively improving your prompt to get your preferred output is called <em>prompt engineering</em>.</p>
+<figure><div class="figure" id="prompt_engineering_allows_prompts_to_be"><img alt="Figure 4-18. Prompt engineering allows prompts to be updated to improve the output generated by the model." decoding="async" loading="lazy" src="img/holl_0418.webp"/>
+<h6><span class="label">Figure 4-18. </span>Prompt engineering allows prompts to be updated to improve the output generated by the model.</h6>
+</div></figure>
+<p>In this section, we will demonstrate how we can leverage different types of generative models to perform classification without our Rotten Tomatoes dataset.</p>
+<section data-type="sect2"><div class="sect2" id="using_the_text_to_text_transfer_transfo">
+<h3 id="using-the-text-to-text-transfer-transformer">Using the Text-to-Text Transfer Transformer</h3>
+<p>Throughout this book, we will explore mostly encoder-only (representation) models like BERT and decoder-only (generative) models like ChatGPT. However, as discussed in <a data-type="xref" href="ch01.html#an_introduction_to_large_language_model">Chapter 1</a>, the original Transformer architecture actually consists of an encoder-decoder architecture. Like the decoder-only models, these encoder-decoder models are sequence-to-sequence models and generally fall in the category of generative models.</p>
+<p>An interesting family of models that leverage this architecture is the Text-to-Text Transfer Transformer or T5 model. Illustrated in <a data-type="xref" href="#the_tfive_architecture_is_similar_to_th">Figure 4-19</a>, its architecture is similar to the original Transformer where 12 decoders and 12 encoders are stacked together.<sup><a data-type="noteref" href="ch04.html#ch01fn25" id="ch01fn25-marker">7</a></sup></p>
+<figure><div class="figure" id="the_tfive_architecture_is_similar_to_th"><img alt="Figure 4-19. The T5 architecture is similar to the original Transformer model, a decoder-encoder architecture." decoding="async" loading="lazy" src="img/holl_0419.webp"/>
+<h6><span class="label">Figure 4-19. </span>The T5 architecture is similar to the original Transformer model, a decoder-encoder architecture.</h6>
+</div></figure>
+<p>With this architecture, these models were first pretrained using masked language modeling. In the first step of training, illustrated in <a data-type="xref" href="#in_the_first_step_of_trainingcomma_name">Figure 4-20</a>, instead of masking individual tokens, sets of tokens (or <em>token spans</em>) were masked during pretraining.</p>
+<figure><div class="figure" id="in_the_first_step_of_trainingcomma_name"><img alt="Figure 4-20. In the first step of training, namely pretraining, the T5 model needs to predict masks that could contain multiple tokens." decoding="async" loading="lazy" src="img/holl_0420.webp"/>
+<h6><span class="label">Figure 4-20. </span>In the first step of training, namely pretraining, the T5 model needs to predict masks that could contain multiple tokens.</h6>
+</div></figure>
+<p>The second step of training, namely fine-tuning the base model, is where the real magic happens. Instead of fine-tuning the model for one specific task, each task is converted to a sequence-to-sequence task and trained simultaneously. As illustrated in <a data-type="xref" href="#by_converting_specific_tasks_to_textual">Figure 4-21</a>, this allows the model to be trained on a wide variety of tasks.</p>
+<figure><div class="figure" id="by_converting_specific_tasks_to_textual"><img alt="Figure 4-21. By converting specific tasks to textual instructions, the T5 model can be trained on a variety of tasks during fine-tuning." decoding="async" loading="lazy" src="img/holl_0421.webp"/>
+<h6><span class="label">Figure 4-21. </span>By converting specific tasks to textual instructions, the T5 model can be trained on a variety of tasks during fine-tuning.</h6>
+</div></figure>
+<p>This method of fine-tuning was extended in the paper <a href="https://oreil.ly/yl9Et" rel="noopener" target="_blank">“Scaling instruction-finetuned language models”</a>, which introduced more than a thousand tasks during fine-tuning that more closely follow instructions as we know them from GPT models.<sup><a data-type="noteref" href="ch04.html#ch01fn26" id="ch01fn26-marker">8</a></sup> This resulted in the Flan-T5 family of models that benefit from this large variety of tasks.</p>
+<p>To use this pretrained Flan-T5 model for classification, we will start by loading it through the <code>"text2text-generation"</code> task, which is generally reserved for these encoder-decoder models:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Load our model</code>
+<code class="n">pipe</code> <code class="o">=</code> <code class="n">pipeline</code><code class="p">(</code>
+    <code class="s2">"text2text-generation"</code><code class="p">,</code> 
+    <code class="n">model</code><code class="o">=</code><code class="s2">"google/flan-t5-small"</code><code class="p">,</code> 
+    <code class="n">device</code><code class="o">=</code><code class="s2">"cuda:0"</code>
+<code class="p">)</code></pre></div>
+<p>The Flan-T5 model comes in various sizes (flan-t5-small/base/large/xl/xxl) and we will use the smallest to speed things up a bit. However, feel free to play around with larger models to see if you can improve the results.</p>
+<p>Compared to our task-specific model, we cannot just give the model some text and hope it will output the sentiment. Instead, we will have to instruct the model to do so.</p>
+<p>Thus, we prefix each document with the prompt “Is the following sentence positive or negative?”:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Prepare our data</code><code>
+</code><code class="n">prompt</code><code> </code><code class="o">=</code><code> </code><code class="s2">"</code><code class="s2">Is the following sentence positive or negative? </code><code class="s2">"</code><code>
+</code><code class="n">data</code><code> </code><code class="o">=</code><code> </code><code class="n">data</code><code class="o">.</code><code class="n">map</code><code class="p">(</code><strong><code class="k">lambda</code></strong><code> </code><code class="n">example</code><code class="p">:</code><code> </code><code class="p">{</code><code class="s2">"</code><code class="s2">t5</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="n">prompt</code><code> </code><code class="o">+</code><code> </code><code class="n">example</code><code class="p">[</code><code class="s1">'</code><code class="s1">text</code><code class="s1">'</code><code class="p">]</code><code class="p">}</code><code class="p">)</code><code>
+</code><code class="n">data</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+DatasetDict({
+    train: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 8530
+    })
+    validation: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 1066
+    })
+    test: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 1066
+    })
+})</pre></div>
+<p>After creating our updated data, we can run the pipeline similar to the task-specific example:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Run inference</code><code>
+</code><code class="n">y_pred</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="p">]</code><code>
+</code><strong><code class="k">for</code></strong><code> </code><code class="n">output</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">tqdm</code><code class="p">(</code><code class="n">pipe</code><code class="p">(</code><code class="n">KeyDataset</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="s2">"</code><code class="s2">t5</code><code class="s2">"</code><code class="p">)</code><code class="p">)</code><code class="p">,</code><code> </code><code class="n">total</code><code class="o">=</code><code class="nb">len</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="n">text</code><code> </code><code class="o">=</code><code> </code><code class="n">output</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">generated_text</code><code class="s2">"</code><code class="p">]</code><code>
+</code><code>    </code><code class="n">y_pred</code><code class="o">.</code><code class="n">append</code><code class="p">(</code><code class="mi">0</code><code> </code><strong><code class="k">if</code></strong><code> </code><code class="n">text</code><code> </code><code class="o">==</code><code> </code><code class="s2">"</code><code class="s2">negative</code><code class="s2">"</code><code> </code><strong><code class="k">else</code></strong><code> </code><code class="mi">1</code><code class="p">)</code></pre></div>
+<p>Since this model generates text, we did need to convert the textual output to numerical values. The output word “negative” was mapped to 0 whereas “positive” was mapped to 1.</p>
+<p>These numerical values now allow us to test the quality of the model in the same way we have done before:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="n">evaluate_performance</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"test"</code><code class="p">][</code><code class="s2">"label"</code><code class="p">],</code> <code class="n">y_pred</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+                precision    recall  f1-score   support
+
+Negative Review       0.83      0.85      0.84       533
+Positive Review       0.85      0.83      0.84       533
+
+       accuracy                           0.84      1066
+      macro avg       0.84      0.84      0.84      1066
+   weighted avg       0.84      0.84      0.84      1066</pre></div>
+<p>With an F1 score of 0.84, it is clear this Flan-T5 model is an amazing first look into the capabilities of generative models.</p>
+</div></section>
+<section data-type="sect2"><div class="sect2" id="chatgpt_for_classification">
+<h3 id="chatgpt-for-classification">ChatGPT for Classification</h3>
+<p>Although we focus throughout the book on open source models, another major component of the Language AI field is closed sourced models; in particular, ChatGPT.</p>
+<p>Although the underlying architecture of the original ChatGPT model (GPT-3.5) is not shared, we can assume from its name that it is based on the decoder-only architecture that we have seen in the GPT models thus far.</p>
+<p>Fortunately, OpenAI shared <a href="https://oreil.ly/-yf84" rel="noopener" target="_blank">an overview of the training procedure</a> that involved an important component, namely preference tuning. As illustrated in <a data-type="xref" href="#manually_labeled_data_consisting_of_an">Figure 4-22</a>, OpenAI first manually created the desired output to an input prompt (instruction data) and used that data to create a first variant of its model.</p>
+<figure><div class="figure" id="manually_labeled_data_consisting_of_an"><img alt="Figure 4-22. Manually labeled data consisting of an instruction (prompt) and output was used to perform fine-tuning (instruction-tuning)." decoding="async" loading="lazy" src="img/holl_0422.webp"/>
+<h6><span class="label">Figure 4-22. </span>Manually labeled data consisting of an instruction (prompt) and output was used to perform fine-tuning (instruction-tuning).</h6>
+</div></figure>
+<p>OpenAI used the resulting model to generate multiple outputs that were manually ranked from best to worst. As shown in <a data-type="xref" href="#manually_ranked_preference_data_was_use">Figure 4-23</a>, this ranking demonstrates a preference for certain outputs (preference data) and was used to create its final model, ChatGPT.</p>
+<figure><div class="figure" id="manually_ranked_preference_data_was_use"><img alt="Figure 4-23. Manually ranked preference data was used to generate the final model, ChatGPT." decoding="async" loading="lazy" src="img/holl_0423.webp"/>
+<h6><span class="label">Figure 4-23. </span>Manually ranked preference data was used to generate the final model, ChatGPT.</h6>
+</div></figure>
+<p>A major benefit of using preference data over instruction data is the nuance it represents. By demonstrating the difference between a good and better output the generative model learns to generate text that resembles human preference. In <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>, we will explore how these fine-tuning and preference-tuning methodologies work and how you can perform them yourself.</p>
+<p>The process of using a closed sourced model is quite different from the open sourced examples we have seen thus far. Instead of loading the model, we can access the model through OpenAI’s API.</p>
+<p>Before we go into the classification example, you will first need to create a free account on <a href="https://oreil.ly/AEXvA" rel="noopener" target="_blank"><em>https://oreil.ly/AEXvA</em></a> and create an API key here: <a href="https://oreil.ly/lrTXl" rel="noopener" target="_blank"><em>https://oreil.ly/lrTXl</em></a>. After doing so, you can use your API to communicate with OpenAI’s servers.</p>
+<p>We can use this key to create a client:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="kn">import</code> <code class="nn">openai</code>
+
+<code class="c1"># Create client</code>
+<code class="n">client</code> <code class="o">=</code> <code class="n">openai</code><code class="o">.</code><code class="n">OpenAI</code><code class="p">(</code><code class="n">api_key</code><code class="o">=</code><code class="s2">"YOUR_KEY_HERE"</code><code class="p">)</code></pre></div>
+<p>Using this client, we create the <code>chatgpt_generation</code> function, which allows us to generate some text based on a specific prompt, input document, and the selected model:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<strong><code class="k">def</code></strong><code> </code><code class="nf">chatgpt_generation</code><code class="p">(</code><code class="n">prompt</code><code class="p">,</code><code> </code><code class="n">document</code><code class="p">,</code><code> </code><code class="n">model</code><code class="o">=</code><code class="s2">"</code><code class="s2">gpt-3.5-turbo-0125</code><code class="s2">"</code><code class="p">)</code><code class="p">:</code><code>
+</code><code>    </code><code class="sd">"""Generate an output based on a prompt and an input document."""</code><code>
+</code><code>    </code><code class="n">messages</code><code class="o">=</code><code class="p">[</code><code>
+</code><code>        </code><code class="p">{</code><code>
+</code><code>            </code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">system</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>            </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">You are a helpful assistant.</code><code class="s2">"</code><code>
+</code><code>            </code><code class="p">}</code><code class="p">,</code><code>
+</code><code>        </code><code class="p">{</code><code>
+</code><code>            </code><code class="s2">"</code><code class="s2">role</code><code class="s2">"</code><code class="p">:</code><code> </code><code class="s2">"</code><code class="s2">user</code><code class="s2">"</code><code class="p">,</code><code>
+</code><code>            </code><code class="s2">"</code><code class="s2">content</code><code class="s2">"</code><code class="p">:</code><code>   </code><code class="n">prompt</code><code class="o">.</code><code class="n">replace</code><code class="p">(</code><code class="s2">"</code><code class="s2">[DOCUMENT]</code><code class="s2">"</code><code class="p">,</code><code> </code><code class="n">document</code><code class="p">)</code><code>
+</code><code>            </code><code class="p">}</code><code>
+</code><code>    </code><code class="p">]</code><code>
+</code><code>    </code><code class="n">chat_completion</code><code> </code><code class="o">=</code><code> </code><code class="n">client</code><code class="o">.</code><code class="n">chat</code><code class="o">.</code><code class="n">completions</code><code class="o">.</code><code class="n">create</code><code class="p">(</code><code>
+</code><code>      </code><code class="n">messages</code><code class="o">=</code><code class="n">messages</code><code class="p">,</code><code>
+</code><code>      </code><code class="n">model</code><code class="o">=</code><code class="n">model</code><code class="p">,</code><code>
+</code><code>      </code><code class="n">temperature</code><code class="o">=</code><code class="mi">0</code><code>
+</code><code>    </code><code class="p">)</code><code>
+</code><code>    </code><strong><code class="k">return</code></strong><code> </code><code class="n">chat_completion</code><code class="o">.</code><code class="n">choices</code><code class="p">[</code><code class="mi">0</code><code class="p">]</code><code class="o">.</code><code class="n">message</code><code class="o">.</code><code class="n">content</code></pre></div>
+<p>Next, we will need to create a template to ask the model to perform the classification:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Define a prompt template as a base</code>
+<code class="n">prompt</code> <code class="o">=</code> <code class="s2">"""Predict whether the following document is a positive or negative movie review:</code>
+
+<code class="s2">[DOCUMENT]</code>
+
+<code class="s2">If it is positive return 1 and if it is negative return 0. Do not give any other answers.</code>
+<code class="s2">"""</code>
+
+<code class="c1"># Predict the target using GPT</code>
+<code class="n">document</code> <code class="o">=</code> <code class="s2">"unpretentious , charming , quirky , original"</code>
+<code class="n">chatgpt_generation</code><code class="p">(</code><code class="n">prompt</code><code class="p">,</code> <code class="n">document</code><code class="p">)</code></pre></div>
+<p>This template is merely an example and can be changed however you want. For now, we kept it as simple as possible to illustrate how to use such a template.</p>
+<p>Before you use this over a potentially large dataset, it is important to always keep track of your usage. External APIs such as OpenAI’s offering can quickly become costly if you perform many requests. At the time of writing, running our test dataset using the “gpt-3.5-turbo-0125” model costs 3 cents, which is covered by the free account, but this might change in the future.</p>
+<div class="callout callout-tip" data-type="tip"><h6>Tip</h6>
+<p>When dealing with external APIs, you might run into rate limit errors. These appear when you call the API too often as some APIs might limit the rate with which you can use it per minute or hour.</p>
+<p>To prevent these errors, we can implement several methods for retrying the request, including something referred to as <em>exponential backoff</em>. It performs a short sleep each time we hit a rate limit error and then retries the unsuccessful request. Whenever it is unsuccessful again, the sleep length is increased until the request is successful or we hit a maximum number of retries.</p>
+<p>To use it with OpenAI, there is <a href="https://oreil.ly/ZH4Uo" rel="noopener" target="_blank">a great guide</a> that can help you get started.</p>
+</div>
+<p>Next, we can run this for all reviews in the test dataset to get its predictions. You can skip this if you want to save your (free) credits for other tasks.</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># You can skip this if you want to save your (free) credits</code><code>
+</code><code class="n">predictions</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code>
+</code><code>    </code><code class="n">chatgpt_generation</code><code class="p">(</code><code class="n">prompt</code><code class="p">,</code><code> </code><code class="n">doc</code><code class="p">)</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">doc</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">tqdm</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">text</code><code class="s2">"</code><code class="p">]</code><code class="p">)</code><code>
+</code><code class="p">]</code></pre></div>
+<p>Like the previous example, we need to convert the output from strings to integers to evaluate its performance:</p>
+<div class="codeblock codeblock-code" data-lang="python"><pre data-code-language="python" data-type="programlisting">
+<code class="c1"># Extract predictions</code><code>
+</code><code class="n">y_pred</code><code> </code><code class="o">=</code><code> </code><code class="p">[</code><code class="nb">int</code><code class="p">(</code><code class="n">pred</code><code class="p">)</code><code> </code><strong><code class="k">for</code></strong><code> </code><code class="n">pred</code><code> </code><strong><code class="ow">in</code></strong><code> </code><code class="n">predictions</code><code class="p">]</code><code>
+</code><code>
+</code><code class="c1"># Evaluate performance</code><code>
+</code><code class="n">evaluate_performance</code><code class="p">(</code><code class="n">data</code><code class="p">[</code><code class="s2">"</code><code class="s2">test</code><code class="s2">"</code><code class="p">]</code><code class="p">[</code><code class="s2">"</code><code class="s2">label</code><code class="s2">"</code><code class="p">]</code><code class="p">,</code><code> </code><code class="n">y_pred</code><code class="p">)</code></pre></div>
+<div class="codeblock codeblock-output"><pre class="output" data-type="programlisting">
+                precision    recall  f1-score   support
+
+Negative Review       0.87      0.97      0.92       533
+Positive Review       0.96      0.86      0.91       533
+
+       accuracy                           0.91      1066
+      macro avg       0.92      0.91      0.91      1066
+   weighted avg       0.92      0.91      0.91      1066</pre></div>
+<p>The F1 score of 0.91 already gives a glimpse into the performance of the model that brought generative AI to the masses. However, since we do not know what data the model was trained on, we cannot easily use these kinds of metrics for evaluating the model. For all we know, it might have actually been trained on our dataset!</p>
+<p>In <a data-type="xref" href="ch12.html#fine_tuning_generation_models">Chapter 12</a>, we will explore how we can evaluate both open source and closed source models on more generalized tasks.</p>
+</div></section>
+</div></section>
+<section data-type="sect1"><div class="sect1" id="summary-id00009">
+<h2 id="summary">Summary</h2>
+<p>In this chapter, we discussed many different techniques for performing a wide variety of classification tasks, from fine-tuning your entire model to no tuning at all! Classifying textual data is not as straightforward as it may seem on the surface and there is an incredible amount of creative techniques for doing so.</p>
+<p>In this chapter, we explored text classification using both generative and representation language models. Our goal was to assign a label or class to input text for the classification of a review’s sentiment.</p>
+<p>We explored two types of representation models, a task-specific model and an embedding model. The task-specific model was pretrained on a large dataset specifically for sentiment analysis and showed us that pretrained models are a great technique for classifying documents. The embedding model was used to generate multipurpose embeddings that we used as the input to train a classifier.</p>
+<p>Similarly, we explored two types of generative models, an open source encoder-decoder model (Flan-T5) and a closed source decoder-only model (GPT-3.5). We used these generative models in text classification without requiring specific (additional) training on domain data or labeled datasets.</p>
+<p>In the next chapter, we will continue with classification but focus instead on unsupervised classification. What can we do if we have textual data without any labels? What information can we extract? We will focus on clustering our data as well as naming the clusters with topic modeling techniques.</p>
+</div></section>
+<div data-type="footnotes"><p data-type="footnote" id="ch01fn19"><sup><a href="ch04.html#ch01fn19-marker">1</a></sup> Bo Pang and Lillian Lee. “Seeing stars: Exploiting class relationships for sentiment categorization with respect to rating scales.” <em>arXiv preprint cs/0506075</em> (2005).</p><p data-type="footnote" id="ch01fn20"><sup><a href="ch04.html#ch01fn20-marker">2</a></sup> Yinhan Liuet et al. “RoBERTa: A robustly optimized BERT pretraining approach.” <em>arXiv preprint arXiv:1907.11692</em> (2019).</p><p data-type="footnote" id="ch01fn21"><sup><a href="ch04.html#ch01fn21-marker">3</a></sup> Victor Sanh et al. “DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter.” <em>arXiv preprint arXiv:1910.01108</em> (2019).</p><p data-type="footnote" id="ch01fn22"><sup><a href="ch04.html#ch01fn22-marker">4</a></sup> Zhenzhong Lan et al. “ALBERT: A lite BERT for self-supervised learning of language representations.” <em>arXiv preprint arXiv:1909.11942</em> (2019).</p><p data-type="footnote" id="ch01fn23"><sup><a href="ch04.html#ch01fn23-marker">5</a></sup> Pengcheng He et al. “DeBERTa: Decoding-enhanced BERT with disentangled attention.” <em>arXiv preprint arXiv:2006.03654</em> (2020).</p><p data-type="footnote" id="ch01fn24"><sup><a href="ch04.html#ch01fn24-marker">6</a></sup> Nils Reimers and Iryna Gurevych. “Sentence-BERT: Sentence embeddings using Siamese BERT-networks.” <em>arXiv preprint arXiv:1908.10084</em> (2019).</p><p data-type="footnote" id="ch01fn25"><sup><a href="ch04.html#ch01fn25-marker">7</a></sup> Colin Raffel et al. “Exploring the limits of transfer learning with a unified text-to-text transformer.” <em>The Journal of Machine Learning Research</em> 21.1 (2020): 5485–5551.</p><p data-type="footnote" id="ch01fn26"><sup><a href="ch04.html#ch01fn26-marker">8</a></sup> Hyung Won Chung et al. “Scaling instruction-finetuned language models.” <em>arXiv preprint arXiv:2210.11416</em> (2022).</p></div></div></section>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"hollm",ch:"ch04"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>
