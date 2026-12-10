@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 7: Contact humans with tool calls · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">7</span>Factor 7</div>
+    <h1>Contact humans with tool calls</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">343 words</span><span class="pill">2 figures</span></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>By default, LLM APIs rely on a fundamental HIGH-STAKES token choice: Are we returning plaintext content, or are we returning structured data?</p>
+<figure><div class="figure"><img alt="170-contact-humans-with-tools" loading="lazy" src="img/factor07_170-contact-humans-with-tools.webp"/></div></figure>
+<p>You're putting a lot of weight on that choice of first token, which, in the <code>the weather in tokyo</code> case, is</p>
+<blockquote>
+<p>"the"</p>
+</blockquote>
+<p>but in the <code>fetch_weather</code> case, it's some special token to denote the start of a JSON object.</p>
+<blockquote>
+<p>|JSON&gt;</p>
+</blockquote>
+<p>You might get better results by having the LLM <em>always</em> output json, and then declare it's intent with some natural language tokens like <code>request_human_input</code> or <code>done_for_now</code> (as opposed to a "proper" tool like <code>check_weather_in_city</code>). </p>
+<p>Again, you might not get any performance boost from this, but you should experiment, and ensure you're free to try weird stuff to get the best results.</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="k">class</span><span class="w"> </span><span class="nc">Options</span><span class="p">:</span>
+<span class="n">urgency</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"low"</span><span class="p">,</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"high"</span><span class="p">]</span>
+<span class="nb">format</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"free_text"</span><span class="p">,</span> <span class="s2">"yes_no"</span><span class="p">,</span> <span class="s2">"multiple_choice"</span><span class="p">]</span>
+<span class="n">choices</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="c1"># Tool definition for human interaction</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RequestHumanInput</span><span class="p">:</span>
+<span class="n">intent</span><span class="p">:</span> <span class="s2">"request_human_input"</span>
+<span class="n">question</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">context</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">options</span><span class="p">:</span> <span class="n">Options</span>
+<span class="c1"># Example usage in the agent loop</span>
+<span class="k">if</span> <span class="n">nextStep</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'request_human_input'</span><span class="p">:</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'human_input_requested'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">nextStep</span>
+<span class="p">})</span>
+<span class="n">thread_id</span> <span class="o">=</span> <span class="k">await</span> <span class="n">save_state</span><span class="p">(</span><span class="n">thread</span><span class="p">)</span>
+<span class="k">await</span> <span class="n">notify_human</span><span class="p">(</span><span class="n">nextStep</span><span class="p">,</span> <span class="n">thread_id</span><span class="p">)</span>
+<span class="k">return</span> <span class="c1"># Break loop and wait for response to come back with thread ID</span>
+<span class="k">else</span><span class="p">:</span>
+<span class="c1"># ... other cases</span>
+</code></pre></div>
+<p>Later, you might receive a webhook from a system that handles slack, email, sms, or other events.</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s1">'/webhook'</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">webhook</span><span class="p">(</span><span class="n">req</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
+<span class="n">thread_id</span> <span class="o">=</span> <span class="n">req</span><span class="o">.</span><span class="n">body</span><span class="o">.</span><span class="n">threadId</span>
+<span class="n">thread</span> <span class="o">=</span> <span class="k">await</span> <span class="n">load_state</span><span class="p">(</span><span class="n">thread_id</span><span class="p">)</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">push</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'response_from_human'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">req</span><span class="o">.</span><span class="n">body</span>
+<span class="p">})</span>
+<span class="c1"># ... simplified for brevity, you likely don't want to block the web worker here</span>
+<span class="n">next_step</span> <span class="o">=</span> <span class="k">await</span> <span class="n">determine_next_step</span><span class="p">(</span><span class="n">thread_to_prompt</span><span class="p">(</span><span class="n">thread</span><span class="p">))</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">next_step</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">handle_next_step</span><span class="p">(</span><span class="n">thread</span><span class="p">,</span> <span class="n">next_step</span><span class="p">)</span>
+<span class="c1"># todo - loop or break or whatever you want</span>
+<span class="k">return</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">}</span>
+</code></pre></div>
+<p>The above includes patterns from <a href="factor05.html">factor 5 - unify execution state and business state</a>, <a href="factor08.html">factor 8 - own your control flow</a>, <a href="factor03.html">factor 3 - own your context window</a>, and <a href="factor04.html">factor 4 - tools are just structured outputs</a>, and several others.</p>
+<p>If we were using the XML-y formatted from <a href="factor03.html">factor 3 - own your context window</a>, our context window after a few turns might look like this:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-xml">(snipped<span class="w"> </span>for<span class="w"> </span>brevity)
+
+<span class="nt">&lt;slack_message&gt;</span>
+<span class="w"> </span>From:<span class="w"> </span>@alex
+<span class="w"> </span>Channel:<span class="w"> </span>#deployments
+<span class="w"> </span>Text:<span class="w"> </span>Can<span class="w"> </span>you<span class="w"> </span>deploy<span class="w"> </span>backend<span class="w"> </span>v1.2.3<span class="w"> </span>to<span class="w"> </span>production?
+<span class="w"> </span>Thread:<span class="w"> </span>[]
+<span class="nt">&lt;/slack_message&gt;</span>
+<span class="nt">&lt;request_human_input&gt;</span>
+<span class="w"> </span>intent:<span class="w"> </span>"request_human_input"
+<span class="w"> </span>question:<span class="w"> </span>"Would<span class="w"> </span>you<span class="w"> </span>like<span class="w"> </span>to<span class="w"> </span>proceed<span class="w"> </span>with<span class="w"> </span>deploying<span class="w"> </span>v1.2.3<span class="w"> </span>to<span class="w"> </span>production?"
+<span class="w"> </span>context:<span class="w"> </span>"This<span class="w"> </span>is<span class="w"> </span>a<span class="w"> </span>production<span class="w"> </span>deployment<span class="w"> </span>that<span class="w"> </span>will<span class="w"> </span>affect<span class="w"> </span>live<span class="w"> </span>users."
+<span class="w"> </span>options:<span class="w"> </span>{
+<span class="w"> </span>urgency:<span class="w"> </span>"high"
+<span class="w"> </span>format:<span class="w"> </span>"yes_no"
+<span class="w"> </span>}
+<span class="nt">&lt;/request_human_input&gt;</span>
+<span class="nt">&lt;human_response&gt;</span>
+<span class="w"> </span>response:<span class="w"> </span>"yes<span class="w"> </span>please<span class="w"> </span>proceed"
+<span class="w"> </span>approved:<span class="w"> </span>true
+<span class="w"> </span>timestamp:<span class="w"> </span>"2024-03-15T10:30:00Z"
+<span class="w"> </span>user:<span class="w"> </span>"alex@company.com"
+<span class="nt">&lt;/human_response&gt;</span>
+<span class="nt">&lt;deploy_backend&gt;</span>
+<span class="w"> </span>intent:<span class="w"> </span>"deploy_backend"
+<span class="w"> </span>tag:<span class="w"> </span>"v1.2.3"
+<span class="w"> </span>environment:<span class="w"> </span>"production"
+<span class="nt">&lt;/deploy_backend&gt;</span>
+<span class="nt">&lt;deploy_backend_result&gt;</span>
+<span class="w"> </span>status:<span class="w"> </span>"success"
+<span class="w"> </span>message:<span class="w"> </span>"Deployment<span class="w"> </span>v1.2.3<span class="w"> </span>to<span class="w"> </span>production<span class="w"> </span>completed<span class="w"> </span>successfully."
+<span class="w"> </span>timestamp:<span class="w"> </span>"2024-03-15T10:30:00Z"
+<span class="nt">&lt;/deploy_backend_result&gt;</span>
+</code></pre></div>
+<p>Benefits:</p>
+<ol>
+<li><strong>Clear Instructions</strong>: Tools for different types of human contact allow for more specificity from the LLM</li>
+<li><strong>Inner vs Outer Loop</strong>: Enables agents workflows <strong>outside</strong> of the traditional chatGPT-style interface, where the control flow and context initialization may be <code>Agent-&gt;Human</code> rather than <code>Human-&gt;Agent</code> (think, agents kicked off by a cron or an event)</li>
+<li><strong>Multiple Human Access</strong>: Can easily track and coordinate input from different humans through structured events</li>
+<li><strong>Multi-Agent</strong>: Simple abstraction can be easily extended to support <code>Agent-&gt;Agent</code> requests and responses</li>
+<li><strong>Durable</strong>: Combined with <a href="factor06.html">factor 6 - launch/pause/resume with simple APIs</a>, this makes for durable, reliable, and introspectable multiplayer workflows</li>
+</ol>
+<p><a href="https://theouterloop.substack.com/p/openais-realtime-api-is-a-step-towards" rel="noopener" target="_blank">More on Outer Loop Agents over here</a></p>
+<figure><div class="figure"><img alt="175-outer-loop-agents" loading="lazy" src="img/factor07_175-outer-loop-agents.webp"/></div></figure>
+<p>Works great with <a href="factor11.html">factor 11 - trigger from anywhere, meet users where they are</a></p>
+<p><a href="factor06.html">← Launch/Pause/Resume</a> | <a href="factor08.html">Own Your Control Flow →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor07"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

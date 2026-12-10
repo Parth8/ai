@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Appendix: Factor 13 - pre-fetch all the context you might need · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">E</span>Appendix</div>
+    <h1>Factor 13 - pre-fetch all the context you might need</h1>
+    <div class="meta-row"><span class="pill">⏱ 1 min read</span><span class="pill">123 words</span></div>
+  </header>
+  <article>
+
+<p>If there's a high chance that your model will call tool X, don't waste token round trips telling the model to fetch it, that is, instead of a pseudo-prompt like:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-jinja"><span class="x">When looking at deployments, you will likely want to fetch the list of published git tags,</span>
+<span class="x">so you can use it to deploy to prod.</span>
+<span class="x">Here's what happened so far:</span>
+<span class="cp">{{</span> <span class="nv">thread.events</span> <span class="cp">}}</span>
+<span class="x">What's the next step?</span>
+<span class="x">Answer in JSON format with one of the following intents:</span>
+<span class="x">{</span>
+<span class="x">  intent: 'deploy_backend_to_prod',</span>
+<span class="x">  tag: string</span>
+<span class="x">} OR {</span>
+<span class="x">  intent: 'list_git_tags'</span>
+<span class="x">} OR {</span>
+<span class="x">  intent: 'done_for_now',</span>
+<span class="x">  message: string</span>
+<span class="x">}</span>
+</code></pre></div>
+<p>and your code looks like</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">thread</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"events"</span><span class="p">:</span> <span class="p">[</span><span class="n">initial_message</span><span class="p">]}</span>
+<span class="n">next_step</span> <span class="o">=</span> <span class="k">await</span> <span class="n">determine_next_step</span><span class="p">(</span><span class="n">thread</span><span class="p">)</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+<span class="n">switch</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span><span class="p">:</span>
+<span class="k">case</span> <span class="s1">'list_git_tags'</span><span class="p">:</span>
+<span class="n">tags</span> <span class="o">=</span> <span class="k">await</span> <span class="n">fetch_git_tags</span><span class="p">()</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'list_git_tags'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">tags</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">case</span> <span class="s1">'deploy_backend_to_prod'</span><span class="p">:</span>
+<span class="n">deploy_result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">deploy_backend_to_prod</span><span class="p">(</span><span class="n">next_step</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">tag</span><span class="p">)</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="s2">"type"</span><span class="p">:</span> <span class="s1">'deploy_backend_to_prod'</span><span class="p">,</span>
+<span class="s2">"data"</span><span class="p">:</span> <span class="n">deploy_result</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">case</span> <span class="s1">'done_for_now'</span><span class="p">:</span>
+<span class="k">await</span> <span class="n">notify_human</span><span class="p">(</span><span class="n">next_step</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+<span class="k">break</span>
+<span class="c1"># ...</span>
+</code></pre></div>
+<p>You might as well just fetch the tags and include them in the context window, like:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-diff"><span class="gd">- When looking at deployments, you will likely want to fetch the list of published git tags,</span>
+<span class="gd">- so you can use it to deploy to prod.</span>
+<span class="gi">+ The current git tags are:</span>
+<span class="gi">+ {{ git_tags }}</span>
+
+
+Here's what happened so far:
+
+{{ thread.events }}
+
+What's the next step?
+
+Answer in JSON format with one of the following intents:
+
+{
+<span class="w"> </span> intent: 'deploy_backend_to_prod',
+<span class="w"> </span> tag: string
+<span class="gd">- } OR {</span>
+<span class="gd">-   intent: 'list_git_tags'</span>
+} OR {
+<span class="w"> </span> intent: 'done_for_now',
+<span class="w"> </span> message: string
+}
+</code></pre></div>
+<p>and your code looks like</p>
+<div class="codeblock codeblock-code"><pre><code class="language-diff">thread = {"events": [initial_message]}
+<span class="gi">+ git_tags = await fetch_git_tags()</span>
+<span class="gd">- next_step = await determine_next_step(thread)</span>
+<span class="gi">+ next_step = await determine_next_step(thread, git_tags)</span>
+
+while True:
+<span class="w"> </span> switch next_step.intent:
+<span class="gd">-    case 'list_git_tags':</span>
+<span class="gd">-      tags = await fetch_git_tags()</span>
+<span class="gd">-      thread["events"].append({</span>
+<span class="gd">-        type: 'list_git_tags',</span>
+<span class="gd">-        data: tags,</span>
+<span class="gd">-      })</span>
+<span class="w"> </span>   case 'deploy_backend_to_prod':
+<span class="w"> </span>     deploy_result = await deploy_backend_to_prod(next_step.data.tag)
+<span class="w"> </span>     thread["events"].append({
+<span class="w"> </span>       "type": 'deploy_backend_to_prod',
+<span class="w"> </span>       "data": deploy_result,
+<span class="w"> </span>     })
+<span class="w"> </span>   case 'done_for_now':
+<span class="w"> </span>     await notify_human(next_step.message)
+<span class="w"> </span>     break
+<span class="w"> </span>   # ...
+</code></pre></div>
+<p>or even just include the tags in the thread and remove the specific parameter from your prompt template:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-diff">thread = {"events": [initial_message]}
+<span class="gi">+ # add the request</span>
+<span class="gi">+ thread["events"].append({</span>
+<span class="gi">+  "type": 'list_git_tags',</span>
+<span class="gi">+ })</span>
+
+git_tags = await fetch_git_tags()
+
+<span class="gi">+ # add the result</span>
+<span class="gi">+ thread["events"].append({</span>
+<span class="gi">+  "type": 'list_git_tags_result',</span>
+<span class="gi">+  "data": git_tags,</span>
+<span class="gi">+ })</span>
+<span class="gd">- next_step = await determine_next_step(thread, git_tags)</span>
+<span class="gi">+ next_step = await determine_next_step(thread)</span>
+
+while True:
+<span class="w"> </span> switch next_step.intent:
+<span class="w"> </span>   case 'deploy_backend_to_prod':
+<span class="w"> </span>     deploy_result = await deploy_backend_to_prod(next_step.data.tag)
+<span class="w"> </span>     thread["events"].append(deploy_result)
+<span class="w"> </span>   case 'done_for_now':
+<span class="w"> </span>     await notify_human(next_step.message)
+<span class="w"> </span>     break
+<span class="w"> </span>   # ...
+</code></pre></div>
+<p>Overall:</p>
+<blockquote>
+<h4 id="if-you-already-know-what-tools-you-ll-want-the-model-to-call">If you already know what tools you'll want the model to call, just call them DETERMINISTICALLY and let the model do the hard part of figuring out how to use their outputs</h4>
+</blockquote>
+<p>Again, AI engineering is all about <a href="factor03.html">Context Engineering</a>.</p>
+<p><a href="factor12.html">← Stateless Reducer</a> | <a href="readme.html#related-resources">Further Reading →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"appendix1"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

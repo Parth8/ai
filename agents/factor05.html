@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 5: Unify execution state and business state · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">5</span>Factor 5</div>
+    <h1>Unify execution state and business state</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">325 words</span><span class="pill">1 figures</span></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>Even outside the AI world, many infrastructure systems try to separate "execution state" from "business state". For AI apps, this might involve complex abstractions to track things like current step, next step, waiting status, retry counts, etc. This separation creates complexity that may be worthwhile, but may be overkill for your use case. </p>
+<p>As always, it's up to you to decide what's right for your application. But don't think you <em>have</em> to manage them separately.</p>
+<p>More clearly:</p>
+<ul>
+<li><strong>Execution state</strong>: current step, next step, waiting status, retry counts, etc. </li>
+<li><strong>Business state</strong>: What's happened in the agent workflow so far (e.g. list of OpenAI messages, list of tool calls and results, etc.)</li>
+</ul>
+<p>If possible, SIMPLIFY - unify these as much as possible. </p>
+<figure><div class="figure"><img alt="155-unify-state" loading="lazy" src="img/factor05_155-unify-state-animation.webp"/></div></figure><p><a href="https://github.com/user-attachments/assets/e5a851db-f58f-43d8-8b0c-1926c99fc68d" rel="noopener" target="_blank"></a></p>
+<details>
+<summary><a href="https://github.com/humanlayer/12-factor-agents/blob/main/img/155-unify-state-animation.gif" rel="noopener" target="_blank">GIF Version</a></summary>
+
+![155-unify-state](https://github.com/humanlayer/12-factor-agents/blob/main/img/155-unify-state-animation.gif)
+
+</details>
+<p>In reality, you can engineer your application so that you can infer all execution state from the context window. In many cases, execution state (current step, waiting status, etc.) is just metadata about what has happened so far.</p>
+<p>You may have things that can't go in the context window, like session ids, password contexts, etc, but your goal should be to minimize those things. By embracing <a href="factor03.html">factor 3</a> you can control what actually goes into the LLM </p>
+<p>This approach has several benefits:</p>
+<ol>
+<li><strong>Simplicity</strong>: One source of truth for all state</li>
+<li><strong>Serialization</strong>: The thread is trivially serializable/deserializable</li>
+<li><strong>Debugging</strong>: The entire history is visible in one place</li>
+<li><strong>Flexibility</strong>: Easy to add new state by just adding new event types</li>
+<li><strong>Recovery</strong>: Can resume from any point by just loading the thread</li>
+<li><strong>Forking</strong>: Can fork the thread at any point by copying some subset of the thread into a new context / state ID</li>
+<li><strong>Human Interfaces and Observability</strong>: Trivial to convert a thread into a human-readable markdown or a rich Web app UI</li>
+</ol>
+<p><a href="factor04.html">← Tools Are Structured Outputs</a> | <a href="factor06.html">Launch/Pause/Resume →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor05"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

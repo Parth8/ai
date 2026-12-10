@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 8: Own your control flow · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">8</span>Factor 8</div>
+    <h1>Own your control flow</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">359 words</span><span class="pill">1 figures</span><a class="pill explainer" href="../explainers/x08.html">▶ Explainer 8: Agents &amp; the harness</a></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>If you own your control flow, you can do lots of fun things.</p>
+<figure><div class="figure"><img alt="180-control-flow" loading="lazy" src="img/factor08_180-control-flow.webp"/></div></figure>
+<p>Build your own control structures that make sense for your specific use case. Specifically, certain types of tool calls may be reason to break out of the loop and wait for a response from a human or another long-running task like a training pipeline. You may also want to incorporate custom implementation of:</p>
+<ul>
+<li>summarization or caching of tool call results</li>
+<li>LLM-as-judge on structured output</li>
+<li>context window compaction or other <a href="factor03.html">memory management</a></li>
+<li>logging, tracing, and metrics</li>
+<li>client-side rate limiting</li>
+<li>durable sleep / pause / "wait for event"</li>
+</ul>
+<p>The below example shows three possible control flow patterns:</p>
+<ul>
+<li>request_clarification: model asked for more info, break the loop and wait for a response from a human</li>
+<li>fetch_git_tags: model asked for a list of git tags, fetch the tags, append to context window, and pass straight back to the model</li>
+<li>deploy_backend: model asked to deploy a backend, this is a high-stakes thing, so break the loop and wait for human approval</li>
+</ul>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="k">def</span><span class="w"> </span><span class="nf">handle_next_step</span><span class="p">(</span><span class="n">thread</span><span class="p">:</span> <span class="n">Thread</span><span class="p">):</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+<span class="n">next_step</span> <span class="o">=</span> <span class="k">await</span> <span class="n">determine_next_step</span><span class="p">(</span><span class="n">thread_to_prompt</span><span class="p">(</span><span class="n">thread</span><span class="p">))</span>
+<span class="c1"># inlined for clarity - in reality you could put </span>
+<span class="c1"># this in a method, use exceptions for control flow, or whatever you want</span>
+<span class="k">if</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'request_clarification'</span><span class="p">:</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'request_clarification'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">nextStep</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">await</span> <span class="n">send_message_to_human</span><span class="p">(</span><span class="n">next_step</span><span class="p">)</span>
+<span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">save_thread</span><span class="p">(</span><span class="n">thread</span><span class="p">)</span>
+<span class="c1"># async step - break the loop, we'll get a webhook later</span>
+<span class="k">break</span>
+<span class="k">elif</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'fetch_open_issues'</span><span class="p">:</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'fetch_open_issues'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">next_step</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="n">issues</span> <span class="o">=</span> <span class="k">await</span> <span class="n">linear_client</span><span class="o">.</span><span class="n">issues</span><span class="p">()</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'fetch_open_issues_result'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">issues</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="c1"># sync step - pass the new context to the LLM to determine the NEXT next step</span>
+<span class="k">continue</span>
+<span class="k">elif</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'create_issue'</span><span class="p">:</span>
+<span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="nb">type</span><span class="p">:</span> <span class="s1">'create_issue'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">next_step</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">await</span> <span class="n">request_human_approval</span><span class="p">(</span><span class="n">next_step</span><span class="p">)</span>
+<span class="k">await</span> <span class="n">db</span><span class="o">.</span><span class="n">save_thread</span><span class="p">(</span><span class="n">thread</span><span class="p">)</span>
+<span class="c1"># async step - break the loop, we'll get a webhook later</span>
+<span class="k">break</span>
+</code></pre></div>
+<p>This pattern allows you to interrupt and resume your agent's flow as needed, creating more natural conversations and workflows.</p>
+<p><strong>Example</strong> - the number one feature request I have for every AI framework out there is we need to be able to interrupt 
+a working agent and resume later, ESPECIALLY between the moment of tool <strong>selection</strong> and the moment of tool <strong>invocation</strong>.</p>
+<p>Without this level of resumability/granularity, there's no way to review/approve the tool call before it runs, which means
+you're forced to either:</p>
+<ol>
+<li>Pause the task in memory while waiting for the long-running thing to complete (think <code>while...sleep</code>) and restart it from the beginning if the process is interrupted</li>
+<li>Restrict the agent to only low-stakes, low-risk calls like research and summarization</li>
+<li>Give the agent access to do bigger, more useful things, and just yolo hope it doesn't screw up</li>
+</ol>
+<p>You may notice this is closely related to <a href="factor05.html">factor 5 - unify execution state and business state</a> and <a href="factor06.html">factor 6 - launch/pause/resume with simple APIs</a>, but can be implemented independently.</p>
+<p><a href="factor07.html">← Contact Humans With Tools</a> | <a href="factor09.html">Compact Errors →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor08"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

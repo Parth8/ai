@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 3: Own your context window · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">3</span>Factor 3</div>
+    <h1>Own your context window</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 3 min read</span><span class="pill">633 words</span><a class="pill explainer" href="../explainers/x08.html">▶ Explainer 8: Agents &amp; the harness</a></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>You don't necessarily need to use standard message-based formats for conveying context to an LLM.</p>
+<blockquote>
+<h4 id="at-any-given-point-your-input-to-an-llm-in-an-agent-is-here-">At any given point, your input to an LLM in an agent is "here's what's happened so far, what's the next step"</h4>
+</blockquote>
+<!-- todo syntax highlighting -->
+<!-- ![130-own-your-context-building](https://github.com/humanlayer/12-factor-agents/blob/main/img/130-own-your-context-building.png) -->
+<p>Everything is context engineering. <a href="https://thedataexchange.media/baml-revolution-in-ai-engineering/" rel="noopener" target="_blank">LLMs are stateless functions</a> that turn inputs into outputs. To get the best outputs, you need to give them the best inputs.</p>
+<p>Creating great context means:</p>
+<ul>
+<li>The prompt and instructions you give to the model</li>
+<li>Any documents or external data you retrieve (e.g. RAG)</li>
+<li>Any past state, tool calls, results, or other history </li>
+<li>Any past messages or events from related but separate histories/conversations (Memory)</li>
+<li>Instructions about what sorts of structured data to output</li>
+</ul>
+<p></p>
+<h3 id="on-context-engineering">on context engineering</h3>
+<p>This guide is all about getting as much as possible out of today's models. Notably not mentioned are:</p>
+<ul>
+<li>Changes to models parameters like temperature, top_p, frequency_penalty, presence_penalty, etc.</li>
+<li>Training your own completion or embedding models</li>
+<li>Fine-tuning existing models</li>
+</ul>
+<p>Again, I don't know what's the best way to hand context to an LLM, but I know you want the flexibility to be able to try EVERYTHING.</p>
+<h4 id="standard-vs-custom-context-formats">Standard vs Custom Context Formats</h4>
+<p>Most LLM clients use a standard message-based format like this:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-yaml"><span class="p p-Indicator">[</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"system"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"You</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">helpful</span><span class="nv"> </span><span class="s">assistant..."</span>
+<span class="w"> </span><span class="p p-Indicator">},</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"user"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"Can</span><span class="nv"> </span><span class="s">you</span><span class="nv"> </span><span class="s">deploy</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">backend?"</span>
+<span class="w"> </span><span class="p p-Indicator">},</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"assistant"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"tool_calls"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="p p-Indicator">[</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"id"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"1"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"name"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"list_git_tags"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"arguments"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"{}"</span>
+<span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="w"> </span><span class="p p-Indicator">]</span>
+<span class="w"> </span><span class="p p-Indicator">},</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"tool"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"name"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"list_git_tags"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"{\"tags\":</span><span class="nv"> </span><span class="s">[{\"name\":</span><span class="nv"> </span><span class="s">\"v1.2.3\",</span><span class="nv"> </span><span class="s">\"commit\":</span><span class="nv"> </span><span class="s">\"abc123\",</span><span class="nv"> </span><span class="s">\"date\":</span><span class="nv"> </span><span class="s">\"2024-03-15T10:00:00Z\"},</span><span class="nv"> </span><span class="s">{\"name\":</span><span class="nv"> </span><span class="s">\"v1.2.2\",</span><span class="nv"> </span><span class="s">\"commit\":</span><span class="nv"> </span><span class="s">\"def456\",</span><span class="nv"> </span><span class="s">\"date\":</span><span class="nv"> </span><span class="s">\"2024-03-14T15:30:00Z\"},</span><span class="nv"> </span><span class="s">{\"name\":</span><span class="nv"> </span><span class="s">\"v1.2.1\",</span><span class="nv"> </span><span class="s">\"commit\":</span><span class="nv"> </span><span class="s">\"abe033d\",</span><span class="nv"> </span><span class="s">\"date\":</span><span class="nv"> </span><span class="s">\"2024-03-13T09:15:00Z\"}]}"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"tool_call_id"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"1"</span>
+<span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>While this works great for most use cases, if you want to really get THE MOST out of today's LLMs, you need to get your context into the LLM in the most token- and attention-efficient way you can.</p>
+<p>As an alternative to the standard message-based format, you can build your own context format that's optimized for your use case. For example, you can use custom objects and pack/spread them into one or more user, system, assistant, or tool messages as makes sense.</p>
+<p>Here's an example of putting the whole context window into a single user message:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-yaml"><span class="p p-Indicator">[</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"system"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"You</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">helpful</span><span class="nv"> </span><span class="s">assistant..."</span>
+<span class="w"> </span><span class="p p-Indicator">},</span>
+<span class="w"> </span><span class="p p-Indicator">{</span>
+<span class="w"> </span><span class="s">"role"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"user"</span><span class="p p-Indicator">,</span>
+<span class="w"> </span><span class="s">"content"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="err">|</span>
+<span class="w"> </span><span class="nv">Here's everything that happened so far</span><span class="p p-Indicator">:</span>
+<span class="w"> </span><span class="nv">&lt;slack_message&gt;</span>
+<span class="w"> </span><span class="nv">From</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="err">@</span><span class="nv">alex</span>
+<span class="w"> </span><span class="nv">Channel</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="c1">#deployments</span>
+<span class="nt">            Text</span><span class="p">:</span><span class="w"> </span><span class="nv">Can you deploy the backend</span><span class="p p-Indicator">?</span>
+<span class="w"> </span><span class="nv">&lt;/slack_message&gt;</span>
+<span class="w"> </span><span class="nv">&lt;list_git_tags&gt;</span>
+<span class="w"> </span><span class="nv">intent</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="s">"list_git_tags"</span>
+<span class="w"> </span><span class="nv">&lt;/list_git_tags&gt;</span>
+<span class="w"> </span><span class="nv">&lt;list_git_tags_result&gt;</span>
+<span class="w"> </span><span class="nv">tags</span><span class="p p-Indicator">:</span>
+<span class="nt">              - name</span><span class="p">:</span><span class="w"> </span><span class="s">"v1.2.3"</span>
+<span class="nt">                commit</span><span class="p">:</span><span class="w"> </span><span class="s">"abc123"</span>
+<span class="nt">                date</span><span class="p">:</span><span class="w"> </span><span class="s">"2024-03-15T10:00:00Z"</span>
+<span class="nt">              - name</span><span class="p">:</span><span class="w"> </span><span class="s">"v1.2.2"</span>
+<span class="nt">                commit</span><span class="p">:</span><span class="w"> </span><span class="s">"def456"</span>
+<span class="nt">                date</span><span class="p">:</span><span class="w"> </span><span class="s">"2024-03-14T15:30:00Z"</span>
+<span class="nt">              - name</span><span class="p">:</span><span class="w"> </span><span class="s">"v1.2.1"</span>
+<span class="nt">                commit</span><span class="p">:</span><span class="w"> </span><span class="s">"ghi789"</span>
+<span class="nt">                date</span><span class="p">:</span><span class="w"> </span><span class="s">"2024-03-13T09:15:00Z"</span>
+<span class="w"> </span><span class="nv">&lt;/list_git_tags_result&gt;</span>
+<span class="w"> </span><span class="nv">what's the next step</span><span class="p p-Indicator">?</span>
+<span class="w"> </span><span class="p p-Indicator">}</span>
+<span class="p p-Indicator">]</span>
+</code></pre></div>
+<p>The model may infer that you're asking it <code>what's the next step</code> by the tool schemas you supply, but it never hurts to roll it into your prompt template.</p>
+<h3 id="code-example">code example</h3>
+<p>We can build this with something like: </p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="k">class</span><span class="w"> </span><span class="nc">Thread</span><span class="p">:</span>
+<span class="n">events</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Event</span><span class="p">]</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Event</span><span class="p">:</span>
+<span class="c1"># could just use string, or could be explicit - up to you</span>
+<span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"list_git_tags"</span><span class="p">,</span> <span class="s2">"deploy_backend"</span><span class="p">,</span> <span class="s2">"deploy_frontend"</span><span class="p">,</span> <span class="s2">"request_more_information"</span><span class="p">,</span> <span class="s2">"done_for_now"</span><span class="p">,</span> <span class="s2">"list_git_tags_result"</span><span class="p">,</span> <span class="s2">"deploy_backend_result"</span><span class="p">,</span> <span class="s2">"deploy_frontend_result"</span><span class="p">,</span> <span class="s2">"request_more_information_result"</span><span class="p">,</span> <span class="s2">"done_for_now_result"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">]</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">ListGitTags</span> <span class="o">|</span> <span class="n">DeployBackend</span> <span class="o">|</span> <span class="n">DeployFrontend</span> <span class="o">|</span> <span class="n">RequestMoreInformation</span> <span class="o">|</span>
+<span class="n">ListGitTagsResult</span> <span class="o">|</span> <span class="n">DeployBackendResult</span> <span class="o">|</span> <span class="n">DeployFrontendResult</span> <span class="o">|</span> <span class="n">RequestMoreInformationResult</span> <span class="o">|</span> <span class="n">string</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">event_to_prompt</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">Event</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> \
+           <span class="k">else</span> <span class="n">stringifyToYaml</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">data</span><span class="p">)</span>
+<span class="k">return</span> <span class="sa">f</span><span class="s2">"&lt;</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">type</span><span class="si">}</span><span class="s2">&gt;</span><span class="se">\n</span><span class="si">{</span><span class="n">data</span><span class="si">}</span><span class="se">\n</span><span class="s2">&lt;/</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">type</span><span class="si">}</span><span class="s2">&gt;"</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">thread_to_prompt</span><span class="p">(</span><span class="n">thread</span><span class="p">:</span> <span class="n">Thread</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="k">return</span> <span class="s1">'</span><span class="se">\n\n</span><span class="s1">'</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">event_to_prompt</span><span class="p">(</span><span class="n">event</span><span class="p">)</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">thread</span><span class="o">.</span><span class="n">events</span><span class="p">)</span>
+</code></pre></div>
+<h4 id="example-context-windows">Example Context Windows</h4>
+<p>Here's how context windows might look with this approach:</p>
+<p><strong>Initial Slack Request:</strong></p>
+<div class="codeblock codeblock-code"><pre><code class="language-xml"><span class="nt">&lt;slack_message&gt;</span>
+<span class="w"> </span>From:<span class="w"> </span>@alex
+<span class="w"> </span>Channel:<span class="w"> </span>#deployments
+<span class="w"> </span>Text:<span class="w"> </span>Can<span class="w"> </span>you<span class="w"> </span>deploy<span class="w"> </span>the<span class="w"> </span>latest<span class="w"> </span>backend<span class="w"> </span>to<span class="w"> </span>production?
+<span class="nt">&lt;/slack_message&gt;</span>
+</code></pre></div>
+<p><strong>After Listing Git Tags:</strong></p>
+<div class="codeblock codeblock-code"><pre><code class="language-xml"><span class="nt">&lt;slack_message&gt;</span>
+<span class="w"> </span>From:<span class="w"> </span>@alex
+<span class="w"> </span>Channel:<span class="w"> </span>#deployments
+<span class="w"> </span>Text:<span class="w"> </span>Can<span class="w"> </span>you<span class="w"> </span>deploy<span class="w"> </span>the<span class="w"> </span>latest<span class="w"> </span>backend<span class="w"> </span>to<span class="w"> </span>production?
+<span class="w"> </span>Thread:<span class="w"> </span>[]
+<span class="nt">&lt;/slack_message&gt;</span>
+<span class="nt">&lt;list_git_tags&gt;</span>
+<span class="w"> </span>intent:<span class="w"> </span>"list_git_tags"
+<span class="nt">&lt;/list_git_tags&gt;</span>
+<span class="nt">&lt;list_git_tags_result&gt;</span>
+<span class="w"> </span>tags:
+<span class="w"> </span>-<span class="w"> </span>name:<span class="w"> </span>"v1.2.3"
+<span class="w"> </span>commit:<span class="w"> </span>"abc123"
+<span class="w"> </span>date:<span class="w"> </span>"2024-03-15T10:00:00Z"
+<span class="w"> </span>-<span class="w"> </span>name:<span class="w"> </span>"v1.2.2"
+<span class="w"> </span>commit:<span class="w"> </span>"def456"
+<span class="w"> </span>date:<span class="w"> </span>"2024-03-14T15:30:00Z"
+<span class="w"> </span>-<span class="w"> </span>name:<span class="w"> </span>"v1.2.1"
+<span class="w"> </span>commit:<span class="w"> </span>"ghi789"
+<span class="w"> </span>date:<span class="w"> </span>"2024-03-13T09:15:00Z"
+<span class="nt">&lt;/list_git_tags_result&gt;</span>
+</code></pre></div>
+<p><strong>After Error and Recovery:</strong></p>
+<div class="codeblock codeblock-code"><pre><code class="language-xml"><span class="nt">&lt;slack_message&gt;</span>
+<span class="w"> </span>From:<span class="w"> </span>@alex
+<span class="w"> </span>Channel:<span class="w"> </span>#deployments
+<span class="w"> </span>Text:<span class="w"> </span>Can<span class="w"> </span>you<span class="w"> </span>deploy<span class="w"> </span>the<span class="w"> </span>latest<span class="w"> </span>backend<span class="w"> </span>to<span class="w"> </span>production?
+<span class="w"> </span>Thread:<span class="w"> </span>[]
+<span class="nt">&lt;/slack_message&gt;</span>
+<span class="nt">&lt;deploy_backend&gt;</span>
+<span class="w"> </span>intent:<span class="w"> </span>"deploy_backend"
+<span class="w"> </span>tag:<span class="w"> </span>"v1.2.3"
+<span class="w"> </span>environment:<span class="w"> </span>"production"
+<span class="nt">&lt;/deploy_backend&gt;</span>
+<span class="nt">&lt;error&gt;</span>
+<span class="w"> </span>error<span class="w"> </span>running<span class="w"> </span>deploy_backend:<span class="w"> </span>Failed<span class="w"> </span>to<span class="w"> </span>connect<span class="w"> </span>to<span class="w"> </span>deployment<span class="w"> </span>service
+<span class="nt">&lt;/error&gt;</span>
+<span class="nt">&lt;request_more_information&gt;</span>
+<span class="w"> </span>intent:<span class="w"> </span>"request_more_information_from_human"
+<span class="w"> </span>question:<span class="w"> </span>"I<span class="w"> </span>had<span class="w"> </span>trouble<span class="w"> </span>connecting<span class="w"> </span>to<span class="w"> </span>the<span class="w"> </span>deployment<span class="w"> </span>service,<span class="w"> </span>can<span class="w"> </span>you<span class="w"> </span>provide<span class="w"> </span>more<span class="w"> </span>details<span class="w"> </span>and/or<span class="w"> </span>check<span class="w"> </span>on<span class="w"> </span>the<span class="w"> </span>status<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>service?"
+<span class="nt">&lt;/request_more_information&gt;</span>
+<span class="nt">&lt;human_response&gt;</span>
+<span class="w"> </span>data:
+<span class="w"> </span>response:<span class="w"> </span>"I'm<span class="w"> </span>not<span class="w"> </span>sure<span class="w"> </span>what's<span class="w"> </span>going<span class="w"> </span>on,<span class="w"> </span>can<span class="w"> </span>you<span class="w"> </span>check<span class="w"> </span>on<span class="w"> </span>the<span class="w"> </span>status<span class="w"> </span>of<span class="w"> </span>the<span class="w"> </span>latest<span class="w"> </span>workflow?"
+<span class="nt">&lt;/human_response&gt;</span>
+</code></pre></div>
+<p>From here your next step might be: </p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">nextStep</span> <span class="o">=</span> <span class="k">await</span> <span class="n">determine_next_step</span><span class="p">(</span><span class="n">thread_to_prompt</span><span class="p">(</span><span class="n">thread</span><span class="p">))</span>
+</code></pre></div>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="p">{</span>
+<span class="s2">"intent"</span><span class="p">:</span> <span class="s2">"get_workflow_status"</span><span class="p">,</span>
+<span class="s2">"workflow_name"</span><span class="p">:</span> <span class="s2">"tag_push_prod.yaml"</span><span class="p">,</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The XML-style format is just one example - the point is you can build your own format that makes sense for your application. You'll get better quality if you have the flexibility to experiment with different context structures and what you store vs. what you pass to the LLM. </p>
+<p>Key benefits of owning your context window:</p>
+<ol>
+<li><strong>Information Density</strong>: Structure information in ways that maximize the LLM's understanding</li>
+<li><strong>Error Handling</strong>: Include error information in a format that helps the LLM recover. Consider hiding errors and failed calls from context window once they are resolved.</li>
+<li><strong>Safety</strong>: Control what information gets passed to the LLM, filtering out sensitive data</li>
+<li><strong>Flexibility</strong>: Adapt the format as you learn what works best for your use case</li>
+<li><strong>Token Efficiency</strong>: Optimize context format for token efficiency and LLM understanding</li>
+</ol>
+<p>Context includes: prompts, instructions, RAG documents, history, tool calls, memory</p>
+<p>Remember: The context window is your primary interface with the LLM. Taking control of how you structure and present information can dramatically improve your agent's performance.</p>
+<p>Example - information density - same message, fewer tokens:</p>
+<p></p>
+<h3 id="don-t-take-it-from-me">Don't take it from me</h3>
+<p>About 2 months after 12-factor agents was published, context engineering started to become a pretty popular term.</p>
+<p><a href="https://x.com/karpathy/status/1937902205765607626" rel="noopener" target="_blank"></a> <a href="https://x.com/tobi/status/1935533422589399127" rel="noopener" target="_blank"></a></p>
+<p>There's also a quite good <a href="https://x.com/lenadroid/status/1943685060785524824" rel="noopener" target="_blank">Context Engineering Cheat Sheet</a> from <a href="https://x.com/lenadroid" rel="noopener" target="_blank">@lenadroid</a> from July 2025.</p>
+<p><a href="https://x.com/lenadroid/status/1943685060785524824" rel="noopener" target="_blank"></a></p>
+<p>Recurring theme here: I don't know what's the best approach, but I know you want the flexibility to be able to try EVERYTHING.</p>
+<p><a href="factor02.html">← Own Your Prompts</a> | <a href="factor04.html">Tools Are Structured Outputs →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor03"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

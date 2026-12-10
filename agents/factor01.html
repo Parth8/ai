@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 1: Natural Language to Tool Calls · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">1</span>Factor 1</div>
+    <h1>Natural Language to Tool Calls</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 1 min read</span><span class="pill">239 words</span><span class="pill">1 figures</span></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>One of the most common patterns in agent building is to convert natural language to structured tool calls. This is a powerful pattern that allows you to build agents that can reason about tasks and execute them.</p>
+<figure><div class="figure"><img alt="110-natural-language-tool-calls" loading="lazy" src="img/factor01_110-natural-language-tool-calls.webp"/></div></figure>
+<p>This pattern, when applied atomically, is the simple translation of a phrase like</p>
+<blockquote>
+<p>can you create a payment link for $750 to Terri for sponsoring the february AI tinkerers meetup? </p>
+</blockquote>
+<p>to a structured object that describes a Stripe API call like</p>
+<div class="codeblock codeblock-code"><pre><code class="language-json"><span class="p">{</span>
+<span class="w"> </span><span class="nt">"function"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"create_payment_link"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"parameters"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w"> </span><span class="nt">"amount"</span><span class="p">:</span><span class="w"> </span><span class="mi">750</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"customer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cust_128934ddasf9"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"product"</span><span class="p">:</span><span class="w"> </span><span class="s2">"prod_8675309"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"price"</span><span class="p">:</span><span class="w"> </span><span class="s2">"prc_09874329fds"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"quantity"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"memo"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Hey Jeff - see below for the payment link for the february ai tinkerers meetup"</span>
+<span class="w"> </span><span class="p">}</span>
+<span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>Note</strong>: in reality the stripe API is a bit more complex, a <a href="https://github.com/dexhorthy/mailcrew" rel="noopener" target="_blank">real agent that does this</a> (<a href="https://www.youtube.com/watch?v=f_cKnoPC_Oo" rel="noopener" target="_blank">video</a>) would list customers, list products, list prices, etc to build this payload with the proper ids, or include those ids in the prompt/context window (we'll see below how those are kinda the same thing though!)</p>
+<p>From there, deterministic code can pick up the payload and do something with it. (More on this in <a href="factor03.html">factor 3</a>)</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="c1"># The LLM takes natural language and returns a structured object</span>
+<span class="n">nextStep</span> <span class="o">=</span> <span class="k">await</span> <span class="n">llm</span><span class="o">.</span><span class="n">determineNextStep</span><span class="p">(</span>
+<span class="w"> </span><span class="sd">"""</span>
+<span class="sd">  create a payment link for $750 to Jeff </span>
+<span class="sd">  for sponsoring the february AI tinkerers meetup</span>
+<span class="sd">  """</span>
+<span class="p">)</span>
+<span class="c1"># Handle the structured output based on its function</span>
+<span class="k">if</span> <span class="n">nextStep</span><span class="o">.</span><span class="n">function</span> <span class="o">==</span> <span class="s1">'create_payment_link'</span><span class="p">:</span>
+<span class="n">stripe</span><span class="o">.</span><span class="n">paymentlinks</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">nextStep</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+<span class="k">return</span> <span class="c1"># or whatever you want, see below</span>
+<span class="k">elif</span> <span class="n">nextStep</span><span class="o">.</span><span class="n">function</span> <span class="o">==</span> <span class="s1">'something_else'</span><span class="p">:</span>
+<span class="c1"># ... more cases</span>
+<span class="k">pass</span>
+<span class="k">else</span><span class="p">:</span> <span class="c1"># the model didn't call a tool we know about</span>
+<span class="c1"># do something else</span>
+<span class="k">pass</span>
+</code></pre></div>
+<p><strong>NOTE</strong>: While a full agent would then receive the API call result and loop with it, eventually returning something like</p>
+<blockquote>
+<p>I've successfully created a payment link for $750 to Terri for sponsoring the february AI tinkerers meetup. Here's the link: https://buy.stripe.com/test_1234567890</p>
+</blockquote>
+<p><strong>Instead</strong>, We're actually going to skip that step here, and save it for another factor, which you may or may not want to also incorporate (up to you!)</p>
+<p><a href="history.html">← How We Got Here</a> | <a href="factor02.html">Own Your Prompts →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor01"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

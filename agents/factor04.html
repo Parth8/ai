@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 4: Tools are just structured outputs · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">4</span>Factor 4</div>
+    <h1>Tools are just structured outputs</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">287 words</span><span class="pill">1 figures</span><a class="pill explainer" href="../explainers/x09.html">▶ Explainer 9: MCP, tools &amp; multi-agent</a></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>Tools don't need to be complex. At their core, they're just structured output from your LLM that triggers deterministic code.</p>
+<figure><div class="figure"><img alt="140-tools-are-just-structured-outputs" loading="lazy" src="img/factor04_140-tools-are-just-structured-outputs.webp"/></div></figure>
+<p>For example, lets say you have two tools <code>CreateIssue</code> and <code>SearchIssues</code>. To ask an LLM to "use one of several tools" is just to ask it to output JSON we can parse into an object representing those tools.</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="k">class</span><span class="w"> </span><span class="nc">Issue</span><span class="p">:</span>
+<span class="n">title</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">description</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">team_id</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">assignee_id</span><span class="p">:</span> <span class="nb">str</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CreateIssue</span><span class="p">:</span>
+<span class="n">intent</span><span class="p">:</span> <span class="s2">"create_issue"</span>
+<span class="n">issue</span><span class="p">:</span> <span class="n">Issue</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SearchIssues</span><span class="p">:</span>
+<span class="n">intent</span><span class="p">:</span> <span class="s2">"search_issues"</span>
+<span class="n">query</span><span class="p">:</span> <span class="nb">str</span>
+<span class="n">what_youre_looking_for</span><span class="p">:</span> <span class="nb">str</span>
+</code></pre></div>
+<p>The pattern is simple:
+1. LLM outputs structured JSON
+3. Deterministic code executes the appropriate action (like calling an external API)
+4. Results are captured and fed back into the context</p>
+<p>This creates a clean separation between the LLM's decision-making and your application's actions. The LLM decides what to do, but your code controls how it's done. Just because an LLM "called a tool" doesn't mean you have to go execute a specific corresponding function in the same way every time.</p>
+<p>If you recall our switch statement from above</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="k">if</span> <span class="n">nextStep</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'create_payment_link'</span><span class="p">:</span>
+<span class="n">stripe</span><span class="o">.</span><span class="n">paymentlinks</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">nextStep</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+<span class="k">return</span> <span class="c1"># or whatever you want, see below</span>
+<span class="k">elif</span> <span class="n">nextStep</span><span class="o">.</span><span class="n">intent</span> <span class="o">==</span> <span class="s1">'wait_for_a_while'</span><span class="p">:</span>
+<span class="c1"># do something monadic idk</span>
+<span class="k">else</span><span class="p">:</span> <span class="c1">#... the model didn't call a tool we know about</span>
+<span class="c1"># do something else</span>
+</code></pre></div>
+<p><strong>Note</strong>: there has been a lot said about the benefits of "plain prompting" vs. "tool calling" vs. "JSON mode" and the performance tradeoffs of each. We'll link some resources to that stuff soon, but not gonna get into it here. See <a href="https://www.boundaryml.com/blog/schema-aligned-parsing" rel="noopener" target="_blank">Prompting vs JSON Mode vs Function Calling vs Constrained Generation vs SAP</a>, <a href="https://www.vellum.ai/blog/when-should-i-use-function-calling-structured-outputs-or-json-mode#:~:text=We%20don%27t%20recommend%20using%20JSON,always%20use%20Structured%20Outputs%20instead" rel="noopener" target="_blank">When should I use function calling, structured outputs, or JSON mode?</a> and <a href="https://docs.llamaindex.ai/en/stable/examples/llm/openai_json_vs_function_calling/" rel="noopener" target="_blank">OpenAI JSON vs Function Calling</a>.</p>
+<p>The "next step" might not be as atomic as just "run a pure function and return the result". You unlock a lot of flexibility when you think of "tool calls" as just a model outputting JSON describing what deterministic code should do. Put this together with <a href="factor08.html">factor 8 own your control flow</a>.</p>
+<p><a href="factor03.html">← Own Your Context Window</a> | <a href="factor05.html">Unify Execution State →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor04"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

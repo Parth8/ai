@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 9: Compact Errors into Context Window · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">9</span>Factor 9</div>
+    <h1>Compact Errors into Context Window</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">323 words</span></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>This one is a little short but is worth mentioning. One of these benefits of agents is "self-healing" - for short tasks, an LLM might call a tool that fails. Good LLMs have a fairly good chance of reading an error message or stack trace and figuring out what to change in a subsequent tool call.</p>
+<p>Most frameworks implement this, but you can do JUST THIS without doing any of the other 11 factors. Here's an example: </p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">thread</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"events"</span><span class="p">:</span> <span class="p">[</span><span class="n">initial_message</span><span class="p">]}</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+<span class="n">next_step</span> <span class="o">=</span> <span class="k">await</span> <span class="n">determine_next_step</span><span class="p">(</span><span class="n">thread_to_prompt</span><span class="p">(</span><span class="n">thread</span><span class="p">))</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="s2">"type"</span><span class="p">:</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span><span class="p">,</span>
+<span class="s2">"data"</span><span class="p">:</span> <span class="n">next_step</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="k">try</span><span class="p">:</span>
+<span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">handle_next_step</span><span class="p">(</span><span class="n">thread</span><span class="p">,</span> <span class="n">next_step</span><span class="p">)</span> <span class="c1"># our switch statement</span>
+<span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<span class="c1"># if we get an error, we can add it to the context window and try again</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="s2">"type"</span><span class="p">:</span> <span class="s1">'error'</span><span class="p">,</span>
+<span class="s2">"data"</span><span class="p">:</span> <span class="n">format_error</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+<span class="p">})</span>
+<span class="c1"># loop, or do whatever else here to try to recover</span>
+</code></pre></div>
+<p>You may want to implement an errorCounter for a specific tool call, to limit to ~3 attempts of a single tool, or whatever other logic makes sense for your use case. </p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">consecutive_errors</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+<span class="c1"># ... existing code ...</span>
+<span class="k">try</span><span class="p">:</span>
+<span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">handle_next_step</span><span class="p">(</span><span class="n">thread</span><span class="p">,</span> <span class="n">next_step</span><span class="p">)</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="s2">"type"</span><span class="p">:</span> <span class="n">next_step</span><span class="o">.</span><span class="n">intent</span> <span class="o">+</span> <span class="s1">'_result'</span><span class="p">,</span>
+<span class="n">data</span><span class="p">:</span> <span class="n">result</span><span class="p">,</span>
+<span class="p">})</span>
+<span class="c1"># success! reset the error counter</span>
+<span class="n">consecutive_errors</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+<span class="n">consecutive_errors</span> <span class="o">+=</span> <span class="mi">1</span>
+<span class="k">if</span> <span class="n">consecutive_errors</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+<span class="c1"># do the loop and try again</span>
+<span class="n">thread</span><span class="p">[</span><span class="s2">"events"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+<span class="s2">"type"</span><span class="p">:</span> <span class="s1">'error'</span><span class="p">,</span>
+<span class="s2">"data"</span><span class="p">:</span> <span class="n">format_error</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+<span class="p">})</span>
+<span class="k">else</span><span class="p">:</span>
+<span class="c1"># break the loop, reset parts of the context window, escalate to a human, or whatever else you want to do</span>
+<span class="k">break</span>
+<span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Hitting some consecutive-error-threshold might be a great place to <a href="factor07.html">escalate to a human</a>, whether by model decision or via deterministic takeover of the control flow.</p>
+<p><a href="https://github.com/user-attachments/assets/cd7ed814-8309-4baf-81a5-9502f91d4043" rel="noopener" target="_blank"></a></p>
+<details>
+<summary>[GIF Version](https://github.com/humanlayer/12-factor-agents/blob/main/img/195-factor-09-errors.gif)</summary>
+
+![195-factor-09-errors](https://github.com/humanlayer/12-factor-agents/blob/main/img/195-factor-09-errors.gif)
+
+</details>
+<p>Benefits:</p>
+<ol>
+<li><strong>Self-Healing</strong>: The LLM can read the error message and figure out what to change in a subsequent tool call</li>
+<li><strong>Durable</strong>: The agent can continue to run even if one tool call fails</li>
+</ol>
+<p>I'm sure you will find that if you do this TOO much, your agent will start to spin out and might repeat the same error over and over again. </p>
+<p>That's where <a href="factor08.html">factor 8 - own your control flow</a> and <a href="factor03.html">factor 3 - own your context building</a> come in - you don't need to just put the raw error back on, you can completely restructure how it's represented, remove previous events from the context window, or whatever deterministic thing you find works to get an agent back on track. </p>
+<p>But the number one way to prevent error spin-outs is to embrace <a href="factor10.html">factor 10 - small, focused agents</a>.</p>
+<p><a href="factor08.html">← Own Your Control Flow</a> | <a href="factor10.html">Small Focused Agents →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor09"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

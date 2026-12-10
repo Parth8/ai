@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 2: Own your prompts · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">2</span>Factor 2</div>
+    <h1>Own your prompts</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">277 words</span><span class="pill">1 figures</span></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>Don't outsource your prompt engineering to a framework. </p>
+<figure><div class="figure"><img alt="120-own-your-prompts" loading="lazy" src="img/factor02_120-own-your-prompts.webp"/></div></figure>
+<p>By the way, <a href="https://hamel.dev/blog/posts/prompt/" rel="noopener" target="_blank">this is far from novel advice:</a></p>
+<p></p>
+<p>Some frameworks provide a "black box" approach like this:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">agent</span> <span class="o">=</span> <span class="n">Agent</span><span class="p">(</span>
+<span class="n">role</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span>
+<span class="n">goal</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span>
+<span class="n">personality</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span>
+<span class="n">tools</span><span class="o">=</span><span class="p">[</span><span class="n">tool1</span><span class="p">,</span> <span class="n">tool2</span><span class="p">,</span> <span class="n">tool3</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="n">task</span> <span class="o">=</span> <span class="n">Task</span><span class="p">(</span>
+<span class="n">instructions</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span>
+<span class="n">expected_output</span><span class="o">=</span><span class="n">OutputModel</span>
+<span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">agent</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+</code></pre></div>
+<p>This is great for pulling in some TOP NOTCH prompt engineering to get you started, but it is often difficult to tune and/or reverse engineer to get exactly the right tokens into your model.</p>
+<p>Instead, own your prompts and treat them as first-class code:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-rust"><span class="n">function</span><span class="w"> </span><span class="n">DetermineNextStep</span><span class="p">(</span><span class="n">thread</span><span class="p">:</span><span class="w"> </span><span class="nc">string</span><span class="p">)</span><span class="w"> </span><span class="p">-&gt;</span><span class="w"> </span><span class="nc">DoneForNow</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">ListGitTags</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">DeployBackend</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">DeployFrontend</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">RequestMoreInformation</span><span class="w"> </span><span class="p">{</span>
+<span class="w"> </span><span class="n">prompt</span><span class="w"> </span><span class="p">#</span><span class="s">"</span>
+<span class="s">    {{ _.role("</span><span class="n">system</span><span class="s">") }}</span>
+<span class="s">    You are a helpful assistant that manages deployments for frontend and backend systems.</span>
+<span class="s">    You work diligently to ensure safe and successful deployments by following best practices</span>
+<span class="s">    and proper deployment procedures.</span>
+<span class="s">    Before deploying any system, you should check:</span>
+<span class="s">    - The deployment environment (staging vs production)</span>
+<span class="s">    - The correct tag/version to deploy</span>
+<span class="s">    - The current system status</span>
+<span class="s">    You can use tools like deploy_backend, deploy_frontend, and check_deployment_status</span>
+<span class="s">    to manage deployments. For sensitive deployments, use request_approval to get</span>
+<span class="s">    human verification.</span>
+<span class="s">    Always think about what to do first, like:</span>
+<span class="s">    - Check current deployment status</span>
+<span class="s">    - Verify the deployment tag exists</span>
+<span class="s">    - Request approval if needed</span>
+<span class="s">    - Deploy to staging before production</span>
+<span class="s">    - Monitor deployment progress</span>
+<span class="s">    {{ _.role("</span><span class="n">user</span><span class="s">") }}</span>
+<span class="s">    {{ thread }}</span>
+<span class="s">    What should the next step be?</span>
+<span class="s">  "</span><span class="p">#</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>(the above example uses <a href="https://github.com/boundaryml/baml" rel="noopener" target="_blank">BAML</a> to generate the prompt, but you can do this with any prompt engineering tool you want, or even just template it manually)</p>
+<p>If the signature looks a little funny, we'll get to that in <a href="factor04.html">factor 4 - tools are just structured outputs</a></p>
+<div class="codeblock codeblock-code"><pre><code class="language-typescript"><span class="kd">function</span><span class="w"> </span><span class="nx">DetermineNextStep</span><span class="p">(</span><span class="nx">thread</span><span class="o">:</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="nx">DoneForNow</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">ListGitTags</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">DeployBackend</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">DeployFrontend</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">RequestMoreInformation</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Key benefits of owning your prompts:</p>
+<ol>
+<li><strong>Full Control</strong>: Write exactly the instructions your agent needs, no black box abstractions</li>
+<li><strong>Testing and Evals</strong>: Build tests and evals for your prompts just like you would for any other code</li>
+<li><strong>Iteration</strong>: Quickly modify prompts based on real-world performance</li>
+<li><strong>Transparency</strong>: Know exactly what instructions your agent is working with</li>
+<li><strong>Role Hacking</strong>: take advantage of APIs that support nonstandard usage of user/assistant roles - for example, the now-deprecated non-chat flavor of OpenAI "completions" API. This includes some so-called "model gaslighting" techniques</li>
+</ol>
+<p>Remember: Your prompts are the primary interface between your application logic and the LLM.</p>
+<p>Having full control over your prompts gives you the flexibility and prompt control you need for production-grade agents.</p>
+<p>I don't know what's the best prompt, but I know you want the flexibility to be able to try EVERYTHING.</p>
+<p><a href="factor01.html">← Natural Language To Tool Calls</a> | <a href="factor03.html">Own Your Context Window →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor02"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

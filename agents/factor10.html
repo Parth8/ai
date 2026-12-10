@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Factor 10: Small, Focused Agents · 12-Factor Agents</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="agents">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">10</span>Factor 10</div>
+    <h1>Small, Focused Agents</h1>
+    <div class="meta-row"><a class="pill accent" href="../index.html">★ Route step 6</a><span class="pill">⏱ 2 min read</span><span class="pill">378 words</span><span class="pill">2 figures</span><a class="pill explainer" href="../explainers/x09.html">▶ Explainer 9: MCP, tools &amp; multi-agent</a></div>
+  </header>
+  <article>
+<p><a href="readme.html">← Back to README</a></p>
+
+<p>Rather than building monolithic agents that try to do everything, build small, focused agents that do one thing well. Agents are just one building block in a larger, mostly deterministic system.</p>
+<figure><div class="figure"><img alt="1a0-small-focused-agents" loading="lazy" src="img/factor10_1a0-small-focused-agents.webp"/></div></figure>
+<p>The key insight here is about LLM limitations: the bigger and more complex a task is, the more steps it will take, which means a longer context window. As context grows, LLMs are more likely to get lost or lose focus. By keeping agents focused on specific domains with 3-10, maybe 20 steps max, we keep context windows manageable and LLM performance high.</p>
+<blockquote>
+<h4 id="as-context-grows-llms-are-more-likely-to-get-lost-or-lose-fo">As context grows, LLMs are more likely to get lost or lose focus</h4>
+</blockquote>
+<p>Benefits of small, focused agents:</p>
+<ol>
+<li><strong>Manageable Context</strong>: Smaller context windows mean better LLM performance</li>
+<li><strong>Clear Responsibilities</strong>: Each agent has a well-defined scope and purpose</li>
+<li><strong>Better Reliability</strong>: Less chance of getting lost in complex workflows</li>
+<li><strong>Easier Testing</strong>: Simpler to test and validate specific functionality</li>
+<li><strong>Improved Debugging</strong>: Easier to identify and fix issues when they occur</li>
+</ol>
+<h3 id="what-if-llms-get-smarter">What if LLMs get smarter?</h3>
+<p>Do we still need this if LLMs get smart enough to handle 100-step+ workflows?</p>
+<p>tl;dr yes. As agents and LLMs improve, they <strong>might</strong> naturally expand to be able to handle longer context windows. This means handling MORE of a larger DAG. This small, focused approach ensures you can get results TODAY, while preparing you to slowly expand agent scope as LLM context windows become more reliable. (If you've refactored large deterministic code bases before, you may be nodding your head right now).</p>
+<figure><div class="figure"><img alt="gif" loading="lazy" src="img/factor10_1a5-agent-scope-grow.webp"/></div></figure><p><a href="https://github.com/user-attachments/assets/0cd3f52c-046e-4d5e-bab4-57657157c82f" rel="noopener" target="_blank"></a></p>
+<details>
+<summary><a href="https://github.com/humanlayer/12-factor-agents/blob/main/img/1a5-agent-scope-grow.gif" rel="noopener" target="_blank">GIF Version</a></summary>
+![gif](https://github.com/humanlayer/12-factor-agents/blob/main/img/1a5-agent-scope-grow.gif)
+</details>
+<p>Being intentional about size/scope of agents, and only growing in ways that allow you to maintain quality, is key here. As the <a href="https://open.substack.com/pub/swyx/p/notebooklm?selection=08e1187c-cfee-4c63-93c9-71216640a5f8&amp;utm_campaign=post-share-selection&amp;utm_medium=web" rel="noopener" target="_blank">team that built NotebookLM put it</a>:</p>
+<blockquote>
+<p>I feel like consistently, the most magical moments out of AI building come about for me when I'm really, really, really just close to the edge of the model capability</p>
+</blockquote>
+<p>Regardless of where that boundary is, if you can find that boundary and get it right consistently, you'll be building magical experiences. There are many moats to be built here, but as usual, they take some engineering rigor.</p>
+<p><a href="factor09.html">← Compact Errors</a> | <a href="factor11.html">Trigger From Anywhere →</a></p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"agents",ch:"factor10"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>
