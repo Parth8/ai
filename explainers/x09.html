@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 9: MCP, tools &amp; multi-agent · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">9</span>Explainer 9</div>
+    <h1>MCP, tools &amp; multi-agent</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">289 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>The plumbing that connects agents to everything else</em></p></div>
+<p>Tools are how a model acts. Without a standard, every app had to write a custom integration for every tool. The <strong>Model Context Protocol</strong> fixes that: tools, data and prompts are exposed once as an MCP server, and any MCP-capable app can use them.</p>
+<div class="viz" data-viz="mcp"></div>
+<h2 id="mcp-in-one-minute">MCP in one minute</h2>
+<ul><li>The <strong>host</strong> is the AI application. It runs one <strong>client</strong> per connected <strong>server</strong>.</li>
+<li>Servers offer <strong>tools</strong> (functions the model can call), <strong>resources</strong> (data it can read) and <strong>prompts</strong> (templates).</li>
+<li>Discovery is dynamic: the client asks <code>tools/list</code>, gets names, descriptions and JSON schemas, and the model chooses from them. Calls go through <code>tools/call</code>.</li>
+<li>Local servers talk over stdin/stdout; remote ones over HTTP with proper authentication.</li></ul>
+<p>For a connectors platform this is directly relevant: a banking integration exposed as an MCP server becomes usable by any agent, so a connector becomes a reusable tool rather than a one-off.</p>
+<h2 id="a2a-and-multi-agent-systems">A2A and multi-agent systems</h2>
+<p><strong>Agent2Agent</strong> standardises how agents find each other (through an <em>agent card</em>), hand over tasks and stream results back. MCP connects agents to tools; A2A connects agents to agents.</p>
+<p>Multi-agent designs (orchestrator and workers, pipelines of specialists, parallel fan-out) add capability and add failure surface even faster. The burden of proof sits with “more agents”: most products need one agent with good tools, and the reliability maths from the previous chapter applies to every hand-off.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Play it through and notice step 3: three servers merge into one tool catalogue with no new integration code.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch06.html">AI Engineering ch 6: Agents, tools and planning</a></li><li><a href="../agents/factor04.html">Factor 4: Tools are just structured outputs</a></li><li><a href="../agents/factor10.html">Factor 10: Small, focused agents</a></li><li><a href="../index.html#phase7">Curriculum phase 07: MCP &amp; Multi-Agent Systems</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x09"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

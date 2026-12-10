@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 7: RAG, end to end · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">7</span>Explainer 7</div>
+    <h1>RAG, end to end</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">293 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Giving a model knowledge it was never trained on</em></p></div>
+<p>Retrieval-augmented generation fetches relevant text at question time and puts it into the prompt, so the model answers from your documents rather than from memory. It's the default pattern for anything knowledge-heavy: policies, product docs, contracts, tickets.</p>
+<div class="viz" data-viz="rag"></div>
+<h2 id="the-pipeline">The pipeline</h2>
+<ol><li><strong>Ingest</strong> and clean documents. Messy PDFs and tables quietly ruin more RAG systems than any model choice.</li>
+<li><strong>Chunk</strong> them. Too small and chunks lose context; too big and they dilute relevance. Respect document structure where you can.</li>
+<li><strong>Embed</strong> each chunk and store it in a vector index, plus metadata such as source, date and access rights.</li>
+<li><strong>Embed the question</strong> with the same model.</li>
+<li><strong>Retrieve</strong> the nearest chunks, ideally combined with keyword search (hybrid), which catches exact codes and names that embeddings miss.</li>
+<li><strong>Rerank</strong> with a cross-encoder that reads question and chunk together. Cheap, and the single biggest precision win.</li>
+<li><strong>Generate</strong> with instructions to answer only from the context and to cite sources.</li></ol>
+<h2 id="how-it-fails">How it fails</h2>
+<p>Every stage has its own failure: the answer isn't in any chunk, it's in a chunk that wasn't retrieved, it was retrieved but ranked too low, or the model ignored it. Measure retrieval separately from generation, with context recall and precision, and faithfulness of the answer to the context.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Set top-k to 1 and play to the end: does the answer still have the 120-day rule?</li><li>Watch stage 5 to 6: the nearest chunk by embedding isn't always the most relevant one, which is why rerankers exist.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../hollm/ch08.html">Hands-On LLMs ch 8: Semantic Search and RAG</a></li><li><a href="../aie/ch06.html">AI Engineering ch 6: RAG and Agents</a></li><li><a href="../labs/lab08.html">Code Lab 8: dense retrieval and reranking</a></li><li><a href="../index.html#phase5">Curriculum phase 05: Embeddings, Vectors &amp; RAG</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x07"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

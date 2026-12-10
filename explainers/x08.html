@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 8: Agents &amp; the harness · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">8</span>Explainer 8</div>
+    <h1>Agents &amp; the harness</h1>
+    <div class="meta-row"><span class="pill accent">▶ 2 interactive diagrams</span><span class="pill">⏱ 9 min read</span><span class="pill">314 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>The loop, the guards, and the maths of reliability</em></p></div>
+<p>An agent is a model in a loop: read the context, decide on an action, call a tool, read the result, repeat until done. The model supplies judgement. Everything else, assembling context, running tools, enforcing limits, asking humans, recording what happened, is the <strong>harness</strong>, and it decides whether the agent is safe to ship.</p>
+<h2 id="the-loop">The loop</h2>
+<div class="viz" data-viz="agentloop"></div>
+<p>Notice the context bar under the diagram. Every tool result gets appended, and the <strong>whole context is resent on every model call</strong>, so cost grows faster than the step count. Long-running agents need compaction: summarise old steps, drop stale tool output, keep a running plan.</p>
+<h2 id="what-a-good-harness-does">What a good harness does</h2>
+<ul><li><strong>Stop conditions</strong>: task done, maximum steps, maximum tokens or cost, maximum time, repeated identical actions.</li>
+<li><strong>Permissions</strong>: read-only tools by default; anything that moves money, sends messages or deletes data goes through a human checkpoint.</li>
+<li><strong>Recovery</strong>: compact errors into context, retry with backoff, escalate to a human when retries don't help.</li>
+<li><strong>State and traces</strong>: checkpoint after every step so runs can resume and be replayed.</li></ul>
+<h2 id="the-maths-that-should-scare-you">The maths that should scare you</h2>
+<div class="viz" data-viz="compound"></div>
+<p>Per-step reliability multiplies. That is the strongest argument for the <strong>deterministic core, probabilistic shell</strong> design: anything with an exact right answer, such as amounts, limits, eligibility or postings, is plain code, and the model only interprets, routes and explains. Fewer model steps, more verification, humans at the irreversible moments.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Switch the loop to <em>Tool keeps failing</em> and watch the guard fire and escalate.</li><li>Set per-step success to 97% and find how many steps keep you above 90% end to end.</li><li>Turn on verification and watch the curve lift.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../agents/readme.html">12-Factor Agents: overview</a></li><li><a href="../agents/factor03.html">Factor 3: Own your context window</a></li><li><a href="../agents/factor08.html">Factor 8: Own your control flow</a></li><li><a href="../aie/ch06.html">AI Engineering ch 6: Agents</a></li><li><a href="../index.html#phase17">Curriculum phase 17: Harness &amp; Loop Engineering</a></li><li><a href="../index.html#phase8">Curriculum phase 08: Reliability Engineering</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x08"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 2: Attention &amp; the transformer · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">2</span>Explainer 2</div>
+    <h1>Attention &amp; the transformer</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 6 min read</span><span class="pill">376 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>How every token decides what to look at</em></p></div>
+<p>A transformer is a stack of identical <strong>blocks</strong>. Each block does two things to every token's vector: <strong>attention</strong>, where the token gathers information from other tokens, then a <strong>feed-forward network</strong>, where it processes what it gathered. Stack 32 to 80 of these and you have a modern LLM.</p>
+<h2 id="attention-mechanically">Attention, mechanically</h2>
+<p>For every token the model computes three vectors: a <strong>query</strong> (what am I looking for?), a <strong>key</strong> (what do I contain?) and a <strong>value</strong> (what will I hand over if chosen?). The token's query is compared with every key using a dot product, the scores go through <strong>softmax</strong> so they become weights that sum to 1, and the output is the weighted sum of the values.</p>
+<div class="viz" data-viz="attention"></div>
+<h2 id="heads-masks-and-why-it-scales">Heads, masks and why it scales</h2>
+<ul><li><strong>Multiple heads</strong> run attention in parallel with different learned projections, so one head can track which noun “it” refers to while another tracks word order.</li>
+<li><strong>The causal mask</strong> stops a token seeing anything after it. That's what makes left-to-right generation possible, and why the last token's output predicts the next word.</li>
+<li><strong>Parallelism</strong> is the real breakthrough: all tokens attend at once during training, unlike older recurrent networks that crawled through text one step at a time. That's what let models scale.</li>
+<li><strong>The cost</strong> is that attention compares every token with every earlier token, so work grows with the square of the sequence length. Long context is expensive for this reason.</li></ul>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Click “it” under <em>Meaning links</em>: most weight goes to “loan”. That's coreference resolution, learned, not programmed.</li><li>Switch to <em>Previous word</em> and click through tokens. Some heads really do learn simple positional patterns.</li><li>Turn the causal mask off and click “low”. It can now see “risk”, which a generating model is never allowed to.</li></ol></div>
+<div class="callout callout-tip"><h6>Numbers to remember</h6><ul><li>Modern 8B models: 32 layers, 32 query heads, 8 key-value heads (grouped-query attention).</li><li>Attention work grows with sequence length squared; feed-forward work grows linearly.</li><li>Most of a model's parameters, and much of its stored knowledge, sit in the feed-forward layers, not attention.</li></ul></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../hollm/ch03.html">Hands-On LLMs ch 3: Looking Inside LLMs</a></li><li><a href="../aie/ch02.html">AI Engineering ch 2: Model architecture</a></li><li><a href="../index.html#phase3">Curriculum phase 03: How LLMs Work</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x02"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

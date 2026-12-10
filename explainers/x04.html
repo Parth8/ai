@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 4: Prefill, decode &amp; the KV cache · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">4</span>Explainer 4</div>
+    <h1>Prefill, decode &amp; the KV cache</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">323 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Where latency and memory actually go</em></p></div>
+<p>Generating a response has two very different phases, and almost every inference optimisation targets one of them.</p>
+<h2 id="the-two-phases">The two phases</h2>
+<ul><li><strong>Prefill</strong>: the whole prompt goes through the model in one parallel pass. It's compute-heavy, it sets <strong>time to first token (TTFT)</strong>, and it grows with prompt length.</li>
+<li><strong>Decode</strong>: the model produces one token at a time, each needing a full read of the weights. It's memory-bandwidth-bound and sets <strong>tokens per second</strong>.</li></ul>
+<div class="viz" data-viz="kvcache"></div>
+<h2 id="the-kv-cache">The KV cache</h2>
+<p>During decode, each new token's query has to attend to the keys and values of every earlier token. Recomputing them each step would make work grow with every token generated. Instead the model <strong>caches</strong> them: one key and one value vector per token, per layer. That's the KV cache, and it's why generating long outputs is feasible.</p>
+<p>The price is memory. The cache grows linearly with context length and with the number of users served at once, and on long contexts it can outgrow the model weights themselves. Grouped-query attention, which shares key-value heads, shrinks it several-fold, which is why nearly every modern model uses it.</p>
+<div class="callout callout-tip"><h6>Numbers to remember</h6><ul><li>KV bytes per token = 2 (K and V) × layers × KV heads × head dimension × bytes per value.</li><li>Llama 3.1 8B at 16-bit: 128 KB per token, so 8K tokens ≈ 1 GB and 128K ≈ 16 GB.</li><li>Prefix caching reuses the cache for identical prompt beginnings, such as a long system prompt. Keep the start of your prompts stable to benefit.</li></ul></div>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Play it with the cache on, then off. Compare the total work counter.</li><li>Choose Llama 3.3 70B and drag context to 128K: one conversation's cache alone is around 40 GB.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../hollm/ch03.html">Hands-On LLMs ch 3: Caching keys and values</a></li><li><a href="../aie/ch09.html">AI Engineering ch 9: Inference Optimization</a></li><li><a href="../index.html#phase10">Curriculum phase 10: Inference Economics &amp; Infra</a></li><li><a href="../index.html#phase16">Curriculum phase 16: Serving Your Model</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x04"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

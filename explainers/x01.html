@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 1: Tokens &amp; embeddings · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">1</span>Explainer 1</div>
+    <h1>Tokens &amp; embeddings</h1>
+    <div class="meta-row"><span class="pill accent">▶ 2 interactive diagrams</span><span class="pill">⏱ 10 min read</span><span class="pill">398 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>How text becomes numbers, and numbers carry meaning</em></p></div>
+<p>A language model never sees letters or words. Before anything else, a <strong>tokenizer</strong> chops text into pieces from a fixed vocabulary, usually 32,000 to 260,000 entries, and replaces each piece with an integer ID. Everything after that, attention, sampling, cost, context limits, is counted in these tokens.</p>
+<h2 id="tokenisation">Tokenisation</h2>
+<div class="viz" data-viz="tokens"></div>
+<p>Most tokenizers use <strong>byte-pair encoding</strong>: start from bytes, repeatedly merge the most frequent neighbouring pair into a new token, stop when the vocabulary is full. Common English words become single tokens. Rare words, codes, numbers and most non-Latin scripts break into several. That has three consequences you will meet constantly:</p>
+<ul><li><strong>Cost and limits are per token.</strong> The same sentence can cost 2 to 4 times more in Hindi or in IBAN-heavy banking text than in plain English.</li>
+<li><strong>Strange failures come from token boundaries.</strong> Spelling, counting letters and arithmetic go wrong partly because the model never saw the individual characters.</li>
+<li><strong>Each model family has its own tokenizer.</strong> Token counts, and therefore prices and context budgets, are not comparable across vendors without measuring.</li></ul>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Switch to <em>Banking jargon</em> and <em>Money and dates</em>. Count how many tokens a single IBAN or amount takes.</li><li>Compare tokens per word for English and Hindi. That ratio is your cost multiplier for multilingual products.</li></ol></div>
+<h2 id="embeddings">Embeddings</h2>
+<p>Each token ID is then looked up in an <strong>embedding table</strong>: a list of numbers (a vector) per token, learned during training. Inside the model these vectors get refined by every layer until they encode meaning in context. Separate <strong>embedding models</strong> produce one vector for a whole sentence or document, which is what retrieval and semantic search use.</p>
+<div class="viz" data-viz="embeddings"></div>
+<p>Similarity is the <strong>angle</strong> between vectors, measured as cosine similarity: 1 means pointing the same way, 0 unrelated. Things used in similar contexts end up pointing in similar directions, and some directions carry consistent meaning, which is why the classic king − man + woman lands near queen.</p>
+<div class="callout callout-tip"><h6>Numbers to remember</h6><ul><li>English averages roughly ¾ of a word per token; other languages and jargon are often much worse.</li><li>Sentence embedding vectors typically have 384 to 4,096 dimensions.</li><li>Cosine similarity ranges from −1 to 1; retrieval cares about the ranking, not the absolute value.</li></ul></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../hollm/ch02.html">Hands-On LLMs ch 2: Tokens and Embeddings</a></li><li><a href="../labs/lab02.html">Code Lab 2: compare real tokenizers</a></li><li><a href="../index.html#phase3">Curriculum phase 03: How LLMs Work</a></li><li><a href="../index.html#phase5">Curriculum phase 05: Embeddings, Vectors &amp; RAG</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x01"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 10: Fine-tuning with LoRA · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">10</span>Explainer 10</div>
+    <h1>Fine-tuning with LoRA</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 6 min read</span><span class="pill">390 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Changing a model's behaviour without retraining all of it</em></p></div>
+<p>Fine-tuning continues training a model on your examples. It reliably teaches <strong>format, style, task structure and tool-calling habits</strong>. It's an unreliable way to teach <strong>facts</strong>, which go stale and get hallucinated anyway; facts belong in retrieval.</p>
+<div class="viz" data-viz="lora"></div>
+<h2 id="how-lora-works">How LoRA works</h2>
+<p>Instead of updating a huge weight matrix W, LoRA freezes it and learns two thin matrices, B and A, whose product is the change. The <strong>rank r</strong> sets how thin they are and therefore how much the adapter can learn. At inference the update is either added into W (merged) or kept separate, so one base model in memory can serve many adapters, one per task or customer.</p>
+<p><strong>QLoRA</strong> loads the frozen base model in 4-bit and trains the adapter in higher precision on top. That's what makes fine-tuning a 7 to 8B model possible on a single free or cheap cloud GPU.</p>
+<h2 id="what-you-actually-own">What you actually own</h2>
+<p>An adapter only works on the exact base model it was trained on. When a better base model comes out, the adapter has to be retrained. The durable asset is therefore not the adapter file but the <strong>dataset, the eval suite, the training recipe and the pipeline</strong> that regenerates an adapter for any new base model in hours.</p>
+<h2 id="when-to-reach-for-it">When to reach for it</h2>
+<p>Climb the ladder in order: better prompts, then retrieval, then harness fixes, then fine-tuning, and only then a bigger model or custom training. Fine-tune when your eval suite shows a specific, persistent gap that the cheaper rungs couldn't close, and you have a few hundred to a few thousand clean examples to close it.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Drag the rank from 8 to 64 with all linear layers: even at 64 you're training under 3% of the model.</li><li>Press <em>Animate training</em>: A and B learn, W never changes.</li></ol></div>
+<div class="callout callout-tip"><h6>Numbers to remember</h6><ul><li>Full fine-tuning with Adam needs roughly 16 bytes per parameter: ~130 GB for an 8B model.</li><li>QLoRA on the same model fits in roughly 6 to 10 GB.</li><li>Typical ranks: 8 to 64. Typical alpha: equal to the rank or double it.</li></ul></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch07.html">AI Engineering ch 7: Finetuning</a></li><li><a href="../hollm/ch12.html">Hands-On LLMs ch 12: Fine-Tuning Generation Models</a></li><li><a href="../labs/lab12.html">Code Lab 12: QLoRA and DPO</a></li><li><a href="../index.html#phase19">Curriculum phase 19: Fine-tuning &amp; Adapters</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x10"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

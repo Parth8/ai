@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 12: Open weights or API · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">12</span>Explainer 12</div>
+    <h1>Open weights or API</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 6 min read</span><span class="pill">375 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>The cost curve, and everything that isn't cost</em></p></div>
+<p>This is the question your curriculum's capstone exists to answer. Cost is the part people argue about most and the part that's easiest to model, so start there, then remember it's one row of a bigger scorecard.</p>
+<div class="viz" data-viz="breakeven"></div>
+<h2 id="reading-the-curve">Reading the curve</h2>
+<p>API cost is a straight line: pay per token, so it scales with volume from the first request. Self-hosting is a <strong>staircase on a floor</strong>: a minimum number of GPUs running all month, plus the people who keep them alive, then another GPU each time you outgrow the last. At low volume the floor dominates and APIs win easily. At high, steady volume the API line crosses the staircase.</p>
+<p>The crossing point moves a lot with a few inputs: <strong>utilisation</strong> (idle GPUs are pure cost), <strong>throughput per GPU</strong> (batching, quantisation and model size), <strong>output length</strong> and the <strong>API tier</strong> you'd otherwise use. Small hosted open models often undercut self-hosting at every volume once operations are counted, which is why “open weights” and “self-hosted” are different decisions.</p>
+<h2 id="the-rest-of-the-scorecard">The rest of the scorecard</h2>
+<ul><li><strong>Quality on your task</strong>, from your eval suite, not public benchmarks.</li>
+<li><strong>Data residency and auditability</strong>: in banking these can decide the architecture before cost does.</li>
+<li><strong>Latency</strong> at your concurrency.</li>
+<li><strong>Vendor risk</strong>: deprecations, price changes, concentration.</li>
+<li><strong>Operational capacity</strong>: who's on call when it breaks at 2 a.m.</li></ul>
+<p>Common answers: API now and revisit at higher volume; a hosted open model for portability; self-hosted for data control or scale; or a router that sends most traffic to a small open model and the hard tail to a frontier API. Whatever you choose, write down what would flip it.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Start at 20k requests a day on the frontier API and find the break-even. Then switch to the small hosted open model and watch it disappear.</li><li>Drop target utilisation to 30% and see how much idle GPUs cost.</li><li>Set ops to $0 to see the optimistic version people put in slides, then put it back.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch04.html">AI Engineering ch 4: Model selection, build vs buy</a></li><li><a href="../aie/ch09.html">AI Engineering ch 9: Inference Optimization</a></li><li><a href="../index.html#phase21">Curriculum phase 21: Capstone, Open Weights or API?</a></li><li><a href="../index.html#phase10">Curriculum phase 10: Inference Economics &amp; Infra</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x12"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

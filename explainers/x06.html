@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 6: Serving &amp; batching · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">6</span>Explainer 6</div>
+    <h1>Serving &amp; batching</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">245 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>How one GPU serves many users</em></p></div>
+<p>Running a model for yourself and serving it to thousands of users are different problems. On a laptop, one request at a time is fine. In production, the question is how much useful work you squeeze out of each expensive GPU-hour.</p>
+<div class="viz" data-viz="batching"></div>
+<h2 id="why-batching-works">Why batching works</h2>
+<p>Decode is limited by reading weights from memory, not by arithmetic. If eight requests are processed together, the weights are read once for all eight, so total throughput rises dramatically while each user's speed drops only a little. Batching is free performance, up to the point where memory for the KV caches runs out.</p>
+<h2 id="static-vs-continuous">Static vs continuous</h2>
+<ul><li><strong>Static batching</strong> waits for the slowest request in a batch. Short answers finish and their slots sit idle.</li>
+<li><strong>Continuous batching</strong> swaps finished requests out and new ones in at every step. Serving engines like vLLM and SGLang do this, together with paged KV-cache memory so that many conversations fit without fragmentation.</li></ul>
+<h2 id="metrics-that-matter">Metrics that matter</h2>
+<p>Report <strong>TTFT</strong>, <strong>inter-token latency</strong> and <strong>throughput</strong>, each at p50 and p95, at a stated concurrency and prompt length. Single-user tokens per second and total server throughput are different numbers; vendors love quoting whichever looks better.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Run static batching and count the red idle boxes. Switch to continuous and compare utilisation and finish time.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch09.html">AI Engineering ch 9: Inference Service Optimization</a></li><li><a href="../index.html#phase16">Curriculum phase 16: Serving Your Model Behind an API</a></li><li><a href="../index.html#phase10">Curriculum phase 10: Inference Economics &amp; Infra</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x06"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

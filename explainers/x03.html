@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 3: From logits to words · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">3</span>Explainer 3</div>
+    <h1>From logits to words</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">292 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Sampling, temperature, top-k and top-p</em></p></div>
+<p>After the last transformer block, the model outputs one score, a <strong>logit</strong>, for every token in its vocabulary. Softmax turns those into probabilities. Then something has to pick one token. That something is the <strong>sampler</strong>, and its settings change behaviour more than most people expect.</p>
+<div class="viz" data-viz="sampling"></div>
+<h2 id="the-knobs">The knobs</h2>
+<ul><li><strong>Temperature</strong> divides the logits before softmax. Below 1 sharpens the distribution toward the top choice; above 1 flattens it. Near 0 is effectively <strong>greedy</strong> decoding.</li>
+<li><strong>Top-k</strong> keeps only the k most likely tokens.</li>
+<li><strong>Top-p</strong> (nucleus) keeps the smallest set of tokens whose probabilities add up to p, so it adapts: tight when the model is confident, wide when it isn't.</li>
+<li><strong>Min-p</strong>, common in local runtimes, drops tokens below a fraction of the top token's probability.</li></ul>
+<h2 id="why-this-matters-for-products">Why this matters for products</h2>
+<p>Use temperature 0 to 0.2 for extraction, classification, tool calls and evals: you want the same answer every time. Use 0.7 to 1 for drafting and brainstorming. And always set these explicitly when comparing models: local runtimes and hosted APIs ship different defaults, which quietly makes comparisons unfair.</p>
+<p>One more thing: temperature 0 is not perfectly deterministic on GPUs. Batching and floating-point ordering can still flip a near-tie, so evals should run more than once.</p>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Drag temperature to 0.05 and sample 50 times: Paris every time.</li><li>Drag it to 2 and sample 50 times again. Count how often you get nonsense.</li><li>Set top-p to 0.5 at temperature 1.5: the tail gets cut, and the output stays sane even at high temperature.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../hollm/ch03.html">Hands-On LLMs ch 3: Choosing a single token</a></li><li><a href="../aie/ch02.html">AI Engineering ch 2: Sampling</a></li><li><a href="../index.html#phase4">Curriculum phase 04: Prompting &amp; Context Engineering</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x03"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

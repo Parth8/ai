@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>mlx-lm: mlx-lm: LLMs on Apple silicon · Local Runtimes</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="local">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">2</span>mlx-lm</div>
+    <h1>mlx-lm: LLMs on Apple silicon</h1>
+    <div class="meta-row"><span class="pill">⏱ 5 min read</span><span class="pill">1,005 words</span><a class="pill explainer" href="../explainers/x05.html">▶ Explainer 5: Memory, quantisation &amp; speed</a></div>
+  </header>
+  <article>
+<h2 id="mlx-lm">MLX LM</h2>
+<p>MLX LM is a Python package for generating text and fine-tuning large language
+models on Apple silicon with MLX.</p>
+<p>Some key features include:</p>
+<ul>
+<li>Integration with the Hugging Face Hub to easily use thousands of LLMs with a
+  single command. </li>
+<li>Support for quantizing and uploading models to the Hugging Face Hub.</li>
+<li><a href="https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/LORA.md" rel="noopener" target="_blank">Low-rank and full model
+  fine-tuning</a>
+  with support for quantized models.</li>
+<li>Distributed inference and fine-tuning with <code>mx.distributed</code></li>
+</ul>
+<p>The easiest way to get started is to install the <code>mlx-lm</code> package:</p>
+<p><strong>With <code>pip</code></strong>:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-sh">pip<span class="w"> </span>install<span class="w"> </span>mlx-lm
+</code></pre></div>
+<p><strong>With <code>conda</code></strong>:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-sh">conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>mlx-lm
+</code></pre></div>
+<h3 id="quick-start">Quick Start</h3>
+<p>To generate text with an LLM use:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-bash">mlx_lm.generate<span class="w"> </span>--prompt<span class="w"> </span><span class="s2">"How tall is Mt Everest?"</span>
+</code></pre></div>
+<p>To chat with an LLM use:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-bash">mlx_lm.chat
+</code></pre></div>
+<p>This will give you a chat REPL that you can use to interact with the LLM. The
+chat context is preserved during the lifetime of the REPL.</p>
+<p>Commands in <code>mlx-lm</code> typically take command line options which let you specify
+the model, sampling parameters, and more. Use <code>-h</code> to see a list of available
+options for a command, e.g.:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-bash">mlx_lm.generate<span class="w"> </span>-h
+</code></pre></div>
+<p>The default model for generation and chat is
+<code>mlx-community/Llama-3.2-3B-Instruct-4bit</code>.  You can specify any MLX-compatible
+model with the <code>--model</code> flag. Thousands are available in the
+<a href="https://huggingface.co/mlx-community" rel="noopener" target="_blank">MLX Community</a> Hugging Face
+organization.</p>
+<h3 id="python-api">Python API</h3>
+<p>You can use <code>mlx-lm</code> as a module:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">mlx_lm</span><span class="w"> </span><span class="kn">import</span> <span class="n">load</span><span class="p">,</span> <span class="n">generate</span>
+<span class="n">model</span><span class="p">,</span> <span class="n">tokenizer</span> <span class="o">=</span> <span class="n">load</span><span class="p">(</span><span class="s2">"mlx-community/Mistral-7B-Instruct-v0.3-4bit"</span><span class="p">)</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Write a story about Einstein"</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">prompt</span><span class="p">}]</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+<span class="n">messages</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">text</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p>To see a description of all the arguments you can do:</p>
+<div class="codeblock codeblock-code"><pre><code>&gt;&gt;&gt; help(generate)
+</code></pre></div>
+<p>Check out the <a href="https://github.com/ml-explore/mlx-lm/tree/main/examples/generate_response.py" rel="noopener" target="_blank">generation
+example</a>
+to see how to use the API in more detail. Check out the <a href="https://github.com/ml-explore/mlx-lm/tree/main/examples/batch_generate_response.py" rel="noopener" target="_blank">batch generation
+example</a>
+to see how to efficiently generate continuations for a batch of prompts.</p>
+<p>The <code>mlx-lm</code> package also comes with functionality to quantize and optionally
+upload models to the Hugging Face Hub.</p>
+<p>You can convert models using the Python API:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">mlx_lm</span><span class="w"> </span><span class="kn">import</span> <span class="n">convert</span>
+<span class="n">repo</span> <span class="o">=</span> <span class="s2">"mistralai/Mistral-7B-Instruct-v0.3"</span>
+<span class="n">upload_repo</span> <span class="o">=</span> <span class="s2">"mlx-community/My-Mistral-7B-Instruct-v0.3-4bit"</span>
+<span class="n">convert</span><span class="p">(</span><span class="n">repo</span><span class="p">,</span> <span class="n">quantize</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">upload_repo</span><span class="o">=</span><span class="n">upload_repo</span><span class="p">)</span>
+</code></pre></div>
+<p>This will generate a 4-bit quantized Mistral 7B and upload it to the repo
+<code>mlx-community/My-Mistral-7B-Instruct-v0.3-4bit</code>. It will also save the
+converted model in the path <code>mlx_model</code> by default.</p>
+<p>To see a description of all the arguments you can do:</p>
+<div class="codeblock codeblock-code"><pre><code>&gt;&gt;&gt; help(convert)
+</code></pre></div>
+<h4 id="streaming">Streaming</h4>
+<p>For streaming generation, use the <code>stream_generate</code> function. This yields
+a generation response object.</p>
+<p>For example,</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">mlx_lm</span><span class="w"> </span><span class="kn">import</span> <span class="n">load</span><span class="p">,</span> <span class="n">stream_generate</span>
+<span class="n">repo</span> <span class="o">=</span> <span class="s2">"mlx-community/Mistral-7B-Instruct-v0.3-4bit"</span>
+<span class="n">model</span><span class="p">,</span> <span class="n">tokenizer</span> <span class="o">=</span> <span class="n">load</span><span class="p">(</span><span class="n">repo</span><span class="p">)</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Write a story about Einstein"</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">prompt</span><span class="p">}]</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+<span class="n">messages</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="k">for</span> <span class="n">response</span> <span class="ow">in</span> <span class="n">stream_generate</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">512</span><span class="p">):</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="s2">""</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">()</span>
+</code></pre></div>
+<h4 id="sampling">Sampling</h4>
+<p>The <code>generate</code> and <code>stream_generate</code> functions accept <code>sampler</code> and
+<code>logits_processors</code> keyword arguments. A sampler is any callable which accepts
+a possibly batched logits array and returns an array of sampled tokens.  The
+<code>logits_processors</code> must be a list of callables which take the token history
+and current logits as input and return the processed logits. The logits
+processors are applied in order.</p>
+<p>Some standard sampling functions and logits processors are provided in
+<code>mlx_lm.sample_utils</code>.</p>
+<h3 id="command-line">Command Line</h3>
+<p>You can also use <code>mlx-lm</code> from the command line with:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.generate --model mistralai/Mistral-7B-Instruct-v0.3 --prompt "hello"
+</code></pre></div>
+<p>This will download a Mistral 7B model from the Hugging Face Hub and generate
+text using the given prompt.</p>
+<p>For a full list of options run:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.generate --help
+</code></pre></div>
+<p>To quantize a model from the command line run:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.convert --model mistralai/Mistral-7B-Instruct-v0.3 -q
+</code></pre></div>
+<p>For more options run:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.convert --help
+</code></pre></div>
+<p>You can upload new models to Hugging Face by specifying <code>--upload-repo</code> to
+<code>convert</code>. For example, to upload a quantized Mistral-7B model to the
+<a href="https://huggingface.co/mlx-community" rel="noopener" target="_blank">MLX Hugging Face community</a> you can do:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.convert \
+    --model mistralai/Mistral-7B-Instruct-v0.3 \
+    -q \
+    --upload-repo mlx-community/my-4bit-mistral
+</code></pre></div>
+<p>Models can also be converted and quantized directly in the
+<a href="https://huggingface.co/spaces/mlx-community/mlx-my-repo" rel="noopener" target="_blank">mlx-my-repo</a> Hugging
+Face Space.</p>
+<h3 id="long-prompts-and-generations">Long Prompts and Generations</h3>
+<p><code>mlx-lm</code> has some tools to scale efficiently to long prompts and generations:</p>
+<ul>
+<li>A rotating fixed-size key-value cache.</li>
+<li>Prompt caching</li>
+<li>A configurable prefill step size</li>
+</ul>
+<p>To use the rotating key-value cache pass the argument <code>--max-kv-size n</code> where
+<code>n</code> can be any integer. Smaller values like <code>512</code> will use very little RAM but
+result in worse quality. Larger values like <code>4096</code> or higher will use more RAM
+but have better quality.</p>
+<p>Long prompts are read in steps, and the step size sets how many prompt tokens
+are processed at once. Smaller steps use less peak memory while the prompt is
+read, at some cost to prompt processing speed. To change it pass
+<code>--prefill-step-size n</code>. The default is <code>2048</code>, and <code>mlx_lm.generate</code>,
+<code>mlx_lm.chat</code>, <code>mlx_lm.server</code> and <code>mlx_lm.benchmark</code> all accept it.</p>
+<p>Caching prompts can substantially speedup reusing the same long context with
+different queries. To cache a prompt use <code>mlx_lm.cache_prompt</code>. For example:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-bash">cat<span class="w"> </span>prompt.txt<span class="w"> </span><span class="p">|</span><span class="w"> </span>mlx_lm.cache_prompt<span class="w"> </span><span class="se">\</span>
+<span class="w"> </span>--model<span class="w"> </span>mistralai/Mistral-7B-Instruct-v0.3<span class="w"> </span><span class="se">\</span>
+<span class="w"> </span>--prompt<span class="w"> </span>-<span class="w"> </span><span class="se">\</span>
+<span class="w"> </span>--prompt-cache-file<span class="w"> </span>mistral_prompt.safetensors
+</code></pre></div>
+<p>Then use the cached prompt with <code>mlx_lm.generate</code>:</p>
+<div class="codeblock codeblock-code"><pre><code>mlx_lm.generate \
+    --prompt-cache-file mistral_prompt.safetensors \
+    --prompt "\nSummarize the above text."
+</code></pre></div>
+<p>The cached prompt is treated as a prefix to the supplied prompt. Also notice
+when using a cached prompt, the model to use is read from the cache and need
+not be supplied explicitly.</p>
+<p>Prompt caching can also be used in the Python API in order to avoid
+recomputing the prompt. This is useful in multi-turn dialogues or across
+requests that use the same context. See the
+<a href="https://github.com/ml-explore/mlx-lm/blob/main/examples/chat.py" rel="noopener" target="_blank">example</a>
+for more usage details.</p>
+<h3 id="supported-models">Supported Models</h3>
+<p><code>mlx-lm</code> supports thousands of LLMs available on the Hugging Face Hub. If the
+model you want to run is not supported, file an
+<a href="https://github.com/ml-explore/mlx-lm/issues/new" rel="noopener" target="_blank">issue</a> or better yet, submit
+a pull request. Many supported models are available in various quantization
+formats in the <a href="https://huggingface.co/mlx-community" rel="noopener" target="_blank">MLX Community</a> Hugging
+Face organization.</p>
+<p>For some models the tokenizer may require you to enable the <code>trust_remote_code</code>
+option. You can do this by passing <code>--trust-remote-code</code> in the command line.
+If you don't specify the flag explicitly, you will be prompted to trust remote
+code in the terminal when running the model. </p>
+<p>Tokenizer options can also be set in the Python API. For example:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="n">model</span><span class="p">,</span> <span class="n">tokenizer</span> <span class="o">=</span> <span class="n">load</span><span class="p">(</span>
+<span class="s2">"qwen/Qwen-7B"</span><span class="p">,</span>
+<span class="n">tokenizer_config</span><span class="o">=</span><span class="p">{</span><span class="s2">"eos_token"</span><span class="p">:</span> <span class="s2">"&lt;|endoftext|&gt;"</span><span class="p">,</span> <span class="s2">"trust_remote_code"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+<span class="p">)</span>
+</code></pre></div>
+<h3 id="large-models">Large Models</h3>
+<blockquote>
+<p>[!NOTE]
+    This requires macOS 15.0 or higher to work.</p>
+</blockquote>
+<p>Models which are large relative to the total RAM available on the machine can
+be slow. <code>mlx-lm</code> will attempt to make them faster by wiring the memory
+occupied by the model and cache. This requires macOS 15 or higher to
+work.</p>
+<p>If you see the following warning message:</p>
+<blockquote>
+<p>[WARNING] Generating with a model that requires ...</p>
+</blockquote>
+<p>then the model will likely be slow on the given machine. If the model fits in
+RAM then it can often be sped up by increasing the system wired memory limit.
+To increase the limit, set the following <code>sysctl</code>:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-bash">sudo<span class="w"> </span>sysctl<span class="w"> </span>iogpu.wired_limit_mb<span class="o">=</span>N
+</code></pre></div>
+<p>The value <code>N</code> should be larger than the size of the model in megabytes but
+smaller than the memory size of the machine.</p>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"local",ch:"mlxlm"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 5: Memory, quantisation &amp; speed · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">5</span>Explainer 5</div>
+    <h1>Memory, quantisation &amp; speed</h1>
+    <div class="meta-row"><span class="pill accent">▶ 2 interactive diagrams</span><span class="pill">⏱ 10 min read</span><span class="pill">366 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Will it fit, how fast will it run, and what does shrinking cost?</em></p></div>
+<p>Three numbers decide whether an open model runs well on a given machine: how much memory it needs, how much memory you have, and how fast that memory is. This chapter lets you play with all three using real formulas.</p>
+<h2 id="sizing">Sizing</h2>
+<div class="viz" data-viz="memory"></div>
+<p><strong>Memory needed ≈ weights + KV cache + overhead.</strong> Weights are parameters × bits per weight ÷ 8. The KV cache is the previous chapter's formula times context times concurrent users. Overhead covers activations and the runtime itself.</p>
+<p><strong>Single-user speed ≈ memory bandwidth ÷ weight size.</strong> Every generated token reads every weight once, so a model half the size decodes roughly twice as fast. That's why quantisation makes models faster, not just smaller, and why Apple Silicon's fast unified memory punches above its weight for local inference.</p>
+<h2 id="quantisation">Quantisation</h2>
+<div class="viz" data-viz="quant"></div>
+<p>Quantisation stores each weight in fewer bits. Weights are split into small <strong>blocks</strong>, each with its own scale factor, so one large value only distorts its own block. GGUF's K-quants (Q4_K_M, Q5_K_M) also keep the most sensitive tensors at higher precision.</p>
+<ul><li><strong>8-bit</strong>: nearly lossless, half the memory of 16-bit.</li>
+<li><strong>5 to 4-bit</strong>: the usual sweet spot for local inference; a small, measurable quality loss.</li>
+<li><strong>Below 4-bit</strong>: quality usually falls off a cliff, and small models suffer more than big ones. A 4-bit 14B model often beats an 8-bit 7B model that uses similar memory.</li></ul>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Pick Llama 3.1 8B on the MacBook Pro: try BF16, then Q4_K_M, and watch both memory and estimated speed.</li><li>Set 8 users at 32K context: the KV cache, not the weights, becomes the problem.</li><li>In the quantisation demo, step down to 3-bit and watch block 1, where the outlier stretches the scale.</li></ol></div>
+<div class="callout callout-tip"><h6>Numbers to remember</h6><ul><li>BF16 = 2 bytes per weight; Q8_0 ≈ 1.06; Q4_K_M ≈ 0.6.</li><li>8B model: ~16 GB at BF16, ~4.9 GB at Q4_K_M.</li><li>Bandwidth: M3 100 GB/s, M4 Pro 273, M2 Ultra 800, RTX 4090 ~1,000, H100 ~3,350.</li></ul></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch07.html">AI Engineering ch 7: Memory math and numerical representations</a></li><li><a href="../local/llamacpp.html">Local Runtimes: llama.cpp</a></li><li><a href="../local/mlxlm.html">Local Runtimes: mlx-lm</a></li><li><a href="../index.html#phase15">Curriculum phase 15: Running Open Weights Locally</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x05"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Explainer 11: Evals you can trust · Explainers</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="explainers">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">11</span>Explainer 11</div>
+    <h1>Evals you can trust</h1>
+    <div class="meta-row"><span class="pill accent">▶ 1 interactive diagram</span><span class="pill">⏱ 5 min read</span><span class="pill">274 words</span></div>
+  </header>
+  <article>
+<div class="ex-sub"><p class="lede"><em>Telling real improvement from noise</em></p></div>
+<p>An eval is how you know a change helped. Every prompt edit, model swap, quantisation level and fine-tune should go through the same suite before it ships. The trap is reading noise as signal.</p>
+<div class="viz" data-viz="evalci"></div>
+<h2 id="why-small-eval-sets-lie">Why small eval sets lie</h2>
+<p>A pass rate on 100 cases is an estimate with roughly ±8 points of uncertainty. Two models at 78% and 82% on 100 cases are statistically indistinguishable; you'd need well over a thousand cases to reliably detect a gap that small. Outputs also vary run to run, so each case should run more than once at your production settings.</p>
+<h2 id="how-good-teams-build-evals">How good teams build evals</h2>
+<ol><li><strong>Error analysis first</strong>: read 50 to 100 real traces, note every failure, group the notes into categories. The categories tell you what to measure.</li>
+<li><strong>Code checks before judges</strong>: anything a program can verify, such as valid JSON, required fields, exact amounts or citations present, is checked by code.</li>
+<li><strong>LLM judges for the rest</strong>, with narrow yes/no questions, calibrated against your own labels until agreement is high.</li>
+<li><strong>Every fixed failure becomes a test</strong>, so the suite grows from real incidents and catches regressions.</li>
+<li><strong>Run it in CI</strong> on every change, with cost and latency recorded next to quality.</li></ol>
+<div class="callout callout-note"><h6>Try this</h6><ol><li>Set A to 78%, B to 82%, cases to 100: not distinguishable. Drag cases up until it is.</li><li>Hit <em>Simulate a real run</em> several times at n = 50 and watch the observed rates jump around.</li></ol></div>
+<h2 id="go-deeper">Go deeper</h2><ul><li><a href="../aie/ch03.html">AI Engineering ch 3: Evaluation Methodology</a></li><li><a href="../aie/ch04.html">AI Engineering ch 4: Evaluate AI Systems</a></li><li><a href="../index.html#phase18">Curriculum phase 18: Evals, Failure Analysis &amp; Regression Testing</a></li><li><a href="../index.html#phase9">Curriculum phase 09: Evals, Safety &amp; Compliance</a></li></ul>
+
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"explainers",ch:"x11"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>
