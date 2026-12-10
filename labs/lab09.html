@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab 9: Lab: Multimodal Large Language Models · Code Labs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="labs">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">9</span>Lab 9</div>
+    <h1>Lab: Multimodal Large Language Models</h1>
+    <div class="meta-row"><span class="pill">⏱ 4 min read</span><span class="pill">113 words</span><span class="pill">7 figures</span></div>
+  </header>
+  <article>
+
+<p><i>Adding vision capabilities to Large Language Models.</i></p>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank"></a>
+<a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener" target="_blank"></a>
+<a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"></a>
+<a href="https://colab.research.google.com/github/HandsOnLLM/Hands-On-Large-Language-Models/blob/main/chapter09/Chapter%209%20-%20Multimodal%20Large%20Language%20Models.ipynb" rel="noopener" target="_blank"></a></p>
+<hr/>
+<p>This notebook is for Chapter 9 of the <a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">Hands-On Large Language Models</a> book by <a href="https://www.linkedin.com/in/jalammar" rel="noopener" target="_blank">Jay Alammar</a> and <a href="https://www.linkedin.com/in/mgrootendorst/" rel="noopener" target="_blank">Maarten Grootendorst</a>.</p>
+<hr/>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">
+</a></p><h3 id="optional-installing-packages-on">[OPTIONAL] - Installing Packages on </h3>
+<p>If you are viewing this notebook on Google Colab (or any other cloud vendor), you need to <strong>uncomment and run</strong> the following codeblock to install the dependencies for this chapter:</p>
+<hr/>
+<p>💡 <strong>NOTE</strong>: We will want to use a GPU to run the examples in this notebook. In Google Colab, go to
+<strong>Runtime &gt; Change runtime type &gt; Hardware accelerator &gt; GPU &gt; GPU type &gt; T4</strong>.</p>
+<hr/><div class="codeblock codeblock-code"><pre><code><span class="c1"># %%capture</span>
+<span class="c1"># !pip install matplotlib transformers datasets accelerate sentence-transformers</span>
+</code></pre></div><h2 id="clip">CLIP</h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlopen</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+
+<span class="c1"># Load an AI-generated image of a puppy playing in the snow</span>
+<span class="n">puppy_path</span> <span class="o">=</span> <span class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/puppy.png"</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">puppy_path</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+<span class="n">caption</span> <span class="o">=</span> <span class="s2">"a puppy playing in the snow"</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">image</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_1.webp"/></div></figure><h3 id="embeddings">Embeddings</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">CLIPTokenizerFast</span><span class="p">,</span> <span class="n">CLIPProcessor</span><span class="p">,</span> <span class="n">CLIPModel</span>
+
+<span class="n">model_id</span> <span class="o">=</span> <span class="s2">"openai/clip-vit-base-patch32"</span>
+
+<span class="c1"># Load a tokenizer to preprocess the text</span>
+<span class="n">clip_tokenizer</span> <span class="o">=</span> <span class="n">CLIPTokenizerFast</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+
+<span class="c1"># Load a processor to preprocess the images</span>
+<span class="n">clip_processor</span> <span class="o">=</span> <span class="n">CLIPProcessor</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+
+<span class="c1"># Main model for generating text and image embeddings</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">CLIPModel</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/utils/_token.py:89: UserWarning: 
+The secret `HF_TOKEN` does not exist in your Colab secrets.
+To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session.
+You will be able to reuse this secret in all of your notebooks.
+Please note that authentication is recommended but still optional to access public models or datasets.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-output"><pre>tokenizer_config.json:   0%|          | 0.00/592 [00:00</pre></div><div class="codeblock codeblock-output"><pre>vocab.json:   0%|          | 0.00/862k [00:00</pre></div><div class="codeblock codeblock-output"><pre>merges.txt:   0%|          | 0.00/525k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.json:   0%|          | 0.00/2.22M [00:00</pre></div><div class="codeblock codeblock-output"><pre>special_tokens_map.json:   0%|          | 0.00/389 [00:00</pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/file_download.py:1132: FutureWarning: `resume_download` is deprecated and will be removed in version 1.0.0. Downloads always resume when possible. If you want to force a new download, use `force_download=True`.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-output"><pre>config.json:   0%|          | 0.00/4.19k [00:00</pre></div><div class="codeblock codeblock-output"><pre>preprocessor_config.json:   0%|          | 0.00/316 [00:00</pre></div><div class="codeblock codeblock-output"><pre>pytorch_model.bin:   0%|          | 0.00/605M [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Tokenize our input</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">clip_tokenizer</span><span class="p">(</span><span class="n">caption</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span>
+<span class="n">inputs</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'input_ids': tensor([[49406,   320,  6829,  1629,   530,   518,  2583, 49407]]), 'attention_mask': tensor([[1, 1, 1, 1, 1, 1, 1, 1]])}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Convert our input back to tokens</span>
+<span class="n">clip_tokenizer</span><span class="o">.</span><span class="n">convert_ids_to_tokens</span><span class="p">(</span><span class="n">inputs</span><span class="p">[</span><span class="s2">"input_ids"</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>['&lt;|startoftext|&gt;',
+ 'a',
+ 'puppy',
+ 'playing',
+ 'in',
+ 'the',
+ 'snow',
+ '&lt;|endoftext|&gt;']</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Create a text embedding</span>
+<span class="n">text_embedding</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_text_features</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">)</span>
+<span class="n">text_embedding</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 512])</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Preprocess image</span>
+<span class="n">processed_image</span> <span class="o">=</span> <span class="n">clip_processor</span><span class="p">(</span>
+    <span class="n">text</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="n">image</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s1">'pt'</span>
+<span class="p">)[</span><span class="s1">'pixel_values'</span><span class="p">]</span>
+
+<span class="n">processed_image</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 3, 224, 224])</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="c1"># Prepare image for visualization</span>
+<span class="n">img</span> <span class="o">=</span> <span class="n">processed_image</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">img</span> <span class="o">=</span> <span class="n">img</span><span class="o">.</span><span class="n">permute</span><span class="p">(</span><span class="o">*</span><span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">img</span><span class="o">.</span><span class="n">ndim</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+<span class="n">img</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s1">'ijk-&gt;jik'</span><span class="p">,</span> <span class="n">img</span><span class="p">)</span>
+
+<span class="c1"># Visualize preprocessed image</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">img</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s1">'off'</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>WARNING:matplotlib.image:Clipping input data to the valid range for imshow with RGB data ([0..1] for floats or [0..255] for integers).
+</pre></div><div class="codeblock codeblock-output"><pre>(-0.5, 223.5, 223.5, -0.5)</pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_2.webp"/></div></figure><div class="codeblock codeblock-code"><pre><code><span class="c1"># Create the image embedding</span>
+<span class="n">image_embedding</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_image_features</span><span class="p">(</span><span class="n">processed_image</span><span class="p">)</span>
+<span class="n">image_embedding</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 512])</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Normalize the embeddings</span>
+<span class="n">text_embedding</span> <span class="o">/=</span> <span class="n">text_embedding</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">image_embedding</span> <span class="o">/=</span> <span class="n">image_embedding</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Calculate their similarity</span>
+<span class="n">text_embedding</span> <span class="o">=</span> <span class="n">text_embedding</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+<span class="n">image_embedding</span> <span class="o">=</span> <span class="n">image_embedding</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+<span class="n">score</span> <span class="o">=</span> <span class="n">text_embedding</span> <span class="o">@</span> <span class="n">image_embedding</span><span class="o">.</span><span class="n">T</span>
+<span class="n">score</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>array([[0.33149636]], dtype=float32)</pre></div><h3 id="more-images">More Images</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">urllib.request</span><span class="w"> </span><span class="kn">import</span> <span class="n">urlopen</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">PIL</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+
+<span class="c1"># Load an AI-generated image of a puppy playing in the snow</span>
+<span class="n">cat_path</span> <span class="o">=</span> <span class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/cat.png"</span>
+<span class="n">car_path</span> <span class="o">=</span> <span class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/car.png"</span>
+<span class="n">paths</span> <span class="o">=</span> <span class="p">[</span><span class="n">puppy_path</span><span class="p">,</span> <span class="n">cat_path</span><span class="p">,</span> <span class="n">car_path</span><span class="p">]</span>
+<span class="n">images</span> <span class="o">=</span> <span class="p">[</span><span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">path</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGBA"</span><span class="p">)</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">paths</span><span class="p">]</span>
+<span class="n">captions</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"a puppy playing in the snow"</span><span class="p">,</span>
+    <span class="s2">"a pixelated image of a cute cat"</span><span class="p">,</span>
+    <span class="s2">"A supercar on the road </span><span class="se">\n</span><span class="s2">with the sunset in the background"</span>
+<span class="p">]</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="c1"># Embed all images</span>
+<span class="n">image_embeddings</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="n">images</span><span class="p">:</span>
+  <span class="n">image_processed</span> <span class="o">=</span> <span class="n">clip_processor</span><span class="p">(</span><span class="n">images</span><span class="o">=</span><span class="n">image</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s1">'pt'</span><span class="p">)[</span><span class="s1">'pixel_values'</span><span class="p">]</span>
+  <span class="n">image_embedding</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_image_features</span><span class="p">(</span><span class="n">image_processed</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+  <span class="n">image_embeddings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">image_embedding</span><span class="p">)</span>
+<span class="n">image_embeddings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">image_embeddings</span><span class="p">)</span>
+
+<span class="c1"># Embed all captions</span>
+<span class="n">text_embeddings</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">caption</span> <span class="ow">in</span> <span class="n">captions</span><span class="p">:</span>
+  <span class="n">inputs</span> <span class="o">=</span> <span class="n">clip_tokenizer</span><span class="p">(</span><span class="n">caption</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span>
+  <span class="n">text_emb</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_text_features</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+  <span class="n">text_embeddings</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text_emb</span><span class="p">)</span>
+<span class="n">text_embeddings</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">text_embeddings</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Calculate cosine similarity between images and captions</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics.pairwise</span><span class="w"> </span><span class="kn">import</span> <span class="n">cosine_similarity</span>
+<span class="n">sim_matrix</span> <span class="o">=</span> <span class="n">cosine_similarity</span><span class="p">(</span><span class="n">image_embeddings</span><span class="p">,</span> <span class="n">text_embeddings</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Create base figure</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">14</span><span class="p">))</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">sim_matrix</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s1">'viridis'</span><span class="p">)</span>
+
+<span class="c1"># Adjust ticks with correct labels</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">yticks</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">captions</span><span class="p">)),</span> <span class="n">captions</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">18</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xticks</span><span class="p">([])</span>
+
+<span class="c1"># Visualize</span>
+<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">image</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">images</span><span class="p">):</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="n">i</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.6</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">),</span> <span class="n">origin</span><span class="o">=</span><span class="s2">"lower"</span><span class="p">)</span>
+
+<span class="c1"># Add the captions at the correct indices</span>
+<span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">sim_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+    <span class="k">for</span> <span class="n">y</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">sim_matrix</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">sim_matrix</span><span class="p">[</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">ha</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">va</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+
+<span class="c1"># Remove unnecessary spines</span>
+<span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"left"</span><span class="p">,</span> <span class="s2">"top"</span><span class="p">,</span> <span class="s2">"right"</span><span class="p">,</span> <span class="s2">"bottom"</span><span class="p">]:</span>
+  <span class="n">plt</span><span class="o">.</span><span class="n">gca</span><span class="p">()</span><span class="o">.</span><span class="n">spines</span><span class="p">[</span><span class="n">side</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="c1"># Resize blocks</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">xlim</span><span class="p">([</span><span class="o">-</span><span class="mf">0.5</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">captions</span><span class="p">)</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">])</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">ylim</span><span class="p">([</span><span class="nb">len</span><span class="p">(</span><span class="n">captions</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">])</span>
+<span class="c1"># plt.title("Similarity Matrix", size=20)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"sim_matrix.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="s1">'tight'</span><span class="p">)</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_3.webp"/></div></figure><h3 id="sbert">SBERT</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sentence_transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">SentenceTransformer</span><span class="p">,</span> <span class="n">util</span>
+
+<span class="c1"># Load SBERT-compatible CLIP model</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">SentenceTransformer</span><span class="p">(</span><span class="s1">'clip-ViT-B-32'</span><span class="p">)</span>
+
+<span class="c1"># Encode the images</span>
+<span class="n">image_embeddings</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">images</span><span class="p">)</span>
+
+<span class="c1"># Encode the captions</span>
+<span class="n">text_embeddings</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">captions</span><span class="p">)</span>
+
+<span class="c1">#Compute cosine similarities</span>
+<span class="n">sim_matrix</span> <span class="o">=</span> <span class="n">util</span><span class="o">.</span><span class="n">cos_sim</span><span class="p">(</span><span class="n">image_embeddings</span><span class="p">,</span> <span class="n">text_embeddings</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">sim_matrix</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>modules.json:   0%|          | 0.00/122 [00:00</pre></div><div class="codeblock codeblock-output"><pre>config_sentence_transformers.json:   0%|          | 0.00/116 [00:00</pre></div><div class="codeblock codeblock-output"><pre>README.md:   0%|          | 0.00/1.91k [00:00</pre></div><div class="codeblock codeblock-output"><pre>pytorch_model.bin:   0%|          | 0.00/605M [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/config.json:   0%|          | 0.00/4.03k [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/special_tokens_map.json:   0%|          | 0.00/389 [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/vocab.json:   0%|          | 0.00/961k [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/tokenizer_config.json:   0%|          | 0.00/604 [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/preprocessor_config.json:   0%|          | 0.00/316 [00:00</pre></div><div class="codeblock codeblock-output"><pre>0_CLIPModel/merges.txt:   0%|          | 0.00/525k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tensor([[0.3315, 0.1863, 0.1084],
+        [0.1488, 0.3463, 0.0947],
+        [0.0762, 0.1260, 0.3098]])
+</pre></div><h2 id="blip-2">BLIP-2</h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoProcessor</span><span class="p">,</span> <span class="n">Blip2ForConditionalGeneration</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+<span class="c1"># Load processor and main model</span>
+<span class="n">blip_processor</span> <span class="o">=</span> <span class="n">AutoProcessor</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">"Salesforce/blip2-opt-2.7b"</span><span class="p">,</span>
+    <span class="n">revision</span><span class="o">=</span><span class="s2">"51572668da0eb669e01a189dc22abe6088589a24"</span>  <span class="c1"># Choose specific model because of: https://huggingface.co/Salesforce/blip2-opt-2.7b/discussions/39</span>
+<span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">Blip2ForConditionalGeneration</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">"Salesforce/blip2-opt-2.7b"</span><span class="p">,</span>
+    <span class="n">revision</span><span class="o">=</span><span class="s2">"51572668da0eb669e01a189dc22abe6088589a24"</span><span class="p">,</span>
+    <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">float16</span>
+<span class="p">)</span>
+
+<span class="c1"># Send the model to GPU to speed up inference</span>
+<span class="n">device</span> <span class="o">=</span> <span class="s2">"cuda"</span> <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span> <span class="k">else</span> <span class="s2">"cpu"</span>
+<span class="n">model</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>preprocessor_config.json:   0%|          | 0.00/432 [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer_config.json:   0%|          | 0.00/904 [00:00</pre></div><div class="codeblock codeblock-output"><pre>vocab.json:   0%|          | 0.00/798k [00:00</pre></div><div class="codeblock codeblock-output"><pre>merges.txt:   0%|          | 0.00/456k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.json:   0%|          | 0.00/2.11M [00:00</pre></div><div class="codeblock codeblock-output"><pre>special_tokens_map.json:   0%|          | 0.00/548 [00:00</pre></div><div class="codeblock codeblock-output"><pre>config.json:   0%|          | 0.00/6.96k [00:00</pre></div><div class="codeblock codeblock-output"><pre>model.safetensors.index.json:   0%|          | 0.00/127k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading shards:   0%|          | 0/2 [00:00</pre></div><div class="codeblock codeblock-output"><pre>model-00001-of-00002.safetensors:   0%|          | 0.00/10.0G [00:00</pre></div><div class="codeblock codeblock-output"><pre>model-00002-of-00002.safetensors:   0%|          | 0.00/5.50G [00:00</pre></div><div class="codeblock codeblock-output"><pre>Loading checkpoint shards:   0%|          | 0/2 [00:00</pre></div><h3 id="preprocessing-images">Preprocessing Images</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load image of a supercar</span>
+<span class="n">car_path</span> <span class="o">=</span> <span class="s2">"https://raw.githubusercontent.com/HandsOnLLM/Hands-On-Large-Language-Models/main/chapter09/images/car.png"</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">car_path</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+<span class="n">image</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_4.webp"/></div></figure><div class="codeblock codeblock-code"><pre><code><span class="c1"># Preprocess the image</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="n">inputs</span><span class="p">[</span><span class="s2">"pixel_values"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 3, 224, 224])</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.preprocessing</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinMaxScaler</span>
+
+<span class="c1"># Convert to numpy and go from (1, 3, 224, 224) to (224, 224, 3) in shape</span>
+<span class="n">image_inputs</span> <span class="o">=</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">"pixel_values"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span><span class="o">.</span><span class="n">cpu</span><span class="p">()</span><span class="o">.</span><span class="n">numpy</span><span class="p">()</span>
+<span class="n">image_inputs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s1">'ijk-&gt;kji'</span><span class="p">,</span> <span class="n">image_inputs</span><span class="p">)</span>
+<span class="n">image_inputs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s1">'ijk-&gt;jik'</span><span class="p">,</span> <span class="n">image_inputs</span><span class="p">)</span>
+
+<span class="c1"># Scale image inputs to 0-255 to represent RGB values</span>
+<span class="n">scaler</span> <span class="o">=</span> <span class="n">MinMaxScaler</span><span class="p">(</span><span class="n">feature_range</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">255</span><span class="p">))</span>
+<span class="n">image_inputs</span> <span class="o">=</span> <span class="n">scaler</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">image_inputs</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">image_inputs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">image_inputs</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">image_inputs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">image_inputs</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+
+<span class="c1"># Convert numpy array to Image</span>
+<span class="n">Image</span><span class="o">.</span><span class="n">fromarray</span><span class="p">(</span><span class="n">image_inputs</span><span class="p">)</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_5.webp"/></div></figure><h3 id="preprocessing-text">Preprocessing Text</h3><div class="codeblock codeblock-code"><pre><code><span class="n">blip_processor</span><span class="o">.</span><span class="n">tokenizer</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>GPT2TokenizerFast(name_or_path='Salesforce/blip2-opt-2.7b', vocab_size=50265, model_max_length=1000000000000000019884624838656, is_fast=True, padding_side='right', truncation_side='right', special_tokens={'bos_token': '', 'eos_token': '', 'unk_token': '', 'pad_token': ''}, clean_up_tokenization_spaces=True),  added_tokens_decoder={
+	1: AddedToken("", rstrip=False, lstrip=False, single_word=False, normalized=True, special=True),
+	2: AddedToken("", rstrip=False, lstrip=False, single_word=False, normalized=True, special=True),
+}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Preprocess the text</span>
+<span class="n">text</span> <span class="o">=</span> <span class="s2">"Her vocalization was remarkably melodic"</span>
+<span class="n">token_ids</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span>
+<span class="n">token_ids</span> <span class="o">=</span> <span class="n">token_ids</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)[</span><span class="s2">"input_ids"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="c1"># Convert input ids back to tokens</span>
+<span class="n">tokens</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">convert_ids_to_tokens</span><span class="p">(</span><span class="n">token_ids</span><span class="p">)</span>
+<span class="n">tokens</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>['', 'Her', 'Ġvocal', 'ization', 'Ġwas', 'Ġremarkably', 'Ġmel', 'odic']</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Replace the space token with an underscore</span>
+<span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">token</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Ġ"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">]</span>
+<span class="n">tokens</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>['', 'Her', '_vocal', 'ization', '_was', '_remarkably', '_mel', 'odic']</pre></div><h3 id="use-case-1-image-captioning">Use Case 1: Image Captioning</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load an AI-generated image of a supercar</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">car_path</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+
+<span class="c1"># Convert an image into inputs and preprocess it</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="n">image</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_6.webp"/></div></figure><div class="codeblock codeblock-code"><pre><code><span class="c1"># Generate image ids to be passed to the decoder (LLM)</span>
+<span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+
+<span class="c1"># Generate text from the image ids</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span><span class="n">generated_ids</span><span class="p">,</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">generated_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">generated_text</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/torch/nn/modules/conv.py:456: UserWarning: Plan failed with a cudnnException: CUDNN_BACKEND_EXECUTION_PLAN_DESCRIPTOR: cudnnFinalize Descriptor Failed cudnn_status: CUDNN_STATUS_NOT_SUPPORTED (Triggered internally at ../aten/src/ATen/native/cudnn/Conv_v8.cpp:919.)
+  return F.conv2d(input, weight, bias, self.stride,
+Both `max_new_tokens` (=20) and `max_length`(=51) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+</pre></div><div class="codeblock codeblock-output"><pre>'an orange supercar driving on the road at sunset'</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">url</span> <span class="o">=</span> <span class="s2">"https://upload.wikimedia.org/wikipedia/commons/7/70/Rorschach_blot_01.jpg"</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">url</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+<span class="n">image</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab09_7.webp"/></div></figure><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load rorschach image</span>
+<span class="n">url</span> <span class="o">=</span> <span class="s2">"https://upload.wikimedia.org/wikipedia/commons/7/70/Rorschach_blot_01.jpg"</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">url</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+
+<span class="c1"># Generate caption</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span><span class="n">generated_ids</span><span class="p">,</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">generated_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">generated_text</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Both `max_new_tokens` (=20) and `max_length`(=51) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+</pre></div><div class="codeblock codeblock-output"><pre>'a black and white ink drawing of a bat'</pre></div><h3 id="use-case-2-visual-question-answering">Use Case 2: Visual Question Answering</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load an AI-generated image of a supercar</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">urlopen</span><span class="p">(</span><span class="n">car_path</span><span class="p">))</span><span class="o">.</span><span class="n">convert</span><span class="p">(</span><span class="s2">"RGB"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Visual Question Answering</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Question: Write down what you see in this picture. Answer:"</span>
+
+<span class="c1"># Process both the image and the prompt</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+
+<span class="c1"># Generate text</span>
+<span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span><span class="n">generated_ids</span><span class="p">,</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">generated_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">generated_text</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Both `max_new_tokens` (=30) and `max_length`(=51) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+</pre></div><div class="codeblock codeblock-output"><pre>'A sports car driving on the road at sunset'</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Chat-like prompting</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Question: Write down what you see in this picture. Answer: A sports car driving on the road at sunset. Question: What would it cost me to drive that car? Answer:"</span>
+
+<span class="c1"># Generate output</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+<span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span><span class="n">generated_ids</span><span class="p">,</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">generated_text</span> <span class="o">=</span> <span class="n">generated_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">generated_text</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Both `max_new_tokens` (=30) and `max_length`(=51) seem to have been set. `max_new_tokens` will take precedence. Please refer to the documentation for more information. (https://huggingface.co/docs/transformers/main/en/main_classes/text_generation)
+</pre></div><div class="codeblock codeblock-output"><pre>'$1,000,000'</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">IPython.display</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTML</span><span class="p">,</span> <span class="n">display</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ipywidgets</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">widgets</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">text_eventhandler</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">):</span>
+  <span class="n">question</span> <span class="o">=</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"new"</span><span class="p">]</span>
+  <span class="k">if</span> <span class="n">question</span><span class="p">:</span>
+    <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"owner"</span><span class="p">]</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="s2">""</span>
+
+    <span class="c1"># Create prompt</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">memory</span><span class="p">:</span>
+      <span class="n">prompt</span> <span class="o">=</span> <span class="s2">" Question: "</span> <span class="o">+</span> <span class="n">question</span> <span class="o">+</span> <span class="s2">" Answer:"</span>
+    <span class="k">else</span><span class="p">:</span>
+      <span class="n">template</span> <span class="o">=</span> <span class="s2">"Question: </span><span class="si">{}</span><span class="s2"> Answer: </span><span class="si">{}</span><span class="s2">."</span>
+      <span class="n">prompt</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+          <span class="p">[</span>
+              <span class="n">template</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">memory</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">memory</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+              <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">memory</span><span class="p">))</span>
+          <span class="p">]</span>
+      <span class="p">)</span> <span class="o">+</span> <span class="s2">" Question: "</span> <span class="o">+</span> <span class="n">question</span> <span class="o">+</span> <span class="s2">" Answer:"</span>
+
+    <span class="c1"># Generate text</span>
+    <span class="n">inputs</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span>
+    <span class="n">inputs</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+    <span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+    <span class="n">generated_text</span> <span class="o">=</span> <span class="n">blip_processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span>
+        <span class="n">generated_ids</span><span class="p">,</span>
+        <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    <span class="n">generated_text</span> <span class="o">=</span> <span class="n">generated_text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"Question"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="c1"># Update memory</span>
+    <span class="n">memory</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">question</span><span class="p">,</span> <span class="n">generated_text</span><span class="p">))</span>
+
+    <span class="c1"># Assign to output</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">append_display_data</span><span class="p">(</span><span class="n">HTML</span><span class="p">(</span><span class="s2">"&lt;b&gt;USER:&lt;/b&gt; "</span> <span class="o">+</span> <span class="n">question</span><span class="p">))</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">append_display_data</span><span class="p">(</span><span class="n">HTML</span><span class="p">(</span><span class="s2">"&lt;b&gt;BLIP-2:&lt;/b&gt; "</span> <span class="o">+</span> <span class="n">generated_text</span><span class="p">))</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">append_display_data</span><span class="p">(</span><span class="n">HTML</span><span class="p">(</span><span class="s2">"&lt;br&gt;"</span><span class="p">))</span>
+
+<span class="c1"># Prepare widgets</span>
+<span class="n">in_text</span> <span class="o">=</span> <span class="n">widgets</span><span class="o">.</span><span class="n">Text</span><span class="p">()</span>
+<span class="n">in_text</span><span class="o">.</span><span class="n">continuous_update</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="n">in_text</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span><span class="n">text_eventhandler</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">)</span>
+<span class="n">output</span> <span class="o">=</span> <span class="n">widgets</span><span class="o">.</span><span class="n">Output</span><span class="p">()</span>
+<span class="n">memory</span> <span class="o">=</span> <span class="p">[]</span>
+
+<span class="c1"># Display chat box</span>
+<span class="n">display</span><span class="p">(</span>
+    <span class="n">widgets</span><span class="o">.</span><span class="n">VBox</span><span class="p">(</span>
+        <span class="n">children</span><span class="o">=</span><span class="p">[</span><span class="n">output</span><span class="p">,</span> <span class="n">in_text</span><span class="p">],</span>
+        <span class="n">layout</span><span class="o">=</span><span class="n">widgets</span><span class="o">.</span><span class="n">Layout</span><span class="p">(</span><span class="n">display</span><span class="o">=</span><span class="s2">"inline-flex"</span><span class="p">,</span> <span class="n">flex_flow</span><span class="o">=</span><span class="s2">"column-reverse"</span><span class="p">),</span>
+    <span class="p">)</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>VBox(children=(Output(), Text(value='', continuous_update=False)), layout=Layout(display='inline-flex', flex_f…</pre></div>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"labs",ch:"lab09"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab 5: Lab: Text Clustering and Topic Modeling · Code Labs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="labs">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">5</span>Lab 5</div>
+    <h1>Lab: Text Clustering and Topic Modeling</h1>
+    <div class="meta-row"><span class="pill">⏱ 6 min read</span><span class="pill">871 words</span><span class="pill">3 figures</span></div>
+  </header>
+  <article>
+
+<p><i>Clustering documents using a wide variety of language models.</i></p>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank"></a>
+<a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener" target="_blank"></a>
+<a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"></a>
+<a href="https://colab.research.google.com/github/HandsOnLLM/Hands-On-Large-Language-Models/blob/main/chapter05/Chapter%205%20-%20Text%20Clustering%20and%20Topic%20Modeling.ipynb" rel="noopener" target="_blank"></a></p>
+<hr/>
+<p>This notebook is for Chapter 5 of the <a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">Hands-On Large Language Models</a> book by <a href="https://www.linkedin.com/in/jalammar" rel="noopener" target="_blank">Jay Alammar</a> and <a href="https://www.linkedin.com/in/mgrootendorst/" rel="noopener" target="_blank">Maarten Grootendorst</a>.</p>
+<hr/>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">
+</a></p><h3 id="optional-installing-packages-on">[OPTIONAL] - Installing Packages on </h3>
+<p>If you are viewing this notebook on Google Colab (or any other cloud vendor), you need to <strong>uncomment and run</strong> the following codeblock to install the dependencies for this chapter:</p>
+<hr/>
+<p>💡 <strong>NOTE</strong>: We will want to use a GPU to run the examples in this notebook. In Google Colab, go to
+<strong>Runtime &gt; Change runtime type &gt; Hardware accelerator &gt; GPU &gt; GPU type &gt; T4</strong>.</p>
+<hr/><div class="codeblock codeblock-code"><pre><code><span class="c1"># %%capture</span>
+<span class="c1"># !pip install bertopic datasets openai datamapplot</span>
+</code></pre></div><h2 id="arxiv-articles-computation-and-language"><strong>ArXiv Articles: Computation and Language</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load data from huggingface</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"maartengr/arxiv_nlp"</span><span class="p">)[</span><span class="s2">"train"</span><span class="p">]</span>
+
+<span class="c1"># Extract metadata</span>
+<span class="n">abstracts</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">"Abstracts"</span><span class="p">])</span>
+<span class="n">titles</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">"Titles"</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/utils/_token.py:89: UserWarning: 
+The secret `HF_TOKEN` does not exist in your Colab secrets.
+To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session.
+You will be able to reuse this secret in all of your notebooks.
+Please note that authentication is recommended but still optional to access public models or datasets.
+  warnings.warn(
+</pre></div><h2 id="a-common-pipeline-for-text-clustering"><strong>A Common Pipeline for Text Clustering</strong></h2><h2 id="1-embedding-documents"><strong>1. Embedding Documents</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sentence_transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">SentenceTransformer</span>
+
+<span class="c1"># Create an embedding for each abstract</span>
+<span class="n">embedding_model</span> <span class="o">=</span> <span class="n">SentenceTransformer</span><span class="p">(</span><span class="s1">'thenlper/gte-small'</span><span class="p">)</span>
+<span class="n">embeddings</span> <span class="o">=</span> <span class="n">embedding_model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">show_progress_bar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Batches:   0%|          | 0/1405 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Check the dimensions of the resulting embeddings</span>
+<span class="n">embeddings</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>(44949, 384)</pre></div><h2 id="2-reducing-the-dimensionality-of-embeddings"><strong>2. Reducing the Dimensionality of Embeddings</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">umap</span><span class="w"> </span><span class="kn">import</span> <span class="n">UMAP</span>
+
+<span class="c1"># We reduce the input embeddings from 384 dimenions to 5 dimenions</span>
+<span class="n">umap_model</span> <span class="o">=</span> <span class="n">UMAP</span><span class="p">(</span>
+    <span class="n">n_components</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">min_dist</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">'cosine'</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
+<span class="p">)</span>
+<span class="n">reduced_embeddings</span> <span class="o">=</span> <span class="n">umap_model</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">embeddings</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/umap/umap_.py:1945: UserWarning: n_jobs value 1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(f"n_jobs value {self.n_jobs} overridden to 1 by setting random_state. Use no seed for parallelism.")
+</pre></div><h2 id="3-cluster-the-reduced-embeddings"><strong>3. Cluster the Reduced Embeddings</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">hdbscan</span><span class="w"> </span><span class="kn">import</span> <span class="n">HDBSCAN</span>
+
+<span class="c1"># We fit the model and extract the clusters</span>
+<span class="n">hdbscan_model</span> <span class="o">=</span> <span class="n">HDBSCAN</span><span class="p">(</span>
+    <span class="n">min_cluster_size</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">'euclidean'</span><span class="p">,</span> <span class="n">cluster_selection_method</span><span class="o">=</span><span class="s1">'eom'</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">reduced_embeddings</span><span class="p">)</span>
+<span class="n">clusters</span> <span class="o">=</span> <span class="n">hdbscan_model</span><span class="o">.</span><span class="n">labels_</span>
+
+<span class="c1"># How many clusters did we generate?</span>
+<span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">clusters</span><span class="p">))</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/joblib/externals/loky/backend/fork_exec.py:38: RuntimeWarning: os.fork() was called. os.fork() is incompatible with multithreaded code, and JAX is multithreaded, so this will likely lead to a deadlock.
+  pid = os.fork()
+</pre></div><div class="codeblock codeblock-output"><pre>156</pre></div><h2 id="inspecting-the-clusters"><strong>Inspecting the Clusters</strong></h2><p>Manually inspect the first three documents in cluster 0:</p><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="c1"># Print first three documents in cluster 0</span>
+<span class="n">cluster</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">clusters</span><span class="o">==</span><span class="n">cluster</span><span class="p">)[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">3</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">abstracts</span><span class="p">[</span><span class="n">index</span><span class="p">][:</span><span class="mi">300</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"... </span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>  This works aims to design a statistical machine translation from English text
+to American Sign Language (ASL). The system is based on Moses tool with some
+modifications and the results are synthesized through a 3D avatar for
+interpretation. First, we translate the input text to gloss, a written fo... 
+
+  Researches on signed languages still strongly dissociate lin- guistic issues
+related on phonological and phonetic aspects, and gesture studies for
+recognition and synthesis purposes. This paper focuses on the imbrication of
+motion and meaning for the analysis, synthesis and evaluation of sign lang... 
+
+  Modern computational linguistic software cannot produce important aspects of
+sign language translation. Using some researches we deduce that the majority of
+automatic sign language translation systems ignore many aspects when they
+generate animation; therefore the interpretation lost the truth inf... 
+
+</pre></div><p>Next, we reduce our embeddings to 2-dimensions so that we can plot them and get a rough understanding of the generated clusters.</p><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="c1"># Reduce 384-dimensional embeddings to 2 dimensions for easier visualization</span>
+<span class="n">reduced_embeddings</span> <span class="o">=</span> <span class="n">UMAP</span><span class="p">(</span>
+    <span class="n">n_components</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">min_dist</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">metric</span><span class="o">=</span><span class="s1">'cosine'</span><span class="p">,</span> <span class="n">random_state</span><span class="o">=</span><span class="mi">42</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">embeddings</span><span class="p">)</span>
+
+<span class="c1"># Create dataframe</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">reduced_embeddings</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"x"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"title"</span><span class="p">]</span> <span class="o">=</span> <span class="n">titles</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"cluster"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">clusters</span><span class="p">]</span>
+
+<span class="c1"># Select outliers and non-outliers (clusters)</span>
+<span class="n">clusters_df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="o">.</span><span class="n">cluster</span> <span class="o">!=</span> <span class="s2">"-1"</span><span class="p">,</span> <span class="p">:]</span>
+<span class="n">outliers_df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">df</span><span class="o">.</span><span class="n">cluster</span> <span class="o">==</span> <span class="s2">"-1"</span><span class="p">,</span> <span class="p">:]</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/umap/umap_.py:1945: UserWarning: n_jobs value 1 overridden to 1 by setting random_state. Use no seed for parallelism.
+  warn(f"n_jobs value {self.n_jobs} overridden to 1 by setting random_state. Use no seed for parallelism.")
+</pre></div><h3 id="static-plot">Static Plot</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="c1"># Plot outliers and non-outliers seperately</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span><span class="n">outliers_df</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">outliers_df</span><span class="o">.</span><span class="n">y</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="s2">"grey"</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">scatter</span><span class="p">(</span>
+    <span class="n">clusters_df</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">clusters_df</span><span class="o">.</span><span class="n">y</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="n">clusters_df</span><span class="o">.</span><span class="n">cluster</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span>
+    <span class="n">alpha</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">cmap</span><span class="o">=</span><span class="s1">'tab20b'</span>
+<span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s1">'off'</span><span class="p">)</span>
+<span class="c1"># plt.savefig("matplotlib.png", dpi=300)  # Uncomment to save the graph as a .png</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab05_1.webp"/></div></figure><h2 id="from-text-clustering-to-topic-modeling">From Text Clustering to Topic Modeling</h2><h2 id="bertopic-a-modular-topic-modeling-framework"><strong>BERTopic: A Modular Topic Modeling Framework</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">bertopic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BERTopic</span>
+
+<span class="c1"># Train our model with our previously defined models</span>
+<span class="n">topic_model</span> <span class="o">=</span> <span class="n">BERTopic</span><span class="p">(</span>
+    <span class="n">embedding_model</span><span class="o">=</span><span class="n">embedding_model</span><span class="p">,</span>
+    <span class="n">umap_model</span><span class="o">=</span><span class="n">umap_model</span><span class="p">,</span>
+    <span class="n">hdbscan_model</span><span class="o">=</span><span class="n">hdbscan_model</span><span class="p">,</span>
+    <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">embeddings</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>2024-04-24 10:38:31,273 - BERTopic - Dimensionality - Fitting the dimensionality reduction algorithm
+2024-04-24 10:39:22,540 - BERTopic - Dimensionality - Completed ✓
+2024-04-24 10:39:22,543 - BERTopic - Cluster - Start clustering the reduced embeddings
+2024-04-24 10:39:24,548 - BERTopic - Cluster - Completed ✓
+2024-04-24 10:39:24,563 - BERTopic - Representation - Extracting topics from clusters using representation models.
+2024-04-24 10:39:34,185 - BERTopic - Representation - Completed ✓
+</pre></div><p>Now, let's start exploring the topics that we got by running the code above.</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">get_topic_info</span><span class="p">()</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Topic</th>
+<th>Count</th>
+<th>Name</th>
+<th>Representation</th>
+<th>Representative_Docs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>-1</td>
+<td>14520</td>
+<td>-1_the_of_and_to</td>
+<td>[the, of, and, to, in, we, that, language, for...</td>
+<td>[  This paper presents new state-of-the-art mo...</td>
+</tr>
+<tr>
+<th>1</th>
+<td>0</td>
+<td>2290</td>
+<td>0_speech_asr_recognition_end</td>
+<td>[speech, asr, recognition, end, acoustic, spea...</td>
+<td>[  End-to-end models have achieved impressive ...</td>
+</tr>
+<tr>
+<th>2</th>
+<td>1</td>
+<td>1403</td>
+<td>1_medical_clinical_biomedical_patient</td>
+<td>[medical, clinical, biomedical, patient, healt...</td>
+<td>[  Recent years have seen particular interest ...</td>
+</tr>
+<tr>
+<th>3</th>
+<td>2</td>
+<td>1156</td>
+<td>2_sentiment_aspect_analysis_reviews</td>
+<td>[sentiment, aspect, analysis, reviews, opinion...</td>
+<td>[  Aspect-based sentiment analysis of review t...</td>
+</tr>
+<tr>
+<th>4</th>
+<td>3</td>
+<td>986</td>
+<td>3_translation_nmt_machine_neural</td>
+<td>[translation, nmt, machine, neural, bleu, engl...</td>
+<td>[  Neural machine translation (NMT) becomes a ...</td>
+</tr>
+<tr>
+<th>...</th>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+<td>...</td>
+</tr>
+<tr>
+<th>151</th>
+<td>150</td>
+<td>54</td>
+<td>150_coherence_discourse_paragraph_text</td>
+<td>[coherence, discourse, paragraph, text, cohesi...</td>
+<td>[  While there has been significant progress t...</td>
+</tr>
+<tr>
+<th>152</th>
+<td>151</td>
+<td>54</td>
+<td>151_prompt_prompts_optimization_prompting</td>
+<td>[prompt, prompts, optimization, prompting, llm...</td>
+<td>[  Prompt optimization aims to find the best p...</td>
+</tr>
+<tr>
+<th>153</th>
+<td>152</td>
+<td>53</td>
+<td>152_sentence_sts_embeddings_similarity</td>
+<td>[sentence, sts, embeddings, similarity, embedd...</td>
+<td>[  Sentence representation at the semantic lev...</td>
+</tr>
+<tr>
+<th>154</th>
+<td>153</td>
+<td>53</td>
+<td>153_counseling_mental_health_therapy</td>
+<td>[counseling, mental, health, therapy, psychoth...</td>
+<td>[  Mental health care poses an increasingly se...</td>
+</tr>
+<tr>
+<th>155</th>
+<td>154</td>
+<td>50</td>
+<td>154_backdoor_attacks_attack_triggers</td>
+<td>[backdoor, attacks, attack, triggers, poisoned...</td>
+<td>[  Deep neural networks (DNNs) and natural lan...</td>
+</tr>
+</tbody>
+</table></div><p>Hundreds of topics were generated using the default model! To get the top 10 keywords per topic as well as their c-TF-IDF weights, we can use the <code>get_topic()</code> function:</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">get_topic</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>[('speech', 0.028177697715245358),
+ ('asr', 0.018971184497453525),
+ ('recognition', 0.013457745472471012),
+ ('end', 0.00980445092749381),
+ ('acoustic', 0.009452082794507863),
+ ('speaker', 0.0068822647060204885),
+ ('audio', 0.006807649923681604),
+ ('the', 0.0063343444687017645),
+ ('error', 0.006320144717019838),
+ ('automatic', 0.006290216996043161)]</pre></div><p>We can use the <code>find_topics()</code> function to search for specific topics based on a search term. Let’s search for a topic about topic modeling:</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">find_topics</span><span class="p">(</span><span class="s2">"topic modeling"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>([22, -1, 1, 47, 32],
+ [0.95456535, 0.91173744, 0.9074769, 0.9067007, 0.90510106])</pre></div><p>It returns that topic 22 has a relatively high similarity (0.95) with our search term. If we then inspect the topic, we can see that it is indeed a topic about topic modeling:</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">get_topic</span><span class="p">(</span><span class="mi">22</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>[('topic', 0.06634619076655907),
+ ('topics', 0.035308535091932707),
+ ('lda', 0.016386314730705634),
+ ('latent', 0.013372311924864435),
+ ('document', 0.012973600191120576),
+ ('documents', 0.012383715497143821),
+ ('modeling', 0.011978375291037142),
+ ('dirichlet', 0.010078277589545706),
+ ('word', 0.008505619415413312),
+ ('allocation', 0.007930890698168108)]</pre></div><p>That seems like a topic that is, in part, characterized by the classic LDA technique. Let's see if the BERTopic paper was also assigned to topic 22:</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">topics_</span><span class="p">[</span><span class="n">titles</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="s1">'BERTopic: Neural topic modeling with a class-based TF-IDF procedure'</span><span class="p">)]</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>22</pre></div><p>It is! We expected it might be because there are non-LDA specific words in the topic describtion such as "clustering" and "topic".</p><h3 id="visualizations"><strong>Visualizations</strong></h3><p><strong>Visualize Documents</strong></p><div class="codeblock codeblock-code"><pre><code><span class="c1"># Visualize topics and documents</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">topic_model</span><span class="o">.</span><span class="n">visualize_documents</span><span class="p">(</span>
+    <span class="n">titles</span><span class="p">,</span>
+    <span class="n">reduced_embeddings</span><span class="o">=</span><span class="n">reduced_embeddings</span><span class="p">,</span>
+    <span class="n">width</span><span class="o">=</span><span class="mi">1200</span><span class="p">,</span>
+    <span class="n">hide_annotations</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="c1"># Update fonts of legend for easier visualization</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">update_layout</span><span class="p">(</span><span class="n">font</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mi">16</span><span class="p">))</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Output hidden; open in https://colab.research.google.com to view.</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Visualize barchart with ranked keywords</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">visualize_barchart</span><span class="p">()</span>
+
+<span class="c1"># Visualize relationships between topics</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">visualize_heatmap</span><span class="p">(</span><span class="n">n_clusters</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+
+<span class="c1"># Visualize the potential hierarchical structure of topics</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">visualize_hierarchy</span><span class="p">()</span>
+</code></pre></div><h2 id="representation-models"><strong>Representation Models</strong></h2><p>In these examples that follow, we will update our topic representations <strong>after</strong> having trained our model. This allows for quick iteration. If, however, you want to use a representation model at the start of training, you will need to run it as follows:</p>
+<div class="codeblock codeblock-code"><pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">bertopic.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeyBERTInspired</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bertopic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BERTopic</span>
+<span class="c1"># Create your representation model</span>
+<span class="n">representation_model</span> <span class="o">=</span> <span class="n">KeyBERTInspired</span><span class="p">()</span>
+<span class="c1"># Use the representation model in BERTopic on top of the default pipeline</span>
+<span class="n">topic_model</span> <span class="o">=</span> <span class="n">BERTopic</span><span class="p">(</span><span class="n">representation_model</span><span class="o">=</span><span class="n">representation_model</span><span class="p">)</span>
+</code></pre></div><p>To use the representation models, we are first going to duplicate our topic model such that easily show the differences between a model with and without representation model.</p><div class="codeblock codeblock-code"><pre><code><span class="c1"># Save original representations</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
+<span class="n">original_topics</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">topic_model</span><span class="o">.</span><span class="n">topic_representations_</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="k">def</span><span class="w"> </span><span class="nf">topic_differences</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">original_topics</span><span class="p">,</span> <span class="n">nr_topics</span><span class="o">=</span><span class="mi">5</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Show the differences in topic representations between two models """</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">"Topic"</span><span class="p">,</span> <span class="s2">"Original"</span><span class="p">,</span> <span class="s2">"Updated"</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">topic</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">nr_topics</span><span class="p">):</span>
+
+        <span class="c1"># Extract top 5 words per topic per model</span>
+        <span class="n">og_words</span> <span class="o">=</span> <span class="s2">" | "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">original_topics</span><span class="p">[</span><span class="n">topic</span><span class="p">]))[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">5</span><span class="p">])</span>
+        <span class="n">new_words</span> <span class="o">=</span> <span class="s2">" | "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">model</span><span class="o">.</span><span class="n">get_topic</span><span class="p">(</span><span class="n">topic</span><span class="p">)))[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">5</span><span class="p">])</span>
+        <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">df</span><span class="p">)]</span> <span class="o">=</span> <span class="p">[</span><span class="n">topic</span><span class="p">,</span> <span class="n">og_words</span><span class="p">,</span> <span class="n">new_words</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">df</span>
+</code></pre></div><h3 id="keybertinspired">KeyBERTInspired</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">bertopic.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeyBERTInspired</span>
+
+<span class="c1"># Update our topic representations using KeyBERTInspired</span>
+<span class="n">representation_model</span> <span class="o">=</span> <span class="n">KeyBERTInspired</span><span class="p">()</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">update_topics</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">representation_model</span><span class="o">=</span><span class="n">representation_model</span><span class="p">)</span>
+
+<span class="c1"># Show topic differences</span>
+<span class="n">topic_differences</span><span class="p">(</span><span class="n">topic_model</span><span class="p">,</span> <span class="n">original_topics</span><span class="p">)</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>speech | encoder | phonetic | language | trans...</td>
+</tr>
+<tr>
+<th>1</th>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>nlp | ehr | clinical | biomedical | language</td>
+</tr>
+<tr>
+<th>2</th>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>aspect | sentiment | aspects | sentiments | cl...</td>
+</tr>
+<tr>
+<th>3</th>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>translation | translating | translate | transl...</td>
+</tr>
+<tr>
+<th>4</th>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>summarization | summarizers | summaries | summ...</td>
+</tr>
+</tbody>
+</table></div><h3 id="maximal-marginal-relevance">Maximal Marginal Relevance</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">bertopic.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">MaximalMarginalRelevance</span>
+
+<span class="c1"># Update our topic representations to MaximalMarginalRelevance</span>
+<span class="n">representation_model</span> <span class="o">=</span> <span class="n">MaximalMarginalRelevance</span><span class="p">(</span><span class="n">diversity</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">update_topics</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">representation_model</span><span class="o">=</span><span class="n">representation_model</span><span class="p">)</span>
+
+<span class="c1"># Show topic differences</span>
+<span class="n">topic_differences</span><span class="p">(</span><span class="n">topic_model</span><span class="p">,</span> <span class="n">original_topics</span><span class="p">)</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>speech | asr | error | model | training</td>
+</tr>
+<tr>
+<th>1</th>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>clinical | biomedical | patient | healthcare |...</td>
+</tr>
+<tr>
+<th>2</th>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>sentiment | analysis | reviews | absa | polarity</td>
+</tr>
+<tr>
+<th>3</th>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>translation | nmt | bleu | parallel | multilin...</td>
+</tr>
+<tr>
+<th>4</th>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>summarization | document | extractive | rouge ...</td>
+</tr>
+</tbody>
+</table></div><h2 id="text-generation">Text Generation</h2><h3 id="flan-t5">Flan-T5</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bertopic.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">TextGeneration</span>
+
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"""I have a topic that contains the following documents:</span>
+<span class="s2">[DOCUMENTS]</span>
+
+<span class="s2">The topic is described by the following keywords: '[KEYWORDS]'.</span>
+
+<span class="s2">Based on the documents and keywords, what is this topic about?"""</span>
+
+<span class="c1"># Update our topic representations using Flan-T5</span>
+<span class="n">generator</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span><span class="s1">'text2text-generation'</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s1">'google/flan-t5-small'</span><span class="p">)</span>
+<span class="n">representation_model</span> <span class="o">=</span> <span class="n">TextGeneration</span><span class="p">(</span>
+    <span class="n">generator</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">doc_length</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">tokenizer</span><span class="o">=</span><span class="s2">"whitespace"</span>
+<span class="p">)</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">update_topics</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">representation_model</span><span class="o">=</span><span class="n">representation_model</span><span class="p">)</span>
+
+<span class="c1"># Show topic differences</span>
+<span class="n">topic_differences</span><span class="p">(</span><span class="n">topic_model</span><span class="p">,</span> <span class="n">original_topics</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>config.json:   0%|          | 0.00/1.40k [00:00</pre></div><div class="codeblock codeblock-output"><pre>model.safetensors:   0%|          | 0.00/308M [00:00</pre></div><div class="codeblock codeblock-output"><pre>generation_config.json:   0%|          | 0.00/147 [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer_config.json:   0%|          | 0.00/2.54k [00:00</pre></div><div class="codeblock codeblock-output"><pre>spiece.model:   0%|          | 0.00/792k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.json:   0%|          | 0.00/2.42M [00:00</pre></div><div class="codeblock codeblock-output"><pre>special_tokens_map.json:   0%|          | 0.00/2.20k [00:00</pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>Speech-to-description |  |  |  |</td>
+</tr>
+<tr>
+<th>1</th>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>Science/Tech |  |  |  |</td>
+</tr>
+<tr>
+<th>2</th>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>Review |  |  |  |</td>
+</tr>
+<tr>
+<th>3</th>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>Attention-based neural machine translation |  ...</td>
+</tr>
+<tr>
+<th>4</th>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>Summarization |  |  |  |</td>
+</tr>
+</tbody>
+</table></div><h3 id="openai">OpenAI</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">openai</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bertopic.representation</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAI</span>
+
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">I have a topic that contains the following documents:</span>
+<span class="s2">[DOCUMENTS]</span>
+
+<span class="s2">The topic is described by the following keywords: [KEYWORDS]</span>
+
+<span class="s2">Based on the information above, extract a short topic label in the following format:</span>
+<span class="s2">topic: &lt;short topic label&gt;</span>
+<span class="s2">"""</span>
+
+<span class="c1"># Update our topic representations using GPT-3.5</span>
+<span class="n">client</span> <span class="o">=</span> <span class="n">openai</span><span class="o">.</span><span class="n">OpenAI</span><span class="p">(</span><span class="n">api_key</span><span class="o">=</span><span class="s2">"YOUR_KEY_HERE"</span><span class="p">)</span>
+<span class="n">representation_model</span> <span class="o">=</span> <span class="n">OpenAI</span><span class="p">(</span>
+    <span class="n">client</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-3.5-turbo"</span><span class="p">,</span> <span class="n">exponential_backoff</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">chat</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span>
+<span class="p">)</span>
+<span class="n">topic_model</span><span class="o">.</span><span class="n">update_topics</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">representation_model</span><span class="o">=</span><span class="n">representation_model</span><span class="p">)</span>
+
+<span class="c1"># Show topic differences</span>
+<span class="n">topic_differences</span><span class="p">(</span><span class="n">topic_model</span><span class="p">,</span> <span class="n">original_topics</span><span class="p">)</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>Topic</th>
+<th>Original</th>
+<th>Updated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>0</td>
+<td>speech | asr | recognition | end | acoustic</td>
+<td>Leveraging External Data for Improving Low-Res...</td>
+</tr>
+<tr>
+<th>1</th>
+<td>1</td>
+<td>medical | clinical | biomedical | patient | he...</td>
+<td>Improved Representation Learning for Biomedica...</td>
+</tr>
+<tr>
+<th>2</th>
+<td>2</td>
+<td>sentiment | aspect | analysis | reviews | opinion</td>
+<td>"Advancements in Aspect-Based Sentiment Analys...</td>
+</tr>
+<tr>
+<th>3</th>
+<td>3</td>
+<td>translation | nmt | machine | neural | bleu</td>
+<td>Neural Machine Translation Enhancements</td>
+</tr>
+<tr>
+<th>4</th>
+<td>4</td>
+<td>summarization | summaries | summary | abstract...</td>
+<td>Document Summarization Techniques</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Visualize topics and documents</span>
+<span class="n">fig</span> <span class="o">=</span> <span class="n">topic_model</span><span class="o">.</span><span class="n">visualize_document_datamap</span><span class="p">(</span>
+    <span class="n">titles</span><span class="p">,</span>
+    <span class="n">topics</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">20</span><span class="p">)),</span>
+    <span class="n">reduced_embeddings</span><span class="o">=</span><span class="n">reduced_embeddings</span><span class="p">,</span>
+    <span class="n">width</span><span class="o">=</span><span class="mi">1200</span><span class="p">,</span>
+    <span class="n">label_font_size</span><span class="o">=</span><span class="mi">11</span><span class="p">,</span>
+    <span class="n">label_wrap_width</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
+    <span class="n">use_medoids</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"datamapplot.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">)</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab05_2.webp"/></div></figure><h2 id="bonus-word-cloud"><strong>BONUS</strong>: Word Cloud</h2>
+<p>Make sure to pip install <code>wordcloud</code> first in order to follow this bonus:</p><p>First, we need to make sure that each topic is described by a bit more words than just 10 as that would make for a much more interesting wordcloud.</p><div class="codeblock codeblock-code"><pre><code><span class="n">topic_model</span><span class="o">.</span><span class="n">update_topics</span><span class="p">(</span><span class="n">abstracts</span><span class="p">,</span> <span class="n">top_n_words</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
+</code></pre></div><p>Then, we can run the following code to generate the wordcloud for our topic modeling topic:</p><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">wordcloud</span><span class="w"> </span><span class="kn">import</span> <span class="n">WordCloud</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">create_wordcloud</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">topic</span><span class="p">):</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span><span class="mi">5</span><span class="p">))</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="p">{</span><span class="n">word</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">get_topic</span><span class="p">(</span><span class="n">topic</span><span class="p">)}</span>
+    <span class="n">wc</span> <span class="o">=</span> <span class="n">WordCloud</span><span class="p">(</span><span class="n">background_color</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span> <span class="n">max_words</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">1600</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">800</span><span class="p">)</span>
+    <span class="n">wc</span><span class="o">.</span><span class="n">generate_from_frequencies</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span><span class="n">wc</span><span class="p">,</span> <span class="n">interpolation</span><span class="o">=</span><span class="s2">"bilinear"</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+
+<span class="c1"># Show wordcloud</span>
+<span class="n">create_wordcloud</span><span class="p">(</span><span class="n">topic_model</span><span class="p">,</span> <span class="n">topic</span><span class="o">=</span><span class="mi">17</span><span class="p">)</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab05_3.webp"/></div></figure>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"labs",ch:"lab05"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

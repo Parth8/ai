@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab 4: Lab: Text Classification · Code Labs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="labs">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">4</span>Lab 4</div>
+    <h1>Lab: Text Classification</h1>
+    <div class="meta-row"><span class="pill">⏱ 2 min read</span><span class="pill">222 words</span></div>
+  </header>
+  <article>
+
+<p><i>Classifying text with both representative and generative models</i></p>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank"></a>
+<a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener" target="_blank"></a>
+<a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"></a>
+<a href="https://colab.research.google.com/github/HandsOnLLM/Hands-On-Large-Language-Models/blob/main/chapter04/Chapter%204%20-%20Text%20Classification.ipynb" rel="noopener" target="_blank"></a></p>
+<hr/>
+<p>This notebook is for Chapter 4 of the <a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">Hands-On Large Language Models</a> book by <a href="https://www.linkedin.com/in/jalammar" rel="noopener" target="_blank">Jay Alammar</a> and <a href="https://www.linkedin.com/in/mgrootendorst/" rel="noopener" target="_blank">Maarten Grootendorst</a>.</p>
+<hr/>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">
+</a></p><h3 id="optional-installing-packages-on">[OPTIONAL] - Installing Packages on </h3>
+<p>If you are viewing this notebook on Google Colab (or any other cloud vendor), you need to <strong>uncomment and run</strong> the following codeblock to install the dependencies for this chapter:</p>
+<hr/>
+<p>💡 <strong>NOTE</strong>: We will want to use a GPU to run the examples in this notebook. In Google Colab, go to
+<strong>Runtime &gt; Change runtime type &gt; Hardware accelerator &gt; GPU &gt; GPU type &gt; T4</strong>.</p>
+<hr/><div class="codeblock codeblock-code"><pre><code><span class="c1"># %%capture</span>
+<span class="c1"># !pip install "transformers==4.41.2" "sentence-transformers==3.0.1" openai</span>
+<span class="c1"># !pip install -U datasets</span>
+</code></pre></div><h2 id="data"><strong>Data</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="c1"># Load our data</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"rotten_tomatoes"</span><span class="p">)</span>
+<span class="n">data</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/utils/_token.py:88: UserWarning: 
+The secret `HF_TOKEN` does not exist in your Colab secrets.
+To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session.
+You will be able to reuse this secret in all of your notebooks.
+Please note that authentication is recommended but still optional to access public models or datasets.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-output"><pre>DatasetDict({
+    train: Dataset({
+        features: ['text', 'label'],
+        num_rows: 8530
+    })
+    validation: Dataset({
+        features: ['text', 'label'],
+        num_rows: 1066
+    })
+    test: Dataset({
+        features: ['text', 'label'],
+        num_rows: 1066
+    })
+})</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">data</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'text': ['the rock is destined to be the 21st century\'s new " conan " and that he\'s going to make a splash even greater than arnold schwarzenegger , jean-claud van damme or steven segal .',
+  'things really get weird , though not particularly scary : the movie is all portent and no content .'],
+ 'label': [1, 0]}</pre></div><h2 id="text-classification-with-representation-models"><strong>Text Classification with Representation Models</strong></h2><h2 id="using-a-task-specific-model"><strong>Using a Task-specific Model</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+
+<span class="c1"># Path to our HF model</span>
+<span class="n">model_path</span> <span class="o">=</span> <span class="s2">"cardiffnlp/twitter-roberta-base-sentiment-latest"</span>
+
+<span class="c1"># Load model into pipeline</span>
+<span class="n">pipe</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model_path</span><span class="p">,</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">model_path</span><span class="p">,</span>
+    <span class="n">return_all_scores</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">"cuda:0"</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/torch/_utils.py:831: UserWarning: TypedStorage is deprecated. It will be removed in the future and UntypedStorage will be the only storage class. This should only matter to you if you are using storages directly.  To access UntypedStorage directly, use tensor.untyped_storage() instead of tensor.storage()
+  return self.fget.__get__(instance, owner)()
+Some weights of the model checkpoint at cardiffnlp/twitter-roberta-base-sentiment-latest were not used when initializing RobertaForSequenceClassification: ['roberta.pooler.dense.bias', 'roberta.pooler.dense.weight']
+- This IS expected if you are initializing RobertaForSequenceClassification from the checkpoint of a model trained on another task or with another architecture (e.g. initializing a BertForSequenceClassification model from a BertForPreTraining model).
+- This IS NOT expected if you are initializing RobertaForSequenceClassification from the checkpoint of a model that you expect to be exactly identical (initializing a BertForSequenceClassification model from a BertForSequenceClassification model).
+/usr/local/lib/python3.10/dist-packages/transformers/pipelines/text_classification.py:104: UserWarning: `return_all_scores` is now deprecated,  if want a similar functionality use `top_k=None` instead of `return_all_scores=True` or `top_k=1` instead of `return_all_scores=False`.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers.pipelines.pt_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">KeyDataset</span>
+
+<span class="c1"># Run inference</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">output</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">pipe</span><span class="p">(</span><span class="n">KeyDataset</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">],</span> <span class="s2">"text"</span><span class="p">)),</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">])):</span>
+    <span class="n">negative_score</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"score"</span><span class="p">]</span>
+    <span class="n">positive_score</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="s2">"score"</span><span class="p">]</span>
+    <span class="n">assignment</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">([</span><span class="n">negative_score</span><span class="p">,</span> <span class="n">positive_score</span><span class="p">])</span>
+    <span class="n">y_pred</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">assignment</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">classification_report</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_performance</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Create and print the classification report"""</span>
+    <span class="n">performance</span> <span class="o">=</span> <span class="n">classification_report</span><span class="p">(</span>
+        <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span>
+        <span class="n">target_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"Negative Review"</span><span class="p">,</span> <span class="s2">"Positive Review"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">performance</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.76      0.88      0.81       533
+Positive Review       0.86      0.72      0.78       533
+
+       accuracy                           0.80      1066
+      macro avg       0.81      0.80      0.80      1066
+   weighted avg       0.81      0.80      0.80      1066
+
+</pre></div><h2 id="classification-tasks-that-leverage-embeddings"><strong>Classification Tasks that Leverage Embeddings</strong></h2><h3 id="supervised-classification">Supervised Classification</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sentence_transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">SentenceTransformer</span>
+
+<span class="c1"># Load model</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">SentenceTransformer</span><span class="p">(</span><span class="s1">'sentence-transformers/all-mpnet-base-v2'</span><span class="p">)</span>
+
+<span class="c1"># Convert text to embeddings</span>
+<span class="n">train_embeddings</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">show_progress_bar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">test_embeddings</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">show_progress_bar</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Batches:   0%|          | 0/267 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Batches:   0%|          | 0/34 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">train_embeddings</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>(8530, 768)</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.linear_model</span><span class="w"> </span><span class="kn">import</span> <span class="n">LogisticRegression</span>
+
+<span class="c1"># Train a Logistic Regression on our train embeddings</span>
+<span class="n">clf</span> <span class="o">=</span> <span class="n">LogisticRegression</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">42</span><span class="p">)</span>
+<span class="n">clf</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">train_embeddings</span><span class="p">,</span> <span class="n">data</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>LogisticRegression(random_state=42)</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Predict previously unseen instances</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="n">clf</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">test_embeddings</span><span class="p">)</span>
+<span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.85      0.86      0.85       533
+Positive Review       0.86      0.85      0.85       533
+
+       accuracy                           0.85      1066
+      macro avg       0.85      0.85      0.85      1066
+   weighted avg       0.85      0.85      0.85      1066
+
+</pre></div><p><strong>Tip!</strong> </p>
+<p>What would happen if we would not use a classifier at all? Instead, we can average the embeddings per class and apply cosine similarity to predict which classes match the documents best:</p><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">classification_report</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics.pairwise</span><span class="w"> </span><span class="kn">import</span> <span class="n">cosine_similarity</span>
+
+<span class="c1"># Average the embeddings of all documents in each target label</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">train_embeddings</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+<span class="n">averaged_target_embeddings</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="mi">768</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">values</span>
+
+<span class="c1"># Find the best matching embeddings between evaluation documents and target embeddings</span>
+<span class="n">sim_matrix</span> <span class="o">=</span> <span class="n">cosine_similarity</span><span class="p">(</span><span class="n">test_embeddings</span><span class="p">,</span> <span class="n">averaged_target_embeddings</span><span class="p">)</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">sim_matrix</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+<span class="c1"># Evaluate the model</span>
+<span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.85      0.84      0.84       533
+Positive Review       0.84      0.85      0.84       533
+
+       accuracy                           0.84      1066
+      macro avg       0.84      0.84      0.84      1066
+   weighted avg       0.84      0.84      0.84      1066
+
+</pre></div><h3 id="zero-shot-classification">Zero-shot Classification</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Create embeddings for our labels</span>
+<span class="n">label_embeddings</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">([</span><span class="s2">"A negative review"</span><span class="p">,</span>  <span class="s2">"A positive review"</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics.pairwise</span><span class="w"> </span><span class="kn">import</span> <span class="n">cosine_similarity</span>
+
+<span class="c1"># Find the best matching label for each document</span>
+<span class="n">sim_matrix</span> <span class="o">=</span> <span class="n">cosine_similarity</span><span class="p">(</span><span class="n">test_embeddings</span><span class="p">,</span> <span class="n">label_embeddings</span><span class="p">)</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">sim_matrix</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.78      0.77      0.78       533
+Positive Review       0.77      0.79      0.78       533
+
+       accuracy                           0.78      1066
+      macro avg       0.78      0.78      0.78      1066
+   weighted avg       0.78      0.78      0.78      1066
+
+</pre></div><p><strong>Tip!</strong> </p>
+<p>What would happen if you were to use different descriptions? Use <strong>"A very negative movie review"</strong> and <strong>"A very positive movie review"</strong> to see what happens!</p><h2 id="classification-with-generative-models"><strong>Classification with Generative Models</strong></h2><h3 id="encoder-decoder-models">Encoder-decoder Models</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load our model</span>
+<span class="n">pipe</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span>
+    <span class="s2">"text2text-generation"</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"google/flan-t5-small"</span><span class="p">,</span>
+    <span class="n">device</span><span class="o">=</span><span class="s2">"cuda:0"</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Prepare our data</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Is the following sentence positive or negative? "</span>
+<span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">example</span><span class="p">:</span> <span class="p">{</span><span class="s2">"t5"</span><span class="p">:</span> <span class="n">prompt</span> <span class="o">+</span> <span class="n">example</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]})</span>
+<span class="n">data</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>DatasetDict({
+    train: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 8530
+    })
+    validation: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 1066
+    })
+    test: Dataset({
+        features: ['text', 'label', 't5'],
+        num_rows: 1066
+    })
+})</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Run inference</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">output</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">pipe</span><span class="p">(</span><span class="n">KeyDataset</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">],</span> <span class="s2">"t5"</span><span class="p">)),</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">])):</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"generated_text"</span><span class="p">]</span>
+    <span class="n">y_pred</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">text</span> <span class="o">==</span> <span class="s2">"negative"</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.83      0.85      0.84       533
+Positive Review       0.85      0.83      0.84       533
+
+       accuracy                           0.84      1066
+      macro avg       0.84      0.84      0.84      1066
+   weighted avg       0.84      0.84      0.84      1066
+
+</pre></div><h3 id="chatgpt-for-classification">ChatGPT for Classification</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">openai</span>
+
+<span class="c1"># Create client</span>
+<span class="n">client</span> <span class="o">=</span> <span class="n">openai</span><span class="o">.</span><span class="n">OpenAI</span><span class="p">(</span><span class="n">api_key</span><span class="o">=</span><span class="s2">"YOUR_KEY_HERE"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="k">def</span><span class="w"> </span><span class="nf">chatgpt_generation</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">document</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-3.5-turbo-0125"</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate an output based on a prompt and an input document."""</span>
+    <span class="n">messages</span><span class="o">=</span><span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"You are a helpful assistant."</span>
+            <span class="p">},</span>
+        <span class="p">{</span>
+            <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span>
+            <span class="s2">"content"</span><span class="p">:</span>   <span class="n">prompt</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"[DOCUMENT]"</span><span class="p">,</span> <span class="n">document</span><span class="p">)</span>
+            <span class="p">}</span>
+    <span class="p">]</span>
+    <span class="n">chat_completion</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">chat</span><span class="o">.</span><span class="n">completions</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+      <span class="n">messages</span><span class="o">=</span><span class="n">messages</span><span class="p">,</span>
+      <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+      <span class="n">temperature</span><span class="o">=</span><span class="mi">0</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">chat_completion</span><span class="o">.</span><span class="n">choices</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">message</span><span class="o">.</span><span class="n">content</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Define a prompt template as a base</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="s2">"""Predict whether the following document is a positive or negative movie review:</span>
+
+<span class="s2">[DOCUMENT]</span>
+
+<span class="s2">If it is positive return 1 and if it is negative return 0. Do not give any other answers.</span>
+<span class="s2">"""</span>
+
+<span class="c1"># Predict the target using GPT</span>
+<span class="n">document</span> <span class="o">=</span> <span class="s2">"unpretentious , charming , quirky , original"</span>
+<span class="n">chatgpt_generation</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">document</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>'1'</pre></div><p>The next step would be to run one of OpenAI's model against the entire evaluation dataset. However, only run this when you have sufficient tokens as this will call the API for the entire test dataset (1066 records).</p><div class="codeblock codeblock-code"><pre><code><span class="c1"># You can skip this if you want to save your (free) credits</span>
+<span class="n">predictions</span> <span class="o">=</span> <span class="p">[</span><span class="n">chatgpt_generation</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span> <span class="k">for</span> <span class="n">doc</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"text"</span><span class="p">])]</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Extract predictions</span>
+<span class="n">y_pred</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">pred</span><span class="p">)</span> <span class="k">for</span> <span class="n">pred</span> <span class="ow">in</span> <span class="n">predictions</span><span class="p">]</span>
+
+<span class="c1"># Evaluate performance</span>
+<span class="n">evaluate_performance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">"test"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">y_pred</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>                 precision    recall  f1-score   support
+
+Negative Review       0.87      0.97      0.92       533
+Positive Review       0.96      0.86      0.91       533
+
+       accuracy                           0.91      1066
+      macro avg       0.92      0.91      0.91      1066
+   weighted avg       0.92      0.91      0.91      1066
+
+</pre></div>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"labs",ch:"lab04"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

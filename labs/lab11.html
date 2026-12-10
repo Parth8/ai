@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab 11: Lab: Fine-Tuning Representation Models for Classification · Code Labs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="labs">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">11</span>Lab 11</div>
+    <h1>Lab: Fine-Tuning Representation Models for Classification</h1>
+    <div class="meta-row"><span class="pill">⏱ 7 min read</span><span class="pill">201 words</span><span class="pill">1 figures</span></div>
+  </header>
+  <article>
+
+<p><i>Exploring the performance in classification of representation models.</i></p>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank"></a>
+<a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener" target="_blank"></a>
+<a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"></a>
+<a href="https://colab.research.google.com/github/HandsOnLLM/Hands-On-Large-Language-Models/blob/main/chapter11/Chapter%2011%20-%20Fine-Tuning%20BERT.ipynb" rel="noopener" target="_blank"></a></p>
+<hr/>
+<p>This notebook is for Chapter 11 of the <a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">Hands-On Large Language Models</a> book by <a href="https://www.linkedin.com/in/jalammar" rel="noopener" target="_blank">Jay Alammar</a> and <a href="https://www.linkedin.com/in/mgrootendorst/" rel="noopener" target="_blank">Maarten Grootendorst</a>.</p>
+<hr/>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">
+</a></p><h3 id="optional-installing-packages-on">[OPTIONAL] - Installing Packages on </h3>
+<p>If you are viewing this notebook on Google Colab (or any other cloud vendor), you need to <strong>uncomment and run</strong> the following codeblock to install the dependencies for this chapter:</p>
+<hr/>
+<p>💡 <strong>NOTE</strong>: We will want to use a GPU to run the examples in this notebook. In Google Colab, go to
+<strong>Runtime &gt; Change runtime type &gt; Hardware accelerator &gt; GPU &gt; GPU type &gt; T4</strong>.</p>
+<hr/><div class="codeblock codeblock-code"><pre><code><span class="c1"># %%capture</span>
+<span class="c1"># !pip install "datasets&gt;=2.18.0,&lt;3" transformers&gt;=4.38.2 sentence-transformers&gt;=2.5.1 setfit&gt;=1.0.3 accelerate&gt;=0.27.2 seqeval&gt;=1.2.2</span>
+</code></pre></div><h2 id="data"><strong>Data</strong></h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="c1"># Prepare data and splits</span>
+<span class="n">tomatoes</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"rotten_tomatoes"</span><span class="p">)</span>
+<span class="n">train_data</span><span class="p">,</span> <span class="n">test_data</span> <span class="o">=</span> <span class="n">tomatoes</span><span class="p">[</span><span class="s2">"train"</span><span class="p">],</span> <span class="n">tomatoes</span><span class="p">[</span><span class="s2">"test"</span><span class="p">]</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/utils/_token.py:89: UserWarning: 
+The secret `HF_TOKEN` does not exist in your Colab secrets.
+To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session.
+You will be able to reuse this secret in all of your notebooks.
+Please note that authentication is recommended but still optional to access public models or datasets.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-output"><pre>Downloading readme:   0%|          | 0.00/7.46k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading data:   0%|          | 0.00/699k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading data:   0%|          | 0.00/90.0k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading data:   0%|          | 0.00/92.2k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating train split:   0%|          | 0/8530 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating validation split:   0%|          | 0/1066 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating test split:   0%|          | 0/1066 [00:00</pre></div><h2 id="supervised-classification"><strong>Supervised Classification</strong></h2><h3 id="huggingface-trainer">HuggingFace Trainer</h3><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">AutoModelForSequenceClassification</span>
+
+<span class="c1"># Load Model and Tokenizer</span>
+<span class="n">model_id</span> <span class="o">=</span> <span class="s2">"bert-base-cased"</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">,</span> <span class="n">num_labels</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>config.json:   0%|          | 0.00/570 [00:00</pre></div><div class="codeblock codeblock-output"><pre>model.safetensors:   0%|          | 0.00/436M [00:00</pre></div><div class="codeblock codeblock-output"><pre>Some weights of BertForSequenceClassification were not initialized from the model checkpoint at bert-base-cased and are newly initialized: ['classifier.bias', 'classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+</pre></div><div class="codeblock codeblock-output"><pre>tokenizer_config.json:   0%|          | 0.00/49.0 [00:00</pre></div><div class="codeblock codeblock-output"><pre>vocab.txt:   0%|          | 0.00/213k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.json:   0%|          | 0.00/436k [00:00</pre></div><p>Tokenize our data.</p><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataCollatorWithPadding</span>
+
+<span class="c1"># Pad to the longest sequence in the batch</span>
+<span class="n">data_collator</span> <span class="o">=</span> <span class="n">DataCollatorWithPadding</span><span class="p">(</span><span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">preprocess_function</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+<span class="w">   </span><span class="sd">"""Tokenize input data"""</span>
+   <span class="k">return</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Tokenize train/test data</span>
+<span class="n">tokenized_train</span> <span class="o">=</span> <span class="n">train_data</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">preprocess_function</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">tokenized_test</span> <span class="o">=</span> <span class="n">test_data</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">preprocess_function</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/8530 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/1066 [00:00</pre></div><p>Define metrics.</p><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">evaluate</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_metrics</span><span class="p">(</span><span class="n">eval_pred</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Calculate F1 score"""</span>
+    <span class="n">logits</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">eval_pred</span>
+    <span class="n">predictions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="n">load_f1</span> <span class="o">=</span> <span class="n">evaluate</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"f1"</span><span class="p">)</span>
+    <span class="n">f1</span> <span class="o">=</span> <span class="n">load_f1</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">predictions</span><span class="o">=</span><span class="n">predictions</span><span class="p">,</span> <span class="n">references</span><span class="o">=</span><span class="n">labels</span><span class="p">)[</span><span class="s2">"f1"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"f1"</span><span class="p">:</span> <span class="n">f1</span><span class="p">}</span>
+</code></pre></div><p>Train model.</p><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingArguments</span><span class="p">,</span> <span class="n">Trainer</span>
+
+<span class="c1"># Training arguments for parameter tuning</span>
+<span class="n">training_args</span> <span class="o">=</span> <span class="n">TrainingArguments</span><span class="p">(</span>
+   <span class="s2">"model"</span><span class="p">,</span>
+   <span class="n">learning_rate</span><span class="o">=</span><span class="mf">2e-5</span><span class="p">,</span>
+   <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">per_device_eval_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+   <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+   <span class="n">save_strategy</span><span class="o">=</span><span class="s2">"epoch"</span><span class="p">,</span>
+   <span class="n">report_to</span><span class="o">=</span><span class="s2">"none"</span>
+<span class="p">)</span>
+
+<span class="c1"># Trainer which executes the training process</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+   <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+   <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+   <span class="n">train_dataset</span><span class="o">=</span><span class="n">tokenized_train</span><span class="p">,</span>
+   <span class="n">eval_dataset</span><span class="o">=</span><span class="n">tokenized_test</span><span class="p">,</span>
+   <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+   <span class="n">data_collator</span><span class="o">=</span><span class="n">data_collator</span><span class="p">,</span>
+   <span class="n">compute_metrics</span><span class="o">=</span><span class="n">compute_metrics</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>0.424000</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-output"><pre>TrainOutput(global_step=534, training_loss=0.4183677966228585, metrics={'train_runtime': 61.6658, 'train_samples_per_second': 138.326, 'train_steps_per_second': 8.66, 'total_flos': 227605451772240.0, 'train_loss': 0.4183677966228585, 'epoch': 1.0})</pre></div><p>Evaluate results.</p><div class="codeblock codeblock-code"><pre><code><span class="n">trainer</span><span class="o">.</span><span class="n">evaluate</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Downloading builder script:   0%|          | 0.00/6.77k [00:00</pre></div><div class="codeblock codeblock-output"><pre>{'eval_loss': 0.37090229988098145,
+ 'eval_f1': 0.8566073102155576,
+ 'eval_runtime': 3.1133,
+ 'eval_samples_per_second': 342.407,
+ 'eval_steps_per_second': 21.521,
+ 'epoch': 1.0}</pre></div><h3 id="freeze-layers">Freeze Layers</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load Model and Tokenizer</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">,</span> <span class="n">num_labels</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Some weights of BertForSequenceClassification were not initialized from the model checkpoint at bert-base-cased and are newly initialized: ['classifier.bias', 'classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Print layer names</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>bert.embeddings.word_embeddings.weight
+bert.embeddings.position_embeddings.weight
+bert.embeddings.token_type_embeddings.weight
+bert.embeddings.LayerNorm.weight
+bert.embeddings.LayerNorm.bias
+bert.encoder.layer.0.attention.self.query.weight
+bert.encoder.layer.0.attention.self.query.bias
+bert.encoder.layer.0.attention.self.key.weight
+bert.encoder.layer.0.attention.self.key.bias
+bert.encoder.layer.0.attention.self.value.weight
+bert.encoder.layer.0.attention.self.value.bias
+bert.encoder.layer.0.attention.output.dense.weight
+bert.encoder.layer.0.attention.output.dense.bias
+bert.encoder.layer.0.attention.output.LayerNorm.weight
+bert.encoder.layer.0.attention.output.LayerNorm.bias
+bert.encoder.layer.0.intermediate.dense.weight
+bert.encoder.layer.0.intermediate.dense.bias
+bert.encoder.layer.0.output.dense.weight
+bert.encoder.layer.0.output.dense.bias
+bert.encoder.layer.0.output.LayerNorm.weight
+bert.encoder.layer.0.output.LayerNorm.bias
+bert.encoder.layer.1.attention.self.query.weight
+bert.encoder.layer.1.attention.self.query.bias
+bert.encoder.layer.1.attention.self.key.weight
+bert.encoder.layer.1.attention.self.key.bias
+bert.encoder.layer.1.attention.self.value.weight
+bert.encoder.layer.1.attention.self.value.bias
+bert.encoder.layer.1.attention.output.dense.weight
+bert.encoder.layer.1.attention.output.dense.bias
+bert.encoder.layer.1.attention.output.LayerNorm.weight
+bert.encoder.layer.1.attention.output.LayerNorm.bias
+bert.encoder.layer.1.intermediate.dense.weight
+bert.encoder.layer.1.intermediate.dense.bias
+bert.encoder.layer.1.output.dense.weight
+bert.encoder.layer.1.output.dense.bias
+bert.encoder.layer.1.output.LayerNorm.weight
+bert.encoder.layer.1.output.LayerNorm.bias
+bert.encoder.layer.2.attention.self.query.weight
+bert.encoder.layer.2.attention.self.query.bias
+bert.encoder.layer.2.attention.self.key.weight
+bert.encoder.layer.2.attention.self.key.bias
+bert.encoder.layer.2.attention.self.value.weight
+bert.encoder.layer.2.attention.self.value.bias
+bert.encoder.layer.2.attention.output.dense.weight
+bert.encoder.layer.2.attention.output.dense.bias
+bert.encoder.layer.2.attention.output.LayerNorm.weight
+bert.encoder.layer.2.attention.output.LayerNorm.bias
+bert.encoder.layer.2.intermediate.dense.weight
+bert.encoder.layer.2.intermediate.dense.bias
+bert.encoder.layer.2.output.dense.weight
+bert.encoder.layer.2.output.dense.bias
+bert.encoder.layer.2.output.LayerNorm.weight
+bert.encoder.layer.2.output.LayerNorm.bias
+bert.encoder.layer.3.attention.self.query.weight
+bert.encoder.layer.3.attention.self.query.bias
+bert.encoder.layer.3.attention.self.key.weight
+bert.encoder.layer.3.attention.self.key.bias
+bert.encoder.layer.3.attention.self.value.weight
+bert.encoder.layer.3.attention.self.value.bias
+bert.encoder.layer.3.attention.output.dense.weight
+bert.encoder.layer.3.attention.output.dense.bias
+bert.encoder.layer.3.attention.output.LayerNorm.weight
+bert.encoder.layer.3.attention.output.LayerNorm.bias
+bert.encoder.layer.3.intermediate.dense.weight
+bert.encoder.layer.3.intermediate.dense.bias
+bert.encoder.layer.3.output.dense.weight
+bert.encoder.layer.3.output.dense.bias
+bert.encoder.layer.3.output.LayerNorm.weight
+bert.encoder.layer.3.output.LayerNorm.bias
+bert.encoder.layer.4.attention.self.query.weight
+bert.encoder.layer.4.attention.self.query.bias
+bert.encoder.layer.4.attention.self.key.weight
+bert.encoder.layer.4.attention.self.key.bias
+bert.encoder.layer.4.attention.self.value.weight
+bert.encoder.layer.4.attention.self.value.bias
+bert.encoder.layer.4.attention.output.dense.weight
+bert.encoder.layer.4.attention.output.dense.bias
+bert.encoder.layer.4.attention.output.LayerNorm.weight
+bert.encoder.layer.4.attention.output.LayerNorm.bias
+bert.encoder.layer.4.intermediate.dense.weight
+bert.encoder.layer.4.intermediate.dense.bias
+bert.encoder.layer.4.output.dense.weight
+bert.encoder.layer.4.output.dense.bias
+bert.encoder.layer.4.output.LayerNorm.weight
+bert.encoder.layer.4.output.LayerNorm.bias
+bert.encoder.layer.5.attention.self.query.weight
+bert.encoder.layer.5.attention.self.query.bias
+bert.encoder.layer.5.attention.self.key.weight
+bert.encoder.layer.5.attention.self.key.bias
+bert.encoder.layer.5.attention.self.value.weight
+bert.encoder.layer.5.attention.self.value.bias
+bert.encoder.layer.5.attention.output.dense.weight
+bert.encoder.layer.5.attention.output.dense.bias
+bert.encoder.layer.5.attention.output.LayerNorm.weight
+bert.encoder.layer.5.attention.output.LayerNorm.bias
+bert.encoder.layer.5.intermediate.dense.weight
+bert.encoder.layer.5.intermediate.dense.bias
+bert.encoder.layer.5.output.dense.weight
+bert.encoder.layer.5.output.dense.bias
+bert.encoder.layer.5.output.LayerNorm.weight
+bert.encoder.layer.5.output.LayerNorm.bias
+bert.encoder.layer.6.attention.self.query.weight
+bert.encoder.layer.6.attention.self.query.bias
+bert.encoder.layer.6.attention.self.key.weight
+bert.encoder.layer.6.attention.self.key.bias
+bert.encoder.layer.6.attention.self.value.weight
+bert.encoder.layer.6.attention.self.value.bias
+bert.encoder.layer.6.attention.output.dense.weight
+bert.encoder.layer.6.attention.output.dense.bias
+bert.encoder.layer.6.attention.output.LayerNorm.weight
+bert.encoder.layer.6.attention.output.LayerNorm.bias
+bert.encoder.layer.6.intermediate.dense.weight
+bert.encoder.layer.6.intermediate.dense.bias
+bert.encoder.layer.6.output.dense.weight
+bert.encoder.layer.6.output.dense.bias
+bert.encoder.layer.6.output.LayerNorm.weight
+bert.encoder.layer.6.output.LayerNorm.bias
+bert.encoder.layer.7.attention.self.query.weight
+bert.encoder.layer.7.attention.self.query.bias
+bert.encoder.layer.7.attention.self.key.weight
+bert.encoder.layer.7.attention.self.key.bias
+bert.encoder.layer.7.attention.self.value.weight
+bert.encoder.layer.7.attention.self.value.bias
+bert.encoder.layer.7.attention.output.dense.weight
+bert.encoder.layer.7.attention.output.dense.bias
+bert.encoder.layer.7.attention.output.LayerNorm.weight
+bert.encoder.layer.7.attention.output.LayerNorm.bias
+bert.encoder.layer.7.intermediate.dense.weight
+bert.e</pre></div><div class="codeblock codeblock-code"><pre><code><span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+
+     <span class="c1"># Trainable classification head</span>
+     <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"classifier"</span><span class="p">):</span>
+        <span class="n">param</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">True</span>
+
+      <span class="c1"># Freeze everything else</span>
+     <span class="k">else</span><span class="p">:</span>
+        <span class="n">param</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">False</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># We can check whether the model was correctly updated</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Parameter: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> ----- </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">requires_grad</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Parameter: bert.embeddings.word_embeddings.weight ----- False
+Parameter: bert.embeddings.position_embeddings.weight ----- False
+Parameter: bert.embeddings.token_type_embeddings.weight ----- False
+Parameter: bert.embeddings.LayerNorm.weight ----- False
+Parameter: bert.embeddings.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.0.attention.self.query.weight ----- False
+Parameter: bert.encoder.layer.0.attention.self.query.bias ----- False
+Parameter: bert.encoder.layer.0.attention.self.key.weight ----- False
+Parameter: bert.encoder.layer.0.attention.self.key.bias ----- False
+Parameter: bert.encoder.layer.0.attention.self.value.weight ----- False
+Parameter: bert.encoder.layer.0.attention.self.value.bias ----- False
+Parameter: bert.encoder.layer.0.attention.output.dense.weight ----- False
+Parameter: bert.encoder.layer.0.attention.output.dense.bias ----- False
+Parameter: bert.encoder.layer.0.attention.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.0.attention.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.0.intermediate.dense.weight ----- False
+Parameter: bert.encoder.layer.0.intermediate.dense.bias ----- False
+Parameter: bert.encoder.layer.0.output.dense.weight ----- False
+Parameter: bert.encoder.layer.0.output.dense.bias ----- False
+Parameter: bert.encoder.layer.0.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.0.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.1.attention.self.query.weight ----- False
+Parameter: bert.encoder.layer.1.attention.self.query.bias ----- False
+Parameter: bert.encoder.layer.1.attention.self.key.weight ----- False
+Parameter: bert.encoder.layer.1.attention.self.key.bias ----- False
+Parameter: bert.encoder.layer.1.attention.self.value.weight ----- False
+Parameter: bert.encoder.layer.1.attention.self.value.bias ----- False
+Parameter: bert.encoder.layer.1.attention.output.dense.weight ----- False
+Parameter: bert.encoder.layer.1.attention.output.dense.bias ----- False
+Parameter: bert.encoder.layer.1.attention.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.1.attention.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.1.intermediate.dense.weight ----- False
+Parameter: bert.encoder.layer.1.intermediate.dense.bias ----- False
+Parameter: bert.encoder.layer.1.output.dense.weight ----- False
+Parameter: bert.encoder.layer.1.output.dense.bias ----- False
+Parameter: bert.encoder.layer.1.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.1.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.2.attention.self.query.weight ----- False
+Parameter: bert.encoder.layer.2.attention.self.query.bias ----- False
+Parameter: bert.encoder.layer.2.attention.self.key.weight ----- False
+Parameter: bert.encoder.layer.2.attention.self.key.bias ----- False
+Parameter: bert.encoder.layer.2.attention.self.value.weight ----- False
+Parameter: bert.encoder.layer.2.attention.self.value.bias ----- False
+Parameter: bert.encoder.layer.2.attention.output.dense.weight ----- False
+Parameter: bert.encoder.layer.2.attention.output.dense.bias ----- False
+Parameter: bert.encoder.layer.2.attention.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.2.attention.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.2.intermediate.dense.weight ----- False
+Parameter: bert.encoder.layer.2.intermediate.dense.bias ----- False
+Parameter: bert.encoder.layer.2.output.dense.weight ----- False
+Parameter: bert.encoder.layer.2.output.dense.bias ----- False
+Parameter: bert.encoder.layer.2.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.2.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.3.attention.self.query.weight ----- False
+Parameter: bert.encoder.layer.3.attention.self.query.bias ----- False
+Parameter: bert.encoder.layer.3.attention.self.key.weight ----- False
+Parameter: bert.encoder.layer.3.attention.self.key.bias ----- False
+Parameter: bert.encoder.layer.3.attention.self.value.weight ----- False
+Parameter: bert.encoder.layer.3.attention.self.value.bias ----- False
+Parameter: bert.encoder.layer.3.attention.output.dense.weight ----- False
+Parameter: bert.encoder.layer.3.attention.output.dense.bias ----- False
+Parameter: bert.encoder.layer.3.attention.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.3.attention.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.3.intermediate.dense.weight ----- False
+Parameter: bert.encoder.layer.3.intermediate.dense.bias ----- False
+Parameter: bert.encoder.layer.3.output.dense.weight ----- False
+Parameter: bert.encoder.layer.3.output.dense.bias ----- False
+Parameter: bert.encoder.layer.3.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.3.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.4.attention.self.query.weight ----- False
+Parameter: bert.encoder.layer.4.attention.self.query.bias ----- False
+Parameter: bert.encoder.layer.4.attention.self.key.weight ----- False
+Parameter: bert.encoder.layer.4.attention.self.key.bias ----- False
+Parameter: bert.encoder.layer.4.attention.self.value.weight ----- False
+Parameter: bert.encoder.layer.4.attention.self.value.bias ----- False
+Parameter: bert.encoder.layer.4.attention.output.dense.weight ----- False
+Parameter: bert.encoder.layer.4.attention.output.dense.bias ----- False
+Parameter: bert.encoder.layer.4.attention.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.4.attention.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.4.intermediate.dense.weight ----- False
+Parameter: bert.encoder.layer.4.intermediate.dense.bias ----- False
+Parameter: bert.encoder.layer.4.output.dense.weight ----- False
+Parameter: bert.encoder.layer.4.output.dense.bias ----- False
+Parameter: bert.encoder.layer.4.output.LayerNorm.weight ----- False
+Parameter: bert.encoder.layer.4.output.LayerNorm.bias ----- False
+Parameter: bert.encoder.layer.5.attention.self.query.weight ----- False
+Parameter: bert.encode</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingArguments</span><span class="p">,</span> <span class="n">Trainer</span>
+
+<span class="c1"># Trainer which executes the training process</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+   <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+   <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+   <span class="n">train_dataset</span><span class="o">=</span><span class="n">tokenized_train</span><span class="p">,</span>
+   <span class="n">eval_dataset</span><span class="o">=</span><span class="n">tokenized_test</span><span class="p">,</span>
+   <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+   <span class="n">data_collator</span><span class="o">=</span><span class="n">data_collator</span><span class="p">,</span>
+   <span class="n">compute_metrics</span><span class="o">=</span><span class="n">compute_metrics</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>0.697000</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-output"><pre>TrainOutput(global_step=534, training_loss=0.6962381677234664, metrics={'train_runtime': 15.234, 'train_samples_per_second': 559.931, 'train_steps_per_second': 35.053, 'total_flos': 227605451772240.0, 'train_loss': 0.6962381677234664, 'epoch': 1.0})</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">trainer</span><span class="o">.</span><span class="n">evaluate</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'eval_loss': 0.6823198795318604,
+ 'eval_f1': 0.637704918032787,
+ 'eval_runtime': 2.7203,
+ 'eval_samples_per_second': 391.865,
+ 'eval_steps_per_second': 24.629,
+ 'epoch': 1.0}</pre></div><h3 id="freeze-blocks-1-5">Freeze blocks 1-5</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># We can check whether the model was correctly updated</span>
+<span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">()):</span>
+     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Parameter: </span><span class="si">{</span><span class="n">index</span><span class="si">}{</span><span class="n">name</span><span class="si">}</span><span class="s2"> ----- </span><span class="si">{</span><span class="n">param</span><span class="o">.</span><span class="n">requires_grad</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Parameter: 0bert.embeddings.word_embeddings.weight ----- False
+Parameter: 1bert.embeddings.position_embeddings.weight ----- False
+Parameter: 2bert.embeddings.token_type_embeddings.weight ----- False
+Parameter: 3bert.embeddings.LayerNorm.weight ----- False
+Parameter: 4bert.embeddings.LayerNorm.bias ----- False
+Parameter: 5bert.encoder.layer.0.attention.self.query.weight ----- False
+Parameter: 6bert.encoder.layer.0.attention.self.query.bias ----- False
+Parameter: 7bert.encoder.layer.0.attention.self.key.weight ----- False
+Parameter: 8bert.encoder.layer.0.attention.self.key.bias ----- False
+Parameter: 9bert.encoder.layer.0.attention.self.value.weight ----- False
+Parameter: 10bert.encoder.layer.0.attention.self.value.bias ----- False
+Parameter: 11bert.encoder.layer.0.attention.output.dense.weight ----- False
+Parameter: 12bert.encoder.layer.0.attention.output.dense.bias ----- False
+Parameter: 13bert.encoder.layer.0.attention.output.LayerNorm.weight ----- False
+Parameter: 14bert.encoder.layer.0.attention.output.LayerNorm.bias ----- False
+Parameter: 15bert.encoder.layer.0.intermediate.dense.weight ----- False
+Parameter: 16bert.encoder.layer.0.intermediate.dense.bias ----- False
+Parameter: 17bert.encoder.layer.0.output.dense.weight ----- False
+Parameter: 18bert.encoder.layer.0.output.dense.bias ----- False
+Parameter: 19bert.encoder.layer.0.output.LayerNorm.weight ----- False
+Parameter: 20bert.encoder.layer.0.output.LayerNorm.bias ----- False
+Parameter: 21bert.encoder.layer.1.attention.self.query.weight ----- False
+Parameter: 22bert.encoder.layer.1.attention.self.query.bias ----- False
+Parameter: 23bert.encoder.layer.1.attention.self.key.weight ----- False
+Parameter: 24bert.encoder.layer.1.attention.self.key.bias ----- False
+Parameter: 25bert.encoder.layer.1.attention.self.value.weight ----- False
+Parameter: 26bert.encoder.layer.1.attention.self.value.bias ----- False
+Parameter: 27bert.encoder.layer.1.attention.output.dense.weight ----- False
+Parameter: 28bert.encoder.layer.1.attention.output.dense.bias ----- False
+Parameter: 29bert.encoder.layer.1.attention.output.LayerNorm.weight ----- False
+Parameter: 30bert.encoder.layer.1.attention.output.LayerNorm.bias ----- False
+Parameter: 31bert.encoder.layer.1.intermediate.dense.weight ----- False
+Parameter: 32bert.encoder.layer.1.intermediate.dense.bias ----- False
+Parameter: 33bert.encoder.layer.1.output.dense.weight ----- False
+Parameter: 34bert.encoder.layer.1.output.dense.bias ----- False
+Parameter: 35bert.encoder.layer.1.output.LayerNorm.weight ----- False
+Parameter: 36bert.encoder.layer.1.output.LayerNorm.bias ----- False
+Parameter: 37bert.encoder.layer.2.attention.self.query.weight ----- False
+Parameter: 38bert.encoder.layer.2.attention.self.query.bias ----- False
+Parameter: 39bert.encoder.layer.2.attention.self.key.weight ----- False
+Parameter: 40bert.encoder.layer.2.attention.self.key.bias ----- False
+Parameter: 41bert.encoder.layer.2.attention.self.value.weight ----- False
+Parameter: 42bert.encoder.layer.2.attention.self.value.bias ----- False
+Parameter: 43bert.encoder.layer.2.attention.output.dense.weight ----- False
+Parameter: 44bert.encoder.layer.2.attention.output.dense.bias ----- False
+Parameter: 45bert.encoder.layer.2.attention.output.LayerNorm.weight ----- False
+Parameter: 46bert.encoder.layer.2.attention.output.LayerNorm.bias ----- False
+Parameter: 47bert.encoder.layer.2.intermediate.dense.weight ----- False
+Parameter: 48bert.encoder.layer.2.intermediate.dense.bias ----- False
+Parameter: 49bert.encoder.layer.2.output.dense.weight ----- False
+Parameter: 50bert.encoder.layer.2.output.dense.bias ----- False
+Parameter: 51bert.encoder.layer.2.output.LayerNorm.weight ----- False
+Parameter: 52bert.encoder.layer.2.output.LayerNorm.bias ----- False
+Parameter: 53bert.encoder.layer.3.attention.self.query.weight ----- False
+Parameter: 54bert.encoder.layer.3.attention.self.query.bias ----- False
+Parameter: 55bert.encoder.layer.3.attention.self.key.weight ----- False
+Parameter: 56bert.encoder.layer.3.attention.self.key.bias ----- False
+Parameter: 57bert.encoder.layer.3.attention.self.value.weight ----- False
+Parameter: 58bert.encoder.layer.3.attention.self.value.bias ----- False
+Parameter: 59bert.encoder.layer.3.attention.output.dense.weight ----- False
+Parameter: 60bert.encoder.layer.3.attention.output.dense.bias ----- False
+Parameter: 61bert.encoder.layer.3.attention.output.LayerNorm.weight ----- False
+Parameter: 62bert.encoder.layer.3.attention.output.LayerNorm.bias ----- False
+Parameter: 63bert.encoder.layer.3.intermediate.dense.weight ----- False
+Parameter: 64bert.encoder.layer.3.intermediate.dense.bias ----- False
+Parameter: 65bert.encoder.layer.3.output.dense.weight ----- False
+Parameter: 66bert.encoder.layer.3.output.dense.bias ----- False
+Parameter: 67bert.encoder.layer.3.output.LayerNorm.weight ----- False
+Parameter: 68bert.encoder.layer.3.output.LayerNorm.bias ----- False
+Parameter: 69bert.encoder.layer.4.attention.self.query.weight ----- False
+Parameter: 70bert.encoder.layer.4.attention.self.query.bias ----- False
+Parameter: 71bert.encoder.layer.4.attention.self.key.weight ----- False
+Parameter: 72bert.encoder.layer.4.attention.self.key.bias ----- False
+Parameter: 73bert.encoder.layer.4.attention.self.value.weight ----- False
+Parameter: 74bert.encoder.layer.4.attention.self.value.bias ----- False
+Parameter: 75bert.encoder.layer.4.attention.output.dense.weight ----- False
+Parameter: 76bert.encoder.layer.4.attention.output.dense.bias ----- False
+Parameter: 77bert.encoder.layer.4.attention.output.LayerNorm.weight ----- False
+Parameter: 78bert.encoder.layer.4.attention.output.LayerNorm.bias ----- False
+Parameter: 79bert.encoder.layer.4.intermediate.dense.weight ----- False
+Parameter: 80bert.encoder.layer.4.intermediate.dense.bias ----- False
+Parameter: 81bert.encoder.layer.4.output.dense.weight ----- False
+Parameter: 82bert.encoder.layer.4.output.dense.bias ----- False
+Parameter: 83bert.encoder.layer.4.output.LayerNorm.weight ----- False
+Pa</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load model</span>
+<span class="n">model_id</span> <span class="o">=</span> <span class="s2">"bert-base-cased"</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">,</span> <span class="n">num_labels</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span>
+
+<span class="c1"># Encoder block 10 starts at index 165 and</span>
+<span class="c1"># we freeze everything before that block</span>
+<span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">()):</span>
+    <span class="k">if</span> <span class="n">index</span> <span class="o">&lt;</span> <span class="mi">165</span><span class="p">:</span>
+        <span class="n">param</span><span class="o">.</span><span class="n">requires_grad</span> <span class="o">=</span> <span class="kc">False</span>
+
+<span class="c1"># Trainer which executes the training process</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+   <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+   <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+   <span class="n">train_dataset</span><span class="o">=</span><span class="n">tokenized_train</span><span class="p">,</span>
+   <span class="n">eval_dataset</span><span class="o">=</span><span class="n">tokenized_test</span><span class="p">,</span>
+   <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+   <span class="n">data_collator</span><span class="o">=</span><span class="n">data_collator</span><span class="p">,</span>
+   <span class="n">compute_metrics</span><span class="o">=</span><span class="n">compute_metrics</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">evaluate</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Some weights of BertForSequenceClassification were not initialized from the model checkpoint at bert-base-cased and are newly initialized: ['classifier.bias', 'classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+</pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>0.474600</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-output"><pre>{'eval_loss': 0.4092540740966797,
+ 'eval_f1': 0.8141086749285034,
+ 'eval_runtime': 2.7437,
+ 'eval_samples_per_second': 388.523,
+ 'eval_steps_per_second': 24.419,
+ 'epoch': 1.0}</pre></div><h3 id="bonus-freeze-blocks">[BONUS] Freeze blocks</h3><div class="codeblock codeblock-code"><pre><code><span class="c1"># scores = []</span>
+<span class="c1"># for index in range(12):</span>
+<span class="c1">#     # Re-load model</span>
+<span class="c1">#     model = AutoModelForSequenceClassification.from_pretrained("bert-base-cased", num_labels=2)</span>
+<span class="c1">#     tokenizer = AutoTokenizer.from_pretrained("bert-base-cased")</span>
+
+<span class="c1">#     # Freeze encoder blocks 0-index</span>
+<span class="c1">#     for name, param in model.named_parameters():</span>
+<span class="c1">#         if "layer" in name:</span>
+<span class="c1">#             layer_nr = int(name.split("layer")[1].split(".")[1])</span>
+<span class="c1">#             if layer_nr &lt;= index:</span>
+<span class="c1">#                 param.requires_grad = False</span>
+<span class="c1">#         else:</span>
+<span class="c1">#             param.requires_grad = True</span>
+
+<span class="c1">#     # Train</span>
+<span class="c1">#     trainer = Trainer(</span>
+<span class="c1">#       model=model,</span>
+<span class="c1">#       args=training_args,</span>
+<span class="c1">#       train_dataset=tokenized_train,</span>
+<span class="c1">#       eval_dataset=tokenized_test,</span>
+<span class="c1">#       tokenizer=tokenizer,</span>
+<span class="c1">#       data_collator=data_collator,</span>
+<span class="c1">#       compute_metrics=compute_metrics,</span>
+<span class="c1">#     )</span>
+<span class="c1">#     trainer.train()</span>
+
+<span class="c1">#     # Evaluate</span>
+<span class="c1">#     score = trainer.evaluate()["eval_f1"]</span>
+<span class="c1">#     scores.append(score)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># scores</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>[0.8541862652869239,
+ 0.8525519848771267,
+ 0.8514664143803217,
+ 0.8506616257088847,
+ 0.8398104265402844,
+ 0.8391345249294448,
+ 0.8377358490566037,
+ 0.8433962264150944,
+ 0.8258801141769743,
+ 0.816247582205029,
+ 0.7917485265225934,
+ 0.7019400352733686]</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># import matplotlib.pyplot as plt</span>
+<span class="c1"># import numpy as np</span>
+
+<span class="c1"># # Create Figure</span>
+<span class="c1"># plt.figure(figsize=(8,4))</span>
+
+<span class="c1"># # Prepare Data</span>
+<span class="c1"># x = [f"0-{index}" for index in range(12)]</span>
+<span class="c1"># x[0] = "None"</span>
+<span class="c1"># x[-1] = "All"</span>
+<span class="c1"># y = [</span>
+<span class="c1">#     0.8541862652869239,</span>
+<span class="c1">#     0.8525519848771267,</span>
+<span class="c1">#     0.8514664143803217,</span>
+<span class="c1">#     0.8506616257088847,</span>
+<span class="c1">#     0.8398104265402844,</span>
+<span class="c1">#     0.8391345249294448,</span>
+<span class="c1">#     0.8377358490566037,</span>
+<span class="c1">#     0.8433962264150944,</span>
+<span class="c1">#     0.8258801141769743,</span>
+<span class="c1">#     0.816247582205029,</span>
+<span class="c1">#     0.7917485265225934,</span>
+<span class="c1">#     0.7019400352733686</span>
+<span class="c1"># ][::-1]</span>
+
+<span class="c1"># # Stylize Figure</span>
+<span class="c1"># plt.grid(color='#ECEFF1')</span>
+<span class="c1"># plt.axvline(x=4, color="#EC407A", linestyle="--")</span>
+<span class="c1"># plt.title("Effect of Frozen Encoder Blocks on Training Performance")</span>
+<span class="c1"># plt.ylabel("F1-score")</span>
+<span class="c1"># plt.xlabel("Trainable encoder blocks")</span>
+
+<span class="c1"># # Plot Data</span>
+<span class="c1"># plt.plot(x, y, color="black")</span>
+
+<span class="c1"># # Additional Annotation</span>
+<span class="c1"># plt.annotate(</span>
+<span class="c1">#     'Performance stabilizing',</span>
+<span class="c1">#     xy=(4, y[4]),</span>
+<span class="c1">#     xytext=(4.5, y[4]-.05),</span>
+<span class="c1">#     arrowprops=dict(</span>
+<span class="c1">#         arrowstyle="-|&gt;",</span>
+<span class="c1">#         connectionstyle="arc3",</span>
+<span class="c1">#         color="#00ACC1")</span>
+<span class="c1"># )</span>
+<span class="c1"># plt.savefig("multiple_frozen_blocks.png", dpi=300, bbox_inches='tight')</span>
+</code></pre></div><figure><div class="figure"><img alt="Notebook output" loading="lazy" src="img/lab11_1.webp"/></div></figure><h2 id="few-shot-classification">Few-shot Classification</h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">setfit</span><span class="w"> </span><span class="kn">import</span> <span class="n">sample_dataset</span>
+
+<span class="c1"># We simulate a few-shot setting by sampling 16 examples per class</span>
+<span class="n">sampled_train_data</span> <span class="o">=</span> <span class="n">sample_dataset</span><span class="p">(</span><span class="n">tomatoes</span><span class="p">[</span><span class="s2">"train"</span><span class="p">],</span> <span class="n">num_samples</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">setfit</span><span class="w"> </span><span class="kn">import</span> <span class="n">SetFitModel</span>
+
+<span class="c1"># Load a pre-trained SentenceTransformer model</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">SetFitModel</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"sentence-transformers/all-mpnet-base-v2"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/ipykernel/ipkernel.py:283: DeprecationWarning: `should_run_async` will not call `transform_cell` automatically in the future. Please pass the result to `transformed_cell` argument and any exception that happen during thetransform in `preprocessing_exc_tuple` in IPython 7.17 and above.
+  and should_run_async(code)
+/usr/local/lib/python3.10/dist-packages/huggingface_hub/file_download.py:1132: FutureWarning: `resume_download` is deprecated and will be removed in version 1.0.0. Downloads always resume when possible. If you want to force a new download, use `force_download=True`.
+  warnings.warn(
+model_head.pkl not found on HuggingFace Hub, initialising classification head with random weights. You should TRAIN this model on a downstream task to use it for predictions and inference.
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">setfit</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingArguments</span> <span class="k">as</span> <span class="n">SetFitTrainingArguments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">setfit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Trainer</span> <span class="k">as</span> <span class="n">SetFitTrainer</span>
+
+<span class="c1"># Define training arguments</span>
+<span class="n">args</span> <span class="o">=</span> <span class="n">SetFitTrainingArguments</span><span class="p">(</span>
+    <span class="n">num_epochs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="c1"># The number of epochs to use for contrastive learning</span>
+    <span class="n">num_iterations</span><span class="o">=</span><span class="mi">20</span>  <span class="c1"># The number of text pairs to generate</span>
+<span class="p">)</span>
+<span class="n">args</span><span class="o">.</span><span class="n">eval_strategy</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">evaluation_strategy</span>
+
+<span class="c1"># Create trainer</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SetFitTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">args</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">sampled_train_data</span><span class="p">,</span>
+    <span class="n">eval_dataset</span><span class="o">=</span><span class="n">test_data</span><span class="p">,</span>
+    <span class="n">metric</span><span class="o">=</span><span class="s2">"f1"</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/32 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># from setfit import SetFitTrainer</span>
+
+<span class="c1"># # Create trainer</span>
+<span class="c1"># trainer = SetFitTrainer(</span>
+<span class="c1">#     model=model,</span>
+<span class="c1">#     train_dataset=sampled_train_data,</span>
+<span class="c1">#     eval_dataset=test_data,</span>
+<span class="c1">#     metric="f1",</span>
+<span class="c1">#     num_epochs=3, # The number of epochs to use for contrastive learning</span>
+<span class="c1"># )</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Training loop</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>***** Running training *****
+  Num unique pairs = 1280
+  Batch size = 16
+  Num epochs = 3
+  Total optimization steps = 240
+</pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+</tbody>
+</table></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Evaluate the model on our test data</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">evaluate</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>***** Running evaluation *****
+</pre></div><div class="codeblock codeblock-output"><pre>{'f1': 0.8363988383349468}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">model</span><span class="o">.</span><span class="n">model_head</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/ipykernel/ipkernel.py:283: DeprecationWarning: `should_run_async` will not call `transform_cell` automatically in the future. Please pass the result to `transformed_cell` argument and any exception that happen during thetransform in `preprocessing_exc_tuple` in IPython 7.17 and above.
+  and should_run_async(code)
+</pre></div><div class="codeblock codeblock-output"><pre>LogisticRegression()</pre></div><h2 id="mlm">MLM</h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">AutoModelForMaskedLM</span>
+
+<span class="c1"># Load model for Masked Language Modeling (MLM)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForMaskedLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"bert-base-cased"</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"bert-base-cased"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Some weights of the model checkpoint at bert-base-cased were not used when initializing BertForMaskedLM: ['bert.pooler.dense.bias', 'bert.pooler.dense.weight', 'cls.seq_relationship.bias', 'cls.seq_relationship.weight']
+- This IS expected if you are initializing BertForMaskedLM from the checkpoint of a model trained on another task or with another architecture (e.g. initializing a BertForSequenceClassification model from a BertForPreTraining model).
+- This IS NOT expected if you are initializing BertForMaskedLM from the checkpoint of a model that you expect to be exactly identical (initializing a BertForSequenceClassification model from a BertForSequenceClassification model).
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="k">def</span><span class="w"> </span><span class="nf">preprocess_function</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+   <span class="k">return</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">"text"</span><span class="p">],</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Tokenize data</span>
+<span class="n">tokenized_train</span> <span class="o">=</span> <span class="n">train_data</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">preprocess_function</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">tokenized_train</span> <span class="o">=</span> <span class="n">tokenized_train</span><span class="o">.</span><span class="n">remove_columns</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span>
+<span class="n">tokenized_test</span> <span class="o">=</span> <span class="n">test_data</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">preprocess_function</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">tokenized_test</span> <span class="o">=</span> <span class="n">tokenized_test</span><span class="o">.</span><span class="n">remove_columns</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/8530 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/1066 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataCollatorForLanguageModeling</span>
+
+<span class="c1"># Masking Tokens</span>
+<span class="n">data_collator</span> <span class="o">=</span> <span class="n">DataCollatorForLanguageModeling</span><span class="p">(</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+    <span class="n">mlm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">mlm_probability</span><span class="o">=</span><span class="mf">0.15</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># from transformers import DataCollatorForWholeWordMask</span>
+
+<span class="c1"># # Masking Whole Words</span>
+<span class="c1"># data_collator = DataCollatorForWholeWordMask(</span>
+<span class="c1">#     tokenizer=tokenizer,</span>
+<span class="c1">#     mlm=True,</span>
+<span class="c1">#     mlm_probability=0.15</span>
+<span class="c1"># )</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Training arguments for parameter tuning</span>
+<span class="n">training_args</span> <span class="o">=</span> <span class="n">TrainingArguments</span><span class="p">(</span>
+   <span class="s2">"model"</span><span class="p">,</span>
+   <span class="n">learning_rate</span><span class="o">=</span><span class="mf">2e-5</span><span class="p">,</span>
+   <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">per_device_eval_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+   <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+   <span class="n">save_strategy</span><span class="o">=</span><span class="s2">"epoch"</span><span class="p">,</span>
+   <span class="n">report_to</span><span class="o">=</span><span class="s2">"none"</span>
+<span class="p">)</span>
+
+
+<span class="c1"># Initialize Trainer</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">tokenized_train</span><span class="p">,</span>
+    <span class="n">eval_dataset</span><span class="o">=</span><span class="n">tokenized_test</span><span class="p">,</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+    <span class="n">data_collator</span><span class="o">=</span><span class="n">data_collator</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Save pre-trained tokenizer</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">save_pretrained</span><span class="p">(</span><span class="s2">"mlm"</span><span class="p">)</span>
+
+<span class="c1"># Train model</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+
+<span class="c1"># Save updated model</span>
+<span class="n">model</span><span class="o">.</span><span class="n">save_pretrained</span><span class="p">(</span><span class="s2">"mlm"</span><span class="p">)</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>2.601700</td>
+</tr>
+<tr>
+<td>1000</td>
+<td>2.377500</td>
+</tr>
+<tr>
+<td>1500</td>
+<td>2.313100</td>
+</tr>
+<tr>
+<td>2000</td>
+<td>2.187500</td>
+</tr>
+<tr>
+<td>2500</td>
+<td>2.150400</td>
+</tr>
+<tr>
+<td>3000</td>
+<td>2.096100</td>
+</tr>
+<tr>
+<td>3500</td>
+<td>2.059500</td>
+</tr>
+<tr>
+<td>4000</td>
+<td>1.990300</td>
+</tr>
+<tr>
+<td>4500</td>
+<td>1.986100</td>
+</tr>
+<tr>
+<td>5000</td>
+<td>1.958500</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+
+<span class="c1"># Load and create predictions</span>
+<span class="n">mask_filler</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span><span class="s2">"fill-mask"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"bert-base-cased"</span><span class="p">)</span>
+<span class="n">preds</span> <span class="o">=</span> <span class="n">mask_filler</span><span class="p">(</span><span class="s2">"What a horrible [MASK]!"</span><span class="p">)</span>
+
+<span class="c1"># Print results</span>
+<span class="k">for</span> <span class="n">pred</span> <span class="ow">in</span> <span class="n">preds</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt;&gt;&gt; </span><span class="si">{</span><span class="n">pred</span><span class="p">[</span><span class="s1">'sequence'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/ipykernel/ipkernel.py:283: DeprecationWarning: `should_run_async` will not call `transform_cell` automatically in the future. Please pass the result to `transformed_cell` argument and any exception that happen during thetransform in `preprocessing_exc_tuple` in IPython 7.17 and above.
+  and should_run_async(code)
+Some weights of the model checkpoint at bert-base-cased were not used when initializing BertForMaskedLM: ['bert.pooler.dense.bias', 'bert.pooler.dense.weight', 'cls.seq_relationship.bias', 'cls.seq_relationship.weight']
+- This IS expected if you are initializing BertForMaskedLM from the checkpoint of a model trained on another task or with another architecture (e.g. initializing a BertForSequenceClassification model from a BertForPreTraining model).
+- This IS NOT expected if you are initializing BertForMaskedLM from the checkpoint of a model that you expect to be exactly identical (initializing a BertForSequenceClassification model from a BertForSequenceClassification model).
+</pre></div><div class="codeblock codeblock-output"><pre>&gt;&gt;&gt; What a horrible idea!
+&gt;&gt;&gt; What a horrible dream!
+&gt;&gt;&gt; What a horrible thing!
+&gt;&gt;&gt; What a horrible day!
+&gt;&gt;&gt; What a horrible thought!
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Load and create predictions</span>
+<span class="n">mask_filler</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span><span class="s2">"fill-mask"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"mlm"</span><span class="p">)</span>
+<span class="n">preds</span> <span class="o">=</span> <span class="n">mask_filler</span><span class="p">(</span><span class="s2">"What a horrible [MASK]!"</span><span class="p">)</span>
+
+<span class="c1"># Print results</span>
+<span class="k">for</span> <span class="n">pred</span> <span class="ow">in</span> <span class="n">preds</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"&gt;&gt;&gt; </span><span class="si">{</span><span class="n">pred</span><span class="p">[</span><span class="s1">'sequence'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>&gt;&gt;&gt; What a horrible movie!
+&gt;&gt;&gt; What a horrible film!
+&gt;&gt;&gt; What a horrible mess!
+&gt;&gt;&gt; What a horrible comedy!
+&gt;&gt;&gt; What a horrible story!
+</pre></div><h2 id="named-entity-recognition">Named Entity Recognition</h2>
+<p>Here are a number of interesting datasets you can also explore for NER:
+* tner/mit_movie_trivia
+* tner/mit_restaurant
+* wnut_17
+* conll2003</p><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForTokenClassification</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataCollatorWithPadding</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">TrainingArguments</span><span class="p">,</span> <span class="n">Trainer</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># The CoNLL-2003 dataset for NER</span>
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"conll2003"</span><span class="p">,</span> <span class="n">trust_remote_code</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Downloading builder script:   0%|          | 0.00/9.57k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading readme:   0%|          | 0.00/12.3k [00:00</pre></div><div class="codeblock codeblock-output"><pre>The repository for conll2003 contains custom code which must be executed to correctly load the dataset. You can inspect the repository content at https://hf.co/datasets/conll2003.
+You can avoid this prompt in future by passing the argument `trust_remote_code=True`.
+
+Do you wish to run the custom code? [y/N] y
+</pre></div><div class="codeblock codeblock-output"><pre>Downloading data:   0%|          | 0.00/983k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating train split:   0%|          | 0/14041 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating validation split:   0%|          | 0/3250 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Generating test split:   0%|          | 0/3453 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">example</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="mi">848</span><span class="p">]</span>
+<span class="n">example</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'id': '848',
+ 'tokens': ['Dean',
+  'Palmer',
+  'hit',
+  'his',
+  '30th',
+  'homer',
+  'for',
+  'the',
+  'Rangers',
+  '.'],
+ 'pos_tags': [22, 22, 38, 29, 16, 21, 15, 12, 23, 7],
+ 'chunk_tags': [11, 12, 21, 11, 12, 12, 13, 11, 12, 0],
+ 'ner_tags': [1, 2, 0, 0, 0, 0, 0, 0, 3, 0]}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">label2id</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s1">'O'</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s1">'B-PER'</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s1">'I-PER'</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s1">'B-ORG'</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s1">'I-ORG'</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+    <span class="s1">'B-LOC'</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span> <span class="s1">'I-LOC'</span><span class="p">:</span> <span class="mi">6</span><span class="p">,</span> <span class="s1">'B-MISC'</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s1">'I-MISC'</span><span class="p">:</span> <span class="mi">8</span>
+<span class="p">}</span>
+<span class="n">id2label</span> <span class="o">=</span> <span class="p">{</span><span class="n">index</span><span class="p">:</span> <span class="n">label</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">label2id</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+<span class="n">label2id</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'O': 0,
+ 'B-PER': 1,
+ 'I-PER': 2,
+ 'B-ORG': 3,
+ 'I-ORG': 4,
+ 'B-LOC': 5,
+ 'I-LOC': 6,
+ 'B-MISC': 7,
+ 'I-MISC': 8}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForTokenClassification</span>
+
+<span class="c1"># Load tokenizer</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"bert-base-cased"</span><span class="p">)</span>
+
+<span class="c1"># Load model</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForTokenClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">"bert-base-cased"</span><span class="p">,</span>
+    <span class="n">num_labels</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">id2label</span><span class="p">),</span>
+    <span class="n">id2label</span><span class="o">=</span><span class="n">id2label</span><span class="p">,</span>
+    <span class="n">label2id</span><span class="o">=</span><span class="n">label2id</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Some weights of BertForTokenClassification were not initialized from the model checkpoint at bert-base-cased and are newly initialized: ['classifier.bias', 'classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Split individual tokens into sub-tokens</span>
+<span class="n">token_ids</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">example</span><span class="p">[</span><span class="s2">"tokens"</span><span class="p">],</span> <span class="n">is_split_into_words</span><span class="o">=</span><span class="kc">True</span><span class="p">)[</span><span class="s2">"input_ids"</span><span class="p">]</span>
+<span class="n">sub_tokens</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">convert_ids_to_tokens</span><span class="p">(</span><span class="n">token_ids</span><span class="p">)</span>
+<span class="n">sub_tokens</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>['[CLS]',
+ 'Dean',
+ 'Palmer',
+ 'hit',
+ 'his',
+ '30th',
+ 'home',
+ '##r',
+ 'for',
+ 'the',
+ 'Rangers',
+ '.',
+ '[SEP]']</pre></div><div class="codeblock codeblock-code"><pre><code><span class="k">def</span><span class="w"> </span><span class="nf">align_labels</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+    <span class="n">token_ids</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">"tokens"</span><span class="p">],</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">is_split_into_words</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">examples</span><span class="p">[</span><span class="s2">"ner_tags"</span><span class="p">]</span>
+
+    <span class="n">updated_labels</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">labels</span><span class="p">):</span>
+
+        <span class="c1"># Map tokens to their respective word</span>
+        <span class="n">word_ids</span> <span class="o">=</span> <span class="n">token_ids</span><span class="o">.</span><span class="n">word_ids</span><span class="p">(</span><span class="n">batch_index</span><span class="o">=</span><span class="n">index</span><span class="p">)</span>
+        <span class="n">previous_word_idx</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">label_ids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">word_idx</span> <span class="ow">in</span> <span class="n">word_ids</span><span class="p">:</span>
+
+            <span class="c1"># The start of a new word</span>
+            <span class="k">if</span> <span class="n">word_idx</span> <span class="o">!=</span> <span class="n">previous_word_idx</span><span class="p">:</span>
+
+                <span class="n">previous_word_idx</span> <span class="o">=</span> <span class="n">word_idx</span>
+                <span class="n">updated_label</span> <span class="o">=</span> <span class="o">-</span><span class="mi">100</span> <span class="k">if</span> <span class="n">word_idx</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">label</span><span class="p">[</span><span class="n">word_idx</span><span class="p">]</span>
+                <span class="n">label_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">updated_label</span><span class="p">)</span>
+
+            <span class="c1"># Special token is -100</span>
+            <span class="k">elif</span> <span class="n">word_idx</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">label_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="o">-</span><span class="mi">100</span><span class="p">)</span>
+
+            <span class="c1"># If the label is B-XXX we change it to I-XXX</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">updated_label</span> <span class="o">=</span> <span class="n">label</span><span class="p">[</span><span class="n">word_idx</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">updated_label</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                    <span class="n">updated_label</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="n">label_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">updated_label</span><span class="p">)</span>
+
+        <span class="n">updated_labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label_ids</span><span class="p">)</span>
+
+    <span class="n">token_ids</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="n">updated_labels</span>
+    <span class="k">return</span> <span class="n">token_ids</span>
+
+<span class="n">tokenized</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">align_labels</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/14041 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/3250 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Map:   0%|          | 0/3453 [00:00</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Difference between original and updated labels</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Original: </span><span class="si">{</span><span class="n">example</span><span class="p">[</span><span class="s1">'ner_tags'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Updated: </span><span class="si">{</span><span class="n">tokenized</span><span class="p">[</span><span class="s1">'train'</span><span class="p">][</span><span class="mi">848</span><span class="p">][</span><span class="s1">'labels'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Original: [1, 2, 0, 0, 0, 0, 0, 0, 3, 0]
+Updated: [-100, 1, 2, 0, 0, 0, 0, 0, 0, 0, 3, 0, -100]
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">evaluate</span>
+
+<span class="c1"># Load sequential evaluation</span>
+<span class="n">seqeval</span> <span class="o">=</span> <span class="n">evaluate</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"seqeval"</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_metrics</span><span class="p">(</span><span class="n">eval_pred</span><span class="p">):</span>
+    <span class="c1"># Create predictions</span>
+    <span class="n">logits</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">eval_pred</span>
+    <span class="n">predictions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="n">true_predictions</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">true_labels</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="c1"># Document-level iteration</span>
+    <span class="k">for</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span> <span class="n">labels</span><span class="p">):</span>
+
+      <span class="c1"># token-level iteration</span>
+      <span class="k">for</span> <span class="n">token_prediction</span><span class="p">,</span> <span class="n">token_label</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">prediction</span><span class="p">,</span> <span class="n">label</span><span class="p">):</span>
+
+        <span class="c1"># We ignore special tokens</span>
+        <span class="k">if</span> <span class="n">token_label</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">100</span><span class="p">:</span>
+          <span class="n">true_predictions</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">id2label</span><span class="p">[</span><span class="n">token_prediction</span><span class="p">]])</span>
+          <span class="n">true_labels</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">id2label</span><span class="p">[</span><span class="n">token_label</span><span class="p">]])</span>
+
+    <span class="n">results</span> <span class="o">=</span> <span class="n">seqeval</span><span class="o">.</span><span class="n">compute</span><span class="p">(</span><span class="n">predictions</span><span class="o">=</span><span class="n">true_predictions</span><span class="p">,</span> <span class="n">references</span><span class="o">=</span><span class="n">true_labels</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"f1"</span><span class="p">:</span> <span class="n">results</span><span class="p">[</span><span class="s2">"overall_f1"</span><span class="p">]}</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataCollatorForTokenClassification</span>
+
+<span class="c1"># Token-classification Data Collator</span>
+<span class="n">data_collator</span> <span class="o">=</span> <span class="n">DataCollatorForTokenClassification</span><span class="p">(</span><span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Training arguments for parameter tuning</span>
+<span class="n">training_args</span> <span class="o">=</span> <span class="n">TrainingArguments</span><span class="p">(</span>
+   <span class="s2">"model"</span><span class="p">,</span>
+   <span class="n">learning_rate</span><span class="o">=</span><span class="mf">2e-5</span><span class="p">,</span>
+   <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">per_device_eval_batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+   <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+   <span class="n">save_strategy</span><span class="o">=</span><span class="s2">"epoch"</span><span class="p">,</span>
+   <span class="n">report_to</span><span class="o">=</span><span class="s2">"none"</span>
+<span class="p">)</span>
+
+<span class="c1"># Initialize Trainer</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">Trainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">tokenized</span><span class="p">[</span><span class="s2">"train"</span><span class="p">],</span>
+    <span class="n">eval_dataset</span><span class="o">=</span><span class="n">tokenized</span><span class="p">[</span><span class="s2">"test"</span><span class="p">],</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+    <span class="n">data_collator</span><span class="o">=</span><span class="n">data_collator</span><span class="p">,</span>
+    <span class="n">compute_metrics</span><span class="o">=</span><span class="n">compute_metrics</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div><div class="table-wrap"><table border="1" class="dataframe">
+<thead>
+<tr style="text-align: left;">
+<th>Step</th>
+<th>Training Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>500</td>
+<td>0.047500</td>
+</tr>
+</tbody>
+</table></div><div class="codeblock codeblock-output"><pre>TrainOutput(global_step=878, training_loss=0.04094860494001037, metrics={'train_runtime': 169.4752, 'train_samples_per_second': 82.85, 'train_steps_per_second': 5.181, 'total_flos': 351240792638148.0, 'train_loss': 0.04094860494001037, 'epoch': 1.0})</pre></div><div class="codeblock codeblock-code"><pre><code><span class="c1"># Evaluate the model on our test data</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">evaluate</span><span class="p">()</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>{'eval_loss': 0.16888542473316193,
+ 'eval_f1': 0.9180087380808113,
+ 'eval_runtime': 14.5731,
+ 'eval_samples_per_second': 236.943,
+ 'eval_steps_per_second': 14.822,
+ 'epoch': 1.0}</pre></div><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+
+<span class="c1"># Save our fine-tuned model</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">save_model</span><span class="p">(</span><span class="s2">"ner_model"</span><span class="p">)</span>
+
+<span class="c1"># Run inference on the fine-tuned model</span>
+<span class="n">token_classifier</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span>
+    <span class="s2">"token-classification"</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"ner_model"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">token_classifier</span><span class="p">(</span><span class="s2">"My name is Maarten."</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>[{'entity': 'B-PER',
+  'score': 0.99534035,
+  'index': 4,
+  'word': 'Ma',
+  'start': 11,
+  'end': 13},
+ {'entity': 'I-PER',
+  'score': 0.9928328,
+  'index': 5,
+  'word': '##arte',
+  'start': 13,
+  'end': 17},
+ {'entity': 'I-PER',
+  'score': 0.9954301,
+  'index': 6,
+  'word': '##n',
+  'start': 17,
+  'end': 18}]</pre></div>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"labs",ch:"lab11"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>

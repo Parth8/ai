@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Lab 3: Lab: Looking Inside Large Language Models · Code Labs</title>
+<script>try{var s=JSON.parse(localStorage.getItem("reading-room:v1")||"{}").settings||{};document.documentElement.setAttribute("data-theme",s.theme||"light");document.documentElement.setAttribute("data-font",s.font||"serif");}catch(e){}</script>
+<link rel="stylesheet" href="../assets/reader.css">
+</head>
+<body data-book="labs">
+<main>
+  <header class="hero">
+    <div class="blob"></div>
+    <div class="kicker"><span class="num">3</span>Lab 3</div>
+    <h1>Lab: Looking Inside Large Language Models</h1>
+    <div class="meta-row"><span class="pill">⏱ 1 min read</span><span class="pill">124 words</span></div>
+  </header>
+  <article>
+
+<p><i>An extensive look into the transformer architecture of generative LLMs</i></p>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank"></a>
+<a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener" target="_blank"></a>
+<a href="https://github.com/HandsOnLLM/Hands-On-Large-Language-Models" rel="noopener" target="_blank"></a>
+<a href="https://colab.research.google.com/github/HandsOnLLM/Hands-On-Large-Language-Models/blob/main/chapter03/Chapter%203%20-%20Looking%20Inside%20LLMs.ipynb" rel="noopener" target="_blank"></a></p>
+<hr/>
+<p>This notebook is for Chapter 3 of the <a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">Hands-On Large Language Models</a> book by <a href="https://www.linkedin.com/in/jalammar" rel="noopener" target="_blank">Jay Alammar</a> and <a href="https://www.linkedin.com/in/mgrootendorst/" rel="noopener" target="_blank">Maarten Grootendorst</a>.</p>
+<hr/>
+<p><a href="https://www.amazon.com/Hands-Large-Language-Models-Understanding/dp/1098150961" rel="noopener" target="_blank">
+</a></p><h3 id="optional-installing-packages-on">[OPTIONAL] - Installing Packages on </h3>
+<p>If you are viewing this notebook on Google Colab (or any other cloud vendor), you need to <strong>uncomment and run</strong> the following codeblock to install the dependencies for this chapter:</p>
+<hr/>
+<p>💡 <strong>NOTE</strong>: We will want to use a GPU to run the examples in this notebook. In Google Colab, go to
+<strong>Runtime &gt; Change runtime type &gt; Hardware accelerator &gt; GPU &gt; GPU type &gt; T4</strong>.</p>
+<hr/><div class="codeblock codeblock-code"><pre><code><span class="c1"># %%capture</span>
+<span class="c1"># !pip install transformers&gt;=4.41.2 accelerate&gt;=0.31.0</span>
+</code></pre></div><h2 id="loading-the-llm">Loading the LLM</h2><div class="codeblock codeblock-code"><pre><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">pipeline</span>
+
+<span class="c1"># Load model and tokenizer</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">"microsoft/Phi-3-mini-4k-instruct"</span><span class="p">)</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">"microsoft/Phi-3-mini-4k-instruct"</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">"cuda"</span><span class="p">,</span>
+    <span class="n">torch_dtype</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">,</span>
+    <span class="n">trust_remote_code</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Create a pipeline</span>
+<span class="n">generator</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span>
+    <span class="s2">"text-generation"</span><span class="p">,</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+    <span class="n">return_full_text</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+    <span class="n">do_sample</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>/usr/local/lib/python3.10/dist-packages/huggingface_hub/utils/_token.py:89: UserWarning: 
+The secret `HF_TOKEN` does not exist in your Colab secrets.
+To authenticate with the Hugging Face Hub, create a token in your settings tab (https://huggingface.co/settings/tokens), set it as secret in your Google Colab and restart your session.
+You will be able to reuse this secret in all of your notebooks.
+Please note that authentication is recommended but still optional to access public models or datasets.
+  warnings.warn(
+</pre></div><div class="codeblock codeblock-output"><pre>tokenizer_config.json:   0%|          | 0.00/3.17k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.model:   0%|          | 0.00/500k [00:00</pre></div><div class="codeblock codeblock-output"><pre>tokenizer.json:   0%|          | 0.00/1.84M [00:00</pre></div><div class="codeblock codeblock-output"><pre>added_tokens.json:   0%|          | 0.00/293 [00:00</pre></div><div class="codeblock codeblock-output"><pre>special_tokens_map.json:   0%|          | 0.00/568 [00:00</pre></div><div class="codeblock codeblock-output"><pre>Special tokens have been added in the vocabulary, make sure the associated word embeddings are fine-tuned or trained.
+</pre></div><div class="codeblock codeblock-output"><pre>config.json:   0%|          | 0.00/931 [00:00</pre></div><div class="codeblock codeblock-output"><pre>configuration_phi3.py:   0%|          | 0.00/10.4k [00:00</pre></div><div class="codeblock codeblock-output"><pre>A new version of the following files was downloaded from https://huggingface.co/microsoft/Phi-3-mini-4k-instruct:
+- configuration_phi3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+</pre></div><div class="codeblock codeblock-output"><pre>modeling_phi3.py:   0%|          | 0.00/73.8k [00:00</pre></div><div class="codeblock codeblock-output"><pre>A new version of the following files was downloaded from https://huggingface.co/microsoft/Phi-3-mini-4k-instruct:
+- modeling_phi3.py
+. Make sure to double-check they do not contain any added malicious code. To avoid downloading new versions of the code file, you can pin a revision.
+WARNING:transformers_modules.microsoft.Phi-3-mini-4k-instruct.ff07dc01615f8113924aed013115ab2abd32115b.modeling_phi3:`flash-attention` package not found, consider installing for better performance: No module named 'flash_attn'.
+WARNING:transformers_modules.microsoft.Phi-3-mini-4k-instruct.ff07dc01615f8113924aed013115ab2abd32115b.modeling_phi3:Current `flash-attention` does not support `window_size`. Either upgrade or use `attn_implementation='eager'`.
+</pre></div><div class="codeblock codeblock-output"><pre>model.safetensors.index.json:   0%|          | 0.00/16.3k [00:00</pre></div><div class="codeblock codeblock-output"><pre>Downloading shards:   0%|          | 0/2 [00:00</pre></div><div class="codeblock codeblock-output"><pre>model-00001-of-00002.safetensors:   0%|          | 0.00/4.97G [00:00</pre></div><div class="codeblock codeblock-output"><pre>model-00002-of-00002.safetensors:   0%|          | 0.00/2.67G [00:00</pre></div><div class="codeblock codeblock-output"><pre>Loading checkpoint shards:   0%|          | 0/2 [00:00</pre></div><div class="codeblock codeblock-output"><pre>generation_config.json:   0%|          | 0.00/172 [00:00</pre></div><h2 id="the-inputs-and-outputs-of-a-trained-transformer-llm">The Inputs and Outputs of a Trained Transformer LLM</h2><div class="codeblock codeblock-code"><pre><code><span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Write an email apologizing to Sarah for the tragic gardening mishap. Explain how it happened."</span>
+
+<span class="n">output</span> <span class="o">=</span> <span class="n">generator</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">output</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">'generated_text'</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>WARNING:transformers_modules.microsoft.Phi-3-mini-4k-instruct.ff07dc01615f8113924aed013115ab2abd32115b.modeling_phi3:You are not running the flash-attention implementation, expect numerical differences.
+</pre></div><div class="codeblock codeblock-output"><pre>
+
+
+Solution 1:
+
+Subject: My Sincere Apologies for the Gardening Mishap
+
+
+Dear Sarah,
+
+
+I hope this message finds you well. I am writing to express my deep
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="nb">print</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>Phi3ForCausalLM(
+  (model): Phi3Model(
+    (embed_tokens): Embedding(32064, 3072, padding_idx=32000)
+    (embed_dropout): Dropout(p=0.0, inplace=False)
+    (layers): ModuleList(
+      (0-31): 32 x Phi3DecoderLayer(
+        (self_attn): Phi3Attention(
+          (o_proj): Linear(in_features=3072, out_features=3072, bias=False)
+          (qkv_proj): Linear(in_features=3072, out_features=9216, bias=False)
+          (rotary_emb): Phi3RotaryEmbedding()
+        )
+        (mlp): Phi3MLP(
+          (gate_up_proj): Linear(in_features=3072, out_features=16384, bias=False)
+          (down_proj): Linear(in_features=8192, out_features=3072, bias=False)
+          (activation_fn): SiLU()
+        )
+        (input_layernorm): Phi3RMSNorm()
+        (resid_attn_dropout): Dropout(p=0.0, inplace=False)
+        (resid_mlp_dropout): Dropout(p=0.0, inplace=False)
+        (post_attention_layernorm): Phi3RMSNorm()
+      )
+    )
+    (norm): Phi3RMSNorm()
+  )
+  (lm_head): Linear(in_features=3072, out_features=32064, bias=False)
+)
+</pre></div><h2 id="choosing-a-single-token-from-the-probability-distribution-sa">Choosing a single token from the probability distribution (sampling / decoding)</h2><div class="codeblock codeblock-code"><pre><code><span class="n">prompt</span> <span class="o">=</span> <span class="s2">"The capital of France is"</span>
+
+<span class="c1"># Tokenize the input prompt</span>
+<span class="n">input_ids</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">input_ids</span>
+
+<span class="c1"># Tokenize the input prompt</span>
+<span class="n">input_ids</span> <span class="o">=</span> <span class="n">input_ids</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span>
+
+<span class="c1"># Get the output of the model before the lm_head</span>
+<span class="n">model_output</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">model</span><span class="p">(</span><span class="n">input_ids</span><span class="p">)</span>
+
+<span class="c1"># Get the output of the lm_head</span>
+<span class="n">lm_head_output</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">lm_head</span><span class="p">(</span><span class="n">model_output</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">token_id</span> <span class="o">=</span> <span class="n">lm_head_output</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">token_id</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>'Paris'</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">model_output</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 6, 3072])</pre></div><div class="codeblock codeblock-code"><pre><code><span class="n">lm_head_output</span><span class="o">.</span><span class="n">shape</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>torch.Size([1, 6, 32064])</pre></div><h2 id="speeding-up-generation-by-caching-keys-and-values">Speeding up generation by caching keys and values</h2><div class="codeblock codeblock-code"><pre><code><span class="n">prompt</span> <span class="o">=</span> <span class="s2">"Write a very long email apologizing to Sarah for the tragic gardening mishap. Explain how it happened."</span>
+
+<span class="c1"># Tokenize the input prompt</span>
+<span class="n">input_ids</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">"pt"</span><span class="p">)</span><span class="o">.</span><span class="n">input_ids</span>
+<span class="n">input_ids</span> <span class="o">=</span> <span class="n">input_ids</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">"cuda"</span><span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-code"><pre><code><span class="o">%%</span><span class="n">timeit</span> <span class="o">-</span><span class="n">n</span> <span class="mi">1</span>
+<span class="c1"># Generate the text</span>
+<span class="n">generation_output</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+  <span class="n">input_ids</span><span class="o">=</span><span class="n">input_ids</span><span class="p">,</span>
+  <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+  <span class="n">use_cache</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>6.66 s ± 2.22 s per loop (mean ± std. dev. of 7 runs, 1 loop each)
+</pre></div><div class="codeblock codeblock-code"><pre><code><span class="o">%%</span><span class="n">timeit</span> <span class="o">-</span><span class="n">n</span> <span class="mi">1</span>
+<span class="c1"># Generate the text</span>
+<span class="n">generation_output</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+  <span class="n">input_ids</span><span class="o">=</span><span class="n">input_ids</span><span class="p">,</span>
+  <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+  <span class="n">use_cache</span><span class="o">=</span><span class="kc">False</span>
+<span class="p">)</span>
+</code></pre></div><div class="codeblock codeblock-output"><pre>21.9 s ± 94.6 ms per loop (mean ± std. dev. of 7 runs, 1 loop each)
+</pre></div>
+  </article>
+</main>
+<script>window.ROOT="../";window.PAGE={book:"labs",ch:"lab03"};</script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/dict.js"></script>
+<script src="../assets/reader.js"></script>
+<script src="../assets/viz.js"></script>
+</body>
+</html>
